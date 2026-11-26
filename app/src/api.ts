@@ -1,0 +1,88 @@
+/**
+ * Backend access. Without Supabase config the app runs in DEMO mode:
+ * zone matching and rules use a built-in demo street, and payments use
+ * the mock partner locally. Same code paths as production otherwise.
+ */
+import { createClient } from "@supabase/supabase-js";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { assess, decideMatch, stockholmLocalTime, type Assessment, type MatchResult, type Rule } from "../../packages/core/src/index.ts";
+import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
+
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const anon = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+export const DEMO = !url || !anon;
+
+export const supabase = DEMO
+  ? null
+  : createClient(url!, anon!, { auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true } });
+
+export interface CheckResult {
+  match: MatchResult;
+  streetName: string | null;
+  zoneCode: string | null;
+  assessment: Assessment | null;
+}
+
+// ---- demo data (mirrors supabase/seed.sql) ----
+const DEMO_RULES: Rule[] = [
+  { kind: "paid", zoneCode: "Taxa 3", pricePerHourSek: 26, window: { days: [1, 2, 3, 4, 5], start: 420, end: 1140 } },
+  { kind: "max_duration", minutes: 180, window: { days: [1, 2, 3, 4, 5], start: 420, end: 1140 } },
+  { kind: "service_day", note: "Gatusopning onsdag 00–06", window: { days: [3], start: 0, end: 360 } },
+];
+const demoPartner = new MockPartner({ zones: { Z3: 26 } });
+
+export async function checkLocation(lat: number, lng: number, accuracy: number): Promise<CheckResult> {
+  if (DEMO) {
+    // In demo mode every position is treated as "Hornsgatan, Taxa 3".
+    const match = decideMatch([{ segmentId: "demo", zoneCode: "Taxa 3", distanceM: 2 }], { gpsAccuracyM: accuracy });
+    return {
+      match,
+      streetName: "Hornsgatan (demo)",
+      zoneCode: "Taxa 3",
+      assessment: match.confidence === "high" ? assess(DEMO_RULES, stockholmLocalTime(new Date())) : null,
+    };
+  }
+  const { data, error } = await supabase!.functions.invoke("parking/check", { body: { lat, lng, accuracy } });
+  if (error) throw error;
+  return {
+    match: data.match,
+    streetName: data.segment?.street_name ?? null,
+    zoneCode: data.segment?.zone_code ?? null,
+    assessment: data.assessment,
+  };
+}
+
+export interface StartResult extends StartOutcome {
+  sessionId: string;
+  paid: boolean;
+}
+
+export async function startParking(opts: {
+  lat: number; lng: number; accuracy: number; licensePlate: string; vehicleId?: string; pay: boolean; idempotencyKey: string;
+}): Promise<StartResult> {
+  if (DEMO) {
+    if (!opts.pay) return { sessionId: opts.idempotencyKey, status: "active", paid: false, message: "Parkeringen bevakas." };
+    const out = await startPaidSession(demoPartner, {
+      idempotencyKey: opts.idempotencyKey, partnerZoneId: "Z3", licensePlate: opts.licensePlate,
+      partnerCustomerRef: "demo", paymentMethodRef: "demo",
+    });
+    return { ...out, sessionId: opts.idempotencyKey, paid: out.status === "active" };
+  }
+  const { data, error } = await supabase!.functions.invoke("parking/start", {
+    body: { lat: opts.lat, lng: opts.lng, accuracy: opts.accuracy, vehicleId: opts.vehicleId, pay: opts.pay, detectedBy: "manual", idempotencyKey: opts.idempotencyKey },
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function stopParking(sessionId: string, partnerSessionId?: string): Promise<{ totalSek?: number }> {
+  if (DEMO) {
+    if (!partnerSessionId) return {};
+    await demoPartner.stop(partnerSessionId, `stop-${sessionId}`);
+    const r = await demoPartner.receipt(partnerSessionId);
+    return { totalSek: r.totalSek };
+  }
+  const { data, error } = await supabase!.functions.invoke("parking/stop", { body: { sessionId } });
+  if (error) throw error;
+  return { totalSek: data.receipt?.totalSek };
+}
