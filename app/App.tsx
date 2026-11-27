@@ -10,7 +10,7 @@ import { cancelReminders, ensureNotificationPermission, scheduleReminders } from
 type Fix = { lat: number; lng: number; accuracy: number };
 type Active = { sessionId: string; partnerSessionId?: string; status: SessionStatus; paid: boolean; startedAt: number; reminderIds: string[]; street: string };
 
-const PLATE_KEY = "pg.plate";
+const PLATE_KEY = "sp.plate";
 const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = (Math.random() * 16) | 0;
   return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
@@ -44,7 +44,7 @@ export default function App() {
     setMessage(null);
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) throw new Error("ParkGuard behöver din plats för att hitta parkeringsreglerna.");
+      if (!perm.granted) throw new Error("SpyPark behöver din plats för att hitta parkeringsreglerna.");
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const f = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? 50 };
       setFix(f);
@@ -96,7 +96,7 @@ export default function App() {
     <SafeAreaView style={s.root}>
       <StatusBar style="dark" />
       <ScrollView contentContainerStyle={s.content}>
-        <Text style={s.logo}>ParkGuard</Text>
+        <Text style={s.logo}>SpyPark</Text>
         {DEMO && <Text style={s.demo}>Demoläge: påhittade regler och låtsasbetalning</Text>}
 
         {!savedPlate ? (

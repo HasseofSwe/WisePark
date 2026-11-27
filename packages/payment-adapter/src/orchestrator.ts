@@ -2,7 +2,7 @@ import { nextStatus, type SessionStatus } from "../../core/src/index.ts";
 import { PartnerError, type PaymentPartner, type StartRequest } from "./types.ts";
 
 /**
- * Drives a ParkGuard session through the partner, enforcing the doc's
+ * Drives a SpyPark session through the partner, enforcing the doc's
  * core rule: only show `active` once the partner has confirmed.
  */
 export interface StartOutcome {

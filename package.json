@@ -1,5 +1,5 @@
 {
-  "name": "parkguard",
+  "name": "spypark",
   "private": true,
   "workspaces": ["packages/*"],
   "scripts": {

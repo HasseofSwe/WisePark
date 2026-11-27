@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "ParkGuard",
-    "slug": "parkguard",
+    "name": "SpyPark",
+    "slug": "spypark",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -9,17 +9,17 @@
     "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#ffffff" },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "se.parkguard.app",
+      "bundleIdentifier": "app.spypark",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "ParkGuard använder din plats för att visa parkeringsreglerna där du har parkerat."
+        "NSLocationWhenInUseUsageDescription": "SpyPark använder din plats för att visa parkeringsreglerna där du har parkerat."
       }
     },
     "android": {
-      "package": "se.parkguard.app",
+      "package": "app.spypark",
       "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"]
     },
     "plugins": [
-      ["expo-location", { "locationWhenInUsePermission": "ParkGuard använder din plats för att visa parkeringsreglerna där du har parkerat." }],
+      ["expo-location", { "locationWhenInUsePermission": "SpyPark använder din plats för att visa parkeringsreglerna där du har parkerat." }],
       "expo-notifications"
     ]
   }

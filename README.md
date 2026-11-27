@@ -1,4 +1,6 @@
-# ParkGuard
+# SpyPark
+
+https://spypark.app
 
 Parkeringsapp: upptäcker parkering, visar vilka regler som gäller där bilen står och påminner innan det blir böter. Betalning sker via en etablerad partner bakom ett eget Payment Adapter-lager.
 
@@ -29,7 +31,7 @@ Backend: `supabase start && supabase db reset` (kör migration + `seed.sql`), se
 - Startanrop har idempotensnyckel, så dubbla tryck ger inte dubbla parkeringar.
 - Osäker zonmatchning (dålig GPS, nära gräns) startar aldrig betalning automatiskt.
 - Zon, regler och pris sparas på sessionen vid bekräftelse.
-- ParkGuard lagrar inga kortuppgifter.
+- SpyPark lagrar inga kortuppgifter.
 
 ## Nästa steg
 
