@@ -1,16 +1,20 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { estimateCost, formatDuration, isConfirmedByPartner, type SessionStatus } from "../packages/core/src/index.ts";
-import { DEMO, checkLocation, startParking, stopParking, type CheckResult } from "./src/api";
+import { DEMO, checkLocation, ensureVehicle, startParking, stopParking, type CheckResult } from "./src/api";
+import { isStandaloneApp, setupPwa } from "./src/web";
 import { cancelReminders, ensureNotificationPermission, scheduleReminders } from "./src/reminders";
 
 type Fix = { lat: number; lng: number; accuracy: number };
 type Active = { sessionId: string; partnerSessionId?: string; status: SessionStatus; paid: boolean; startedAt: number; reminderIds: string[]; street: string };
 
 const PLATE_KEY = "sp.plate";
+/** Payment is native-app only; the free web version has no payment. */
+const PAYMENTS_ENABLED = Platform.OS !== "web";
+const IS_IOS_BROWSER = Platform.OS === "web" && typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
 const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = (Math.random() * 16) | 0;
   return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
@@ -27,6 +31,7 @@ export default function App() {
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    setupPwa();
     AsyncStorage.getItem(PLATE_KEY).then((p) => p && setSavedPlate(p));
   }, []);
 
@@ -60,11 +65,12 @@ export default function App() {
     if (!fix || !check?.assessment || !savedPlate) return;
     setBusy(true);
     try {
-      const res = await startParking({ ...fix, licensePlate: savedPlate, pay, idempotencyKey: uuid() });
+      const vehicleId = await ensureVehicle(savedPlate);
+      const res = await startParking({ ...fix, licensePlate: savedPlate, vehicleId, pay: pay && PAYMENTS_ENABLED, idempotencyKey: uuid() });
       setMessage(res.message);
       if (res.status === "active") {
         const street = check.streetName ?? "gatan";
-        const reminderIds = (await ensureNotificationPermission()) ? await scheduleReminders(check.assessment, street) : [];
+        const reminderIds = (await ensureNotificationPermission()) ? await scheduleReminders(check.assessment, street, res.sessionId) : [];
         setActive({ sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: Date.now(), reminderIds, street });
         setCheck(null);
       }
@@ -80,7 +86,7 @@ export default function App() {
     setBusy(true);
     try {
       const r = await stopParking(active.sessionId, active.partnerSessionId);
-      await cancelReminders(active.reminderIds);
+      await cancelReminders(active.reminderIds, active.sessionId);
       setMessage(r.totalSek !== undefined ? `Parkeringen avslutad. Kostnad: ${r.totalSek.toFixed(2)} kr.` : "Parkeringen avslutad.");
       setActive(null);
     } catch (e) {
@@ -94,10 +100,11 @@ export default function App() {
 
   return (
     <SafeAreaView style={s.root}>
+      <View style={s.column}>
       <StatusBar style="dark" />
       <ScrollView contentContainerStyle={s.content}>
         <Text style={s.logo}>SpyPark</Text>
-        {DEMO && <Text style={s.demo}>Demoläge: påhittade regler och låtsasbetalning</Text>}
+        {DEMO && <Text style={s.demo}>{PAYMENTS_ENABLED ? "Demoläge: påhittade regler och låtsasbetalning" : "Demoläge: påhittade regler"}</Text>}
 
         {!savedPlate ? (
           <View style={s.card}>
@@ -110,7 +117,7 @@ export default function App() {
             <Text style={s.h2}>Parkerad på {active.street}</Text>
             <Text style={s.big}>{active.paid && isConfirmedByPartner(active.status) ? "Betald och registrerad" : "Bevakas"}</Text>
             <Text style={s.muted}>{savedPlate} · sedan {new Date(active.startedAt).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}</Text>
-            <Text style={s.muted}>Du får en påminnelse innan något går ut.</Text>
+            <Text style={s.muted}>{active.reminderIds.length > 0 || (Platform.OS === "web" && !DEMO) ? "Du får en påminnelse innan något går ut." : "Påminnelser är avstängda. Tillåt notiser för att få dem."}</Text>
             <Btn label="Avsluta parkering" onPress={stop} />
           </View>
         ) : a ? (
@@ -126,14 +133,18 @@ export default function App() {
               <Text style={s.row}>{a.zoneCode}: {a.pricePerHourSek} kr/tim · 1 tim ≈ {estimateCost(a.pricePerHourSek!, 60)} kr</Text>
             )}
             {!a.paidNow && a.allowedNow && <Text style={s.row}>Gratis just nu</Text>}
+            {a.upcoming.filter((u) => u.rule.kind === "paid").slice(0, 1).map((u) => (
+              <Text key="paid-next" style={s.row}>Avgift börjar om {formatDuration(u.minutesUntil)}</Text>
+            ))}
             {a.minutesUntilDeadline !== null && (
               <Text style={s.row}>{a.deadlineReason}: om {formatDuration(a.minutesUntilDeadline)}</Text>
             )}
             <Text style={s.muted}>Kontrollera alltid skyltarna på plats.</Text>
             {a.allowedNow && (
               <>
-                {a.paidNow && <Btn label={`Starta betalning för ${savedPlate}`} onPress={() => confirm(true)} />}
-                <Btn label="Bevaka utan betalning" secondary onPress={() => confirm(false)} />
+                {a.paidNow && PAYMENTS_ENABLED && <Btn label={`Starta betalning för ${savedPlate}`} onPress={() => confirm(true)} />}
+                <Btn label={PAYMENTS_ENABLED ? "Bevaka utan betalning" : "Bevaka och påminn mig"} secondary={PAYMENTS_ENABLED} onPress={() => confirm(false)} />
+                {a.paidNow && !PAYMENTS_ENABLED && <Text style={s.muted}>Betala parkeringen i din vanliga parkeringsapp. Betalning i SpyPark kommer i appen.</Text>}
               </>
             )}
             <Btn label="Avbryt" secondary onPress={() => setCheck(null)} />
@@ -153,10 +164,18 @@ export default function App() {
           </View>
         )}
 
+        {IS_IOS_BROWSER && !isStandaloneApp() && (
+          <View style={[s.card, s.hint]}>
+            <Text style={s.hintText}>På iPhone: tryck på dela-knappen och välj "Lägg till på hemskärmen" för att få påminnelser.</Text>
+          </View>
+        )}
+        {Platform.OS === "web" && <Text style={[s.muted, { marginTop: 16 }]}>Gratis webbversion. Appen med automatisk upptäckt av parkering kommer snart.</Text>}
+
         {busy && <ActivityIndicator style={{ marginTop: 16 }} />}
         {message && <Text style={s.message}>{message}</Text>}
         {error && <Text style={[s.message, s.bad]}>{error}</Text>}
       </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -171,6 +190,7 @@ function Btn({ label, onPress, secondary }: { label: string; onPress: () => void
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#F4F6F8" },
+  column: { flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" },
   content: { padding: 20, paddingTop: 48 },
   logo: { fontSize: 28, fontWeight: "800", color: "#0B3D91" },
   demo: { marginTop: 4, color: "#8A5A00", fontSize: 13 },
@@ -187,4 +207,6 @@ const s = StyleSheet.create({
   btnText: { color: "white", fontWeight: "700", fontSize: 16 },
   btnTextSecondary: { color: "#0B3D91" },
   message: { marginTop: 16, fontSize: 15 },
+  hint: { backgroundColor: "#FFF6DB" },
+  hintText: { color: "#5C4300" },
 });

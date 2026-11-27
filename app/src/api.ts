@@ -86,3 +86,25 @@ export async function stopParking(sessionId: string, partnerSessionId?: string):
   if (error) throw error;
   return { totalSek: data.receipt?.totalSek };
 }
+
+/**
+ * Makes sure there is a signed-in user (anonymous is fine for the free
+ * web version) and a vehicle row for the plate. Returns the vehicle id.
+ */
+export async function ensureVehicle(licensePlate: string): Promise<string | undefined> {
+  if (DEMO) return undefined;
+  const sb = supabase!;
+  let { data: { user } } = await sb.auth.getUser();
+  if (!user) {
+    const { data, error } = await sb.auth.signInAnonymously();
+    if (error) throw error;
+    user = data.user;
+  }
+  const { data, error } = await sb
+    .from("vehicles")
+    .upsert({ user_id: user!.id, license_plate: licensePlate }, { onConflict: "user_id,license_plate" })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id;
+}

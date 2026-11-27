@@ -39,3 +39,19 @@ Backend: `supabase start && supabase db reset` (kör migration + `seed.sql`), se
 2. Inloggning och fordon mot Supabase i appen.
 3. Automatisk parkeringsdetektion i bakgrunden.
 4. Riktig partnermodul i `packages/payment-adapter` när avtal finns.
+
+## Webbversion (spypark.app/app)
+
+Gratis, utan betalning och utan automatisk detektion. Användaren trycker "Jag har parkerat", ser reglerna och får påminnelse som webbnotis (på iPhone efter "Lägg till på hemskärmen", iOS 16.4+).
+
+```bash
+cd app && npx expo export --platform web   # → dist/, servera under /app
+```
+
+- `app/public/`: manifest, service worker (`sw.js`) och ikoner.
+- Påminnelser: `supabase/functions/send-reminders` skickar Web Push. Körs varje minut via Supabase Cron. Kräver hemligheterna `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (skapa med `npx web-push generate-vapid-keys`) och `EXPO_PUBLIC_VAPID_PUBLIC_KEY` i appen.
+- Inloggning: anonym Supabase-inloggning (slå på "Anonymous sign-ins" i Supabase).
+
+## Stockholms regeldata
+
+`scripts/import-ltf.ts` hämtar Stockholms trafikföreskrifter (LTF-Tolken) till tabellen `ltf_raw`. Kräver en gratis API-nyckel från Stockholms stad. Översättningen till regler skrivs när vi sett riktig data, eftersom API:t inte dokumenterar sina fält.

@@ -6,7 +6,7 @@
 // All status changes go through here (service role), so the core rule
 // "only active after partner confirmation" is enforced server-side.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { assess, decideMatch, nextStatus, stockholmLocalTime, type Rule, type SessionStatus } from "../../../packages/core/src/index.ts";
+import { assess, decideMatch, nextStatus, reminderPlan, stockholmLocalTime, type Assessment, type Rule, type SessionStatus } from "../../../packages/core/src/index.ts";
 import { MockPartner, PartnerRegistry, startPaidSession } from "../../../packages/payment-adapter/src/index.ts";
 
 const partners = new PartnerRegistry().register(new MockPartner({ zones: { Z3: 26, Z4: 15 } }));
@@ -38,6 +38,19 @@ async function userFrom(req: Request) {
 
 async function logTransition(sessionId: string, from: SessionStatus | null, to: SessionStatus, detail?: unknown) {
   await admin.from("session_events").insert({ session_id: sessionId, from_status: from, to_status: to, detail });
+}
+
+/** Store the planned reminders; the send-reminders function pushes them when due. */
+async function planReminders(sessionId: string, a: Assessment, street: string) {
+  const now = Date.now();
+  const rows = reminderPlan(a, street).map((r) => ({
+    session_id: sessionId,
+    kind: r.kind,
+    title: r.title,
+    body: r.body,
+    fire_at: new Date(now + r.inMinutes * 60_000).toISOString(),
+  }));
+  if (rows.length) await admin.from("reminders").insert(rows);
 }
 
 Deno.serve(async (req) => {
@@ -74,6 +87,7 @@ Deno.serve(async (req) => {
         status = nextStatus(status, { type: "TRACK_WITHOUT_PAYMENT" });
         await admin.from("parking_sessions").update({ status, started_at: new Date().toISOString() }).eq("id", session.id);
         await logTransition(session.id, "awaiting_confirmation", status);
+        await planReminders(session.id, assessment, segment.street_name ?? "gatan");
         return Response.json({ sessionId: session.id, status, assessment, paid: false });
       }
 
@@ -87,12 +101,14 @@ Deno.serve(async (req) => {
         failure_reason: outcome.status === "failed" ? outcome.message : null,
       }).eq("id", session.id);
       await logTransition(session.id, "awaiting_confirmation", outcome.status, outcome);
+      if (outcome.status === "active") await planReminders(session.id, assessment, segment.street_name ?? "gatan");
       return Response.json({ sessionId: session.id, ...outcome, assessment, paid: outcome.status === "active" });
     }
 
     if (path === "stop") {
       const { data: s } = await admin.from("parking_sessions").select("*").eq("id", body.sessionId).eq("user_id", user.id).single();
       if (!s) return Response.json({ error: "not_found" }, { status: 404 });
+      await admin.from("reminders").delete().eq("session_id", s.id).is("sent_at", null);
       if (!s.partner_session_id) {
         const to = nextStatus(s.status, { type: "TRACKING_ENDED" });
         await admin.from("parking_sessions").update({ status: to, ended_at: new Date().toISOString() }).eq("id", s.id);

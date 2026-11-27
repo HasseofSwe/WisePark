@@ -6,7 +6,11 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#ffffff" },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.spypark",
@@ -16,11 +20,33 @@
     },
     "android": {
       "package": "app.spypark",
-      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"]
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ]
     },
     "plugins": [
-      ["expo-location", { "locationWhenInUsePermission": "SpyPark använder din plats för att visa parkeringsreglerna där du har parkerat." }],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SpyPark använder din plats för att visa parkeringsreglerna där du har parkerat."
+        }
+      ],
       "expo-notifications"
-    ]
+    ],
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "name": "SpyPark",
+      "shortName": "SpyPark",
+      "lang": "sv",
+      "themeColor": "#0B3D91",
+      "backgroundColor": "#F4F6F8",
+      "favicon": "./assets/favicon.png"
+    },
+    "experiments": {
+      "baseUrl": "/app"
+    }
   }
 }
