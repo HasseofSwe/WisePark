@@ -1,4 +1,4 @@
--- SpyPark initial schema
+-- ZonePark initial schema
 create extension if not exists postgis;
 
 -- Vehicles ------------------------------------------------------------------

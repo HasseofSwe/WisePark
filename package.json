@@ -1,5 +1,5 @@
 {
-  "name": "spypark",
+  "name": "zonepark",
   "private": true,
   "workspaces": [
     "packages/*"

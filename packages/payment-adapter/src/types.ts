@@ -1,11 +1,11 @@
 /**
- * SpyPark Payment Adapter (design doc §3).
+ * ZonePark Payment Adapter (design doc §3).
  *
  * The app and backend only talk to this interface. Each partner
  * (Parkster, EasyPark, Epark, Mobill, ...) gets its own module that
  * translates these calls to the partner's API/SDK.
  *
- * SpyPark never sees card data: `paymentMethodRef` is the partner's
+ * ZonePark never sees card data: `paymentMethodRef` is the partner's
  * tokenised reference.
  */
 

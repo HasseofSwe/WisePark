@@ -1,6 +1,6 @@
 {
-  "name": "SpyPark",
-  "short_name": "SpyPark",
+  "name": "ZonePark",
+  "short_name": "ZonePark",
   "description": "Se parkeringsreglerna där du står och få en påminnelse innan du måste flytta bilen.",
   "lang": "sv",
   "start_url": "/app/",

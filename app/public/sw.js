@@ -1,9 +1,9 @@
-// SpyPark service worker: receives reminder pushes and opens the app on tap.
+// ZonePark service worker: receives reminder pushes and opens the app on tap.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
 self.addEventListener("push", (event) => {
-  let data = { title: "SpyPark", body: "" };
+  let data = { title: "ZonePark", body: "" };
   try { data = { ...data, ...event.data.json() }; } catch { if (event.data) data.body = event.data.text(); }
   event.waitUntil(
     self.registration.showNotification(data.title, {

@@ -49,7 +49,7 @@ export default function App() {
     setMessage(null);
     try {
       const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) throw new Error("SpyPark behöver din plats för att hitta parkeringsreglerna.");
+      if (!perm.granted) throw new Error("ZonePark behöver din plats för att hitta parkeringsreglerna.");
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       const f = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? 50 };
       setFix(f);
@@ -103,7 +103,7 @@ export default function App() {
       <View style={s.column}>
       <StatusBar style="dark" />
       <ScrollView contentContainerStyle={s.content}>
-        <Text style={s.logo}>SpyPark</Text>
+        <Text style={s.logo}>ZonePark</Text>
         {DEMO && <Text style={s.demo}>{PAYMENTS_ENABLED ? "Demoläge: påhittade regler och låtsasbetalning" : "Demoläge: påhittade regler"}</Text>}
 
         {!savedPlate ? (
@@ -144,7 +144,7 @@ export default function App() {
               <>
                 {a.paidNow && PAYMENTS_ENABLED && <Btn label={`Starta betalning för ${savedPlate}`} onPress={() => confirm(true)} />}
                 <Btn label={PAYMENTS_ENABLED ? "Bevaka utan betalning" : "Bevaka och påminn mig"} secondary={PAYMENTS_ENABLED} onPress={() => confirm(false)} />
-                {a.paidNow && !PAYMENTS_ENABLED && <Text style={s.muted}>Betala parkeringen i din vanliga parkeringsapp. Betalning i SpyPark kommer i appen.</Text>}
+                {a.paidNow && !PAYMENTS_ENABLED && <Text style={s.muted}>Betala parkeringen i din vanliga parkeringsapp. Betalning i ZonePark kommer i appen.</Text>}
               </>
             )}
             <Btn label="Avbryt" secondary onPress={() => setCheck(null)} />

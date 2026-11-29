@@ -1,6 +1,6 @@
-# SpyPark
+# ZonePark
 
-https://spypark.app
+https://zonepark.app
 
 Parkeringsapp: upptäcker parkering, visar vilka regler som gäller där bilen står och påminner innan det blir böter. Betalning sker via en etablerad partner bakom ett eget Payment Adapter-lager.
 
@@ -31,7 +31,7 @@ Backend: `supabase start && supabase db reset` (kör migration + `seed.sql`), se
 - Startanrop har idempotensnyckel, så dubbla tryck ger inte dubbla parkeringar.
 - Osäker zonmatchning (dålig GPS, nära gräns) startar aldrig betalning automatiskt.
 - Zon, regler och pris sparas på sessionen vid bekräftelse.
-- SpyPark lagrar inga kortuppgifter.
+- ZonePark lagrar inga kortuppgifter.
 
 ## Nästa steg
 
@@ -40,7 +40,7 @@ Backend: `supabase start && supabase db reset` (kör migration + `seed.sql`), se
 3. Automatisk parkeringsdetektion i bakgrunden.
 4. Riktig partnermodul i `packages/payment-adapter` när avtal finns.
 
-## Webbversion (spypark.app/app)
+## Webbversion (zonepark.app/app)
 
 Gratis, utan betalning och utan automatisk detektion. Användaren trycker "Jag har parkerat", ser reglerna och får påminnelse som webbnotis (på iPhone efter "Lägg till på hemskärmen", iOS 16.4+).
 

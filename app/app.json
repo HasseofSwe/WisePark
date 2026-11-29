@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "SpyPark",
-    "slug": "spypark",
+    "name": "ZonePark",
+    "slug": "zonepark",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -13,13 +13,13 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "app.spypark",
+      "bundleIdentifier": "app.zonepark",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "SpyPark använder din plats för att visa parkeringsreglerna där du har parkerat."
+        "NSLocationWhenInUseUsageDescription": "ZonePark använder din plats för att visa parkeringsreglerna där du har parkerat."
       }
     },
     "android": {
-      "package": "app.spypark",
+      "package": "app.zonepark",
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
@@ -30,7 +30,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "SpyPark använder din plats för att visa parkeringsreglerna där du har parkerat."
+          "locationWhenInUsePermission": "ZonePark använder din plats för att visa parkeringsreglerna där du har parkerat."
         }
       ],
       "expo-notifications"
@@ -38,8 +38,8 @@
     "web": {
       "output": "single",
       "bundler": "metro",
-      "name": "SpyPark",
-      "shortName": "SpyPark",
+      "name": "ZonePark",
+      "shortName": "ZonePark",
       "lang": "sv",
       "themeColor": "#0B3D91",
       "backgroundColor": "#F4F6F8",

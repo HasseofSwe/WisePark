@@ -1,2 +1,2 @@
-{ "name": "@spypark/payment-adapter", "version": "0.1.0", "private": true, "type": "module", "main": "src/index.ts",
-  "dependencies": { "@spypark/core": "0.1.0" } }
+{ "name": "@zonepark/payment-adapter", "version": "0.1.0", "private": true, "type": "module", "main": "src/index.ts",
+  "dependencies": { "@zonepark/core": "0.1.0" } }
