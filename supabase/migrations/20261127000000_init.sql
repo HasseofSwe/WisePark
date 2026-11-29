@@ -1,4 +1,4 @@
--- ZonePark initial schema
+-- WisePark initial schema
 create extension if not exists postgis;
 
 -- Vehicles ------------------------------------------------------------------

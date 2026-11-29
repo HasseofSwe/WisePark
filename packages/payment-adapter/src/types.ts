@@ -1,11 +1,11 @@
 /**
- * ZonePark Payment Adapter (design doc §3).
+ * WisePark Payment Adapter (design doc §3).
  *
  * The app and backend only talk to this interface. Each partner
  * (Parkster, EasyPark, Epark, Mobill, ...) gets its own module that
  * translates these calls to the partner's API/SDK.
  *
- * ZonePark never sees card data: `paymentMethodRef` is the partner's
+ * WisePark never sees card data: `paymentMethodRef` is the partner's
  * tokenised reference.
  */
 

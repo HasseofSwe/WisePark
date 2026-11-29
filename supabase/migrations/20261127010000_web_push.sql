@@ -1,4 +1,4 @@
--- Web Push for the free web version (zonepark.app/app)
+-- Web Push for the free web version (wisepark.app/app)
 create table public.web_push_subscriptions (
   endpoint text primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -14,7 +14,7 @@ create policy "own web push subscriptions" on public.web_push_subscriptions
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 -- reminders: add title + paid_starts kind already allowed; track attempts
-alter table public.reminders add column title text not null default 'ZonePark';
+alter table public.reminders add column title text not null default 'WisePark';
 alter table public.reminders add column attempts int not null default 0;
 
 -- Called every minute by pg_cron → send-reminders edge function.

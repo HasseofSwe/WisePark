@@ -2,7 +2,7 @@
  * Web reminders.
  * - With backend: Web Push. The browser subscribes, the subscription is stored
  *   in Supabase, and the server sends the reminders (works with the tab closed,
- *   and on iPhone when ZonePark is added to the home screen, iOS 16.4+).
+ *   and on iPhone when WisePark is added to the home screen, iOS 16.4+).
  * - Demo mode (no backend): timers in the open page only.
  */
 import { reminderPlan, type Assessment } from "../../packages/core/src/index.ts";

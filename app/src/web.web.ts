@@ -12,7 +12,7 @@ export function setupPwa() {
   add("link", { rel: "apple-touch-icon", href: `${BASE_URL}/icon-192.png` });
   add("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
   add("meta", { name: "mobile-web-app-capable", content: "yes" });
-  add("meta", { name: "apple-mobile-web-app-title", content: "ZonePark" });
+  add("meta", { name: "apple-mobile-web-app-title", content: "WisePark" });
   add("meta", { name: "theme-color", content: "#0B3D91" });
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register(`${BASE_URL}/sw.js`, { scope: `${BASE_URL}/` }).catch(() => {});

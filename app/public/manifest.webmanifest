@@ -1,6 +1,6 @@
 {
-  "name": "ZonePark",
-  "short_name": "ZonePark",
+  "name": "WisePark",
+  "short_name": "WisePark",
   "description": "Se parkeringsreglerna där du står och få en påminnelse innan du måste flytta bilen.",
   "lang": "sv",
   "start_url": "/app/",
