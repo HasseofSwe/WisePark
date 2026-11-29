@@ -3,15 +3,17 @@ import { ActivityIndicator, Platform, Pressable, SafeAreaView, ScrollView, Style
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { estimateCost, formatDuration, isConfirmedByPartner, type SessionStatus } from "../packages/core/src/index.ts";
+import { OPERATORS, estimateCost, formatDuration, getOperator, isConfirmedByPartner, payButtonLabel, type Operator, type SessionStatus } from "../packages/core/src/index.ts";
 import { DEMO, checkLocation, ensureVehicle, startParking, stopParking, type CheckResult } from "./src/api";
 import { isStandaloneApp, setupPwa } from "./src/web";
+import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, scheduleReminders } from "./src/reminders";
 
 type Fix = { lat: number; lng: number; accuracy: number };
-type Active = { sessionId: string; partnerSessionId?: string; status: SessionStatus; paid: boolean; startedAt: number; reminderIds: string[]; street: string };
+type Active = { sessionId: string; partnerSessionId?: string; status: SessionStatus; paid: boolean; startedAt: number; reminderIds: string[]; street: string; zoneCode: string | null };
 
 const PLATE_KEY = "sp.plate";
+const OPERATOR_KEY = "wp.operator";
 /** Payment is native-app only; the free web version has no payment. */
 const PAYMENTS_ENABLED = Platform.OS !== "web";
 const IS_IOS_BROWSER = Platform.OS === "web" && typeof navigator !== "undefined" && /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -29,10 +31,14 @@ export default function App() {
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [active, setActive] = useState<Active | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [operator, setOperator] = useState<Operator | null>(null);
+  /** Picker is open; if a zone is given, "pay" continues after the user picks. */
+  const [picking, setPicking] = useState<{ thenPay: boolean } | null>(null);
 
   useEffect(() => {
     setupPwa();
     AsyncStorage.getItem(PLATE_KEY).then((p) => p && setSavedPlate(p));
+    AsyncStorage.getItem(OPERATOR_KEY).then((id) => setOperator(getOperator(id)));
   }, []);
 
   async function savePlate() {
@@ -61,6 +67,38 @@ export default function App() {
     }
   }
 
+  async function chooseOperator(op: Operator) {
+    setOperator(op);
+    const thenPay = picking?.thenPay;
+    setPicking(null);
+    const paying = thenPay ? payInOperatorApp(op) : null;
+    await AsyncStorage.setItem(OPERATOR_KEY, op.id);
+    await paying;
+  }
+
+  async function openApp(op: Operator, zoneCode: string | null) {
+    try {
+      await openOperatorApp(op, zoneCode);
+    } catch {
+      setError(`Kunde inte öppna ${op.name}.`);
+    }
+  }
+
+  /** One tap: start watching (reminders) and open the user's own parking app to pay. */
+  async function payInOperatorApp(op: Operator | null = operator) {
+    if (!op) return setPicking({ thenPay: true });
+    const zone = check?.assessment?.zoneCode ?? null;
+    if (Platform.OS === "web") {
+      // Browsers only allow opening a new tab directly in the tap, so open first.
+      const opening = openApp(op, zone);
+      await confirm(false);
+      return opening;
+    }
+    // Native: schedule reminders before our app goes to the background.
+    await confirm(false);
+    await openApp(op, zone);
+  }
+
   async function confirm(pay: boolean) {
     if (!fix || !check?.assessment || !savedPlate) return;
     setBusy(true);
@@ -71,7 +109,7 @@ export default function App() {
       if (res.status === "active") {
         const street = check.streetName ?? "gatan";
         const reminderIds = (await ensureNotificationPermission()) ? await scheduleReminders(check.assessment, street, res.sessionId) : [];
-        setActive({ sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: Date.now(), reminderIds, street });
+        setActive({ sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: Date.now(), reminderIds, street, zoneCode: check.assessment.zoneCode });
         setCheck(null);
       }
     } catch (e) {
@@ -106,7 +144,19 @@ export default function App() {
         <Text style={s.logo}>WisePark</Text>
         {DEMO && <Text style={s.demo}>{PAYMENTS_ENABLED ? "Demoläge: påhittade regler och låtsasbetalning" : "Demoläge: påhittade regler"}</Text>}
 
-        {!savedPlate ? (
+        {picking ? (
+          <View style={s.card}>
+            <Text style={s.h2}>Vilken parkeringsapp använder du?</Text>
+            <Text style={s.muted}>Vi öppnar din app, där du redan är inloggad. WisePark loggar aldrig in åt dig.</Text>
+            {OPERATORS.map((op) => (
+              <View key={op.id}>
+                <Btn label={op.name} secondary={operator?.id !== op.id} onPress={() => chooseOperator(op)} />
+                {op.note && <Text style={s.small}>{op.note}</Text>}
+              </View>
+            ))}
+            <Btn label="Avbryt" secondary onPress={() => setPicking(null)} />
+          </View>
+        ) : !savedPlate ? (
           <View style={s.card}>
             <Text style={s.h2}>Din bil</Text>
             <TextInput style={s.input} placeholder="ABC123" autoCapitalize="characters" value={plate} onChangeText={setPlate} />
@@ -117,6 +167,9 @@ export default function App() {
             <Text style={s.h2}>Parkerad på {active.street}</Text>
             <Text style={s.big}>{active.paid && isConfirmedByPartner(active.status) ? "Betald och registrerad" : "Bevakas"}</Text>
             <Text style={s.muted}>{savedPlate} · sedan {new Date(active.startedAt).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" })}</Text>
+            {operator && !active.paid && (
+              <Btn label={payButtonLabel(operator, active.zoneCode, "Öppna")} secondary onPress={() => openApp(operator, active.zoneCode)} />
+            )}
             <Text style={s.muted}>{active.reminderIds.length > 0 || (Platform.OS === "web" && !DEMO) ? "Du får en påminnelse innan något går ut." : "Påminnelser är avstängda. Tillåt notiser för att få dem."}</Text>
             <Btn label="Avsluta parkering" onPress={stop} />
           </View>
@@ -142,9 +195,17 @@ export default function App() {
             <Text style={s.muted}>Kontrollera alltid skyltarna på plats.</Text>
             {a.allowedNow && (
               <>
-                {a.paidNow && PAYMENTS_ENABLED && <Btn label={`Starta betalning för ${savedPlate}`} onPress={() => confirm(true)} />}
-                <Btn label={PAYMENTS_ENABLED ? "Bevaka utan betalning" : "Bevaka och påminn mig"} secondary={PAYMENTS_ENABLED} onPress={() => confirm(false)} />
-                {a.paidNow && !PAYMENTS_ENABLED && <Text style={s.muted}>Betala parkeringen i din vanliga parkeringsapp. Betalning i WisePark kommer i appen.</Text>}
+                {a.paidNow && (
+                  <>
+                    <Btn label={operator ? payButtonLabel(operator, a.zoneCode) : "Betala i din parkeringsapp"} onPress={() => payInOperatorApp()} />
+                    <Text style={s.small}>
+                      Öppnar {operator ? operator.name : "din app"} och påminner dig innan tiden går ut.{" "}
+                      {operator && <Text style={s.link} onPress={() => setPicking({ thenPay: false })}>Byt app</Text>}
+                    </Text>
+                  </>
+                )}
+                {a.paidNow && PAYMENTS_ENABLED && DEMO && <Btn label={`Testa låtsasbetalning för ${savedPlate}`} secondary onPress={() => confirm(true)} />}
+                <Btn label={a.paidNow ? "Bara bevaka och påminn mig" : "Bevaka och påminn mig"} secondary={a.paidNow} onPress={() => confirm(false)} />
               </>
             )}
             <Btn label="Avbryt" secondary onPress={() => setCheck(null)} />
@@ -161,6 +222,10 @@ export default function App() {
             <Text style={s.h2}>Hej {savedPlate}</Text>
             <Text style={s.muted}>Tryck när du har parkerat så kollar vi reglerna och påminner dig.</Text>
             <Btn label="Jag har parkerat" onPress={iParked} />
+            <Text style={s.small}>
+              Din parkeringsapp: {operator ? operator.name : "inte vald"}.{" "}
+              <Text style={s.link} onPress={() => setPicking({ thenPay: false })}>{operator ? "Byt" : "Välj"}</Text>
+            </Text>
           </View>
         )}
 
@@ -199,6 +264,8 @@ const s = StyleSheet.create({
   big: { fontSize: 22, fontWeight: "700" },
   row: { fontSize: 16 },
   muted: { color: "#5B6573" },
+  small: { color: "#5B6573", fontSize: 13, marginTop: 2 },
+  link: { color: "#0B3D91", fontWeight: "700", textDecorationLine: "underline" },
   good: { color: "#11823B" },
   bad: { color: "#C0262D" },
   input: { borderWidth: 1, borderColor: "#CCD3DB", borderRadius: 10, padding: 12, fontSize: 18, letterSpacing: 2 },

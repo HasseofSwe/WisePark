@@ -55,3 +55,9 @@ cd app && npx expo export --platform web   # → dist/, servera under /app
 ## Stockholms regeldata
 
 `scripts/import-ltf.ts` hämtar Stockholms trafikföreskrifter (LTF-Tolken) till tabellen `ltf_raw`. Kräver en gratis API-nyckel från Stockholms stad. Översättningen till regler skrivs när vi sett riktig data, eftersom API:t inte dokumenterar sina fält.
+
+## Betala i parkeringsappen (operatörsknapp)
+
+Användaren väljer sin parkeringsapp en gång (EasyPark, Parkster, Mobill, ePARK – de fyra Stockholm stad godkänner). I betalzon blir huvudknappen "Betala i <app> · <zon>": WisePark startar bevakning/påminnelser och öppnar användarens egen app, där hen redan är inloggad. Saknas appen öppnas App Store/Google Play. Ingen inloggning åt användaren, inga API:er, inga loggor.
+
+Listan finns i `packages/core/src/operators.ts`. App Store-id är verifierade; URL-scheman och zonkods-förifyllning är **inte** verifierade och måste testas på riktig telefon (sätt `schemeVerified: true`). I webbversionen går knappen alltid till butikssidan (som har "Öppna" om appen finns).
