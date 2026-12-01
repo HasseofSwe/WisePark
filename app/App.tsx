@@ -1,16 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { OPERATORS, estimateCost, formatDuration, getOperator, isConfirmedByPartner, payButtonLabel, type Operator, type SessionStatus } from "../packages/core/src/index.ts";
+import { OPERATORS, departureNotice, estimateCost, formatDuration, getOperator, isConfirmedByPartner, payButtonLabel, type LatLng, type Operator, type SessionStatus } from "../packages/core/src/index.ts";
 import { DEMO, checkLocation, ensureVehicle, startParking, stopParking, type CheckResult } from "./src/api";
 import { isStandaloneApp, setupPwa } from "./src/web";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, scheduleReminders } from "./src/reminders";
+import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
 
 type Fix = { lat: number; lng: number; accuracy: number };
-type Active = { sessionId: string; partnerSessionId?: string; status: SessionStatus; paid: boolean; startedAt: number; reminderIds: string[]; street: string; zoneCode: string | null };
+type Active = { sessionId: string; partnerSessionId?: string; status: SessionStatus; paid: boolean; startedAt: number; reminderIds: string[]; street: string; zoneCode: string | null;
+  /** Where the car stands, for "Glömt att stoppa parkeringen?". */
+  parkedAt: LatLng; watchSince: number; departed: boolean; departureNoticeId?: string | null };
 
 const PLATE_KEY = "sp.plate";
 const OPERATOR_KEY = "wp.operator";
@@ -40,6 +43,49 @@ export default function App() {
     AsyncStorage.getItem(PLATE_KEY).then((p) => p && setSavedPlate(p));
     AsyncStorage.getItem(OPERATOR_KEY).then((id) => setOperator(getOperator(id)));
   }, []);
+
+  // Latest values for the push-tap handler, which is registered once.
+  const latest = useRef({ active, operator });
+  latest.current = { active, operator };
+
+  // Tapping "Du har åkt"-pushen (or its button) opens the user's parking app.
+  useEffect(() => onDepartureTapped(() => {
+    const { active: a, operator: op } = latest.current;
+    if (op) openApp(op, a?.zoneCode ?? null);
+    else setPicking({ thenPay: false });
+  }), []);
+
+  // "Glömt att stoppa parkeringen?": watch for the car driving away.
+  useEffect(() => {
+    if (!active || active.departed) return;
+    let cancelled = false;
+    let stopWatching = () => {};
+    watchDeparture(active.parkedAt, active.watchSince, async () => {
+      if (cancelled) return;
+      const { active: a, operator: op } = latest.current;
+      const id = await notifyDeparture(departureNotice(a?.street ?? "platsen", op));
+      setActive((cur) => (cur ? { ...cur, departed: true, departureNoticeId: id } : cur));
+    }).then((stop) => (cancelled ? stop() : (stopWatching = stop)));
+    return () => {
+      cancelled = true;
+      stopWatching();
+    };
+  }, [active?.sessionId, active?.departed, active?.watchSince]);
+
+  /** Demo: pretend the car drove away. The push comes after 10 s so you can lock the phone. */
+  async function simulateDeparture() {
+    if (!active) return;
+    const id = (await ensureNotificationPermission()) ? await notifyDeparture(departureNotice(active.street, operator), 10) : null;
+    setActive({ ...active, departed: true, departureNoticeId: id });
+    if (Platform.OS !== "web") setMessage(id ? "Lås telefonen. Pushen kommer om 10 sekunder." : "Tillåt notiser för att se pushen.");
+  }
+
+  /** "Jag står kvar": dismiss and keep watching from now on. */
+  function stillParked() {
+    if (!active) return;
+    setActive({ ...active, departed: false, departureNoticeId: null, watchSince: Date.now() });
+    setMessage(null);
+  }
 
   async function savePlate() {
     const p = plate.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -109,7 +155,8 @@ export default function App() {
       if (res.status === "active") {
         const street = check.streetName ?? "gatan";
         const reminderIds = (await ensureNotificationPermission()) ? await scheduleReminders(check.assessment, street, res.sessionId) : [];
-        setActive({ sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: Date.now(), reminderIds, street, zoneCode: check.assessment.zoneCode });
+        const now = Date.now();
+        setActive({ sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: now, reminderIds, street, zoneCode: check.assessment.zoneCode, parkedAt: { lat: fix.lat, lng: fix.lng }, watchSince: now, departed: false });
         setCheck(null);
       }
     } catch (e) {
@@ -124,7 +171,7 @@ export default function App() {
     setBusy(true);
     try {
       const r = await stopParking(active.sessionId, active.partnerSessionId);
-      await cancelReminders(active.reminderIds, active.sessionId);
+      await cancelReminders(active.departureNoticeId ? [...active.reminderIds, active.departureNoticeId] : active.reminderIds, active.sessionId);
       setMessage(r.totalSek !== undefined ? `Parkeringen avslutad. Kostnad: ${r.totalSek.toFixed(2)} kr.` : "Parkeringen avslutad.");
       setActive(null);
     } catch (e) {
@@ -162,6 +209,19 @@ export default function App() {
             <TextInput style={s.input} placeholder="ABC123" autoCapitalize="characters" value={plate} onChangeText={setPlate} />
             <Btn label="Spara" onPress={savePlate} />
           </View>
+        ) : active?.departed ? (
+          <View style={[s.card, s.alert]}>
+            <Text style={s.h2}>Du har åkt. Glöm inte att stoppa parkeringen!</Text>
+            <Text style={s.muted}>Det verkar som att du har lämnat {active.street}. Stoppa parkeringen så att du inte betalar i onödan.</Text>
+            {!active.paid && (
+              <Btn
+                label={operator ? departureNotice(active.street, operator).actionLabel : "Välj din parkeringsapp"}
+                onPress={() => (operator ? openApp(operator, active.zoneCode) : setPicking({ thenPay: false }))}
+              />
+            )}
+            <Btn label={active.paid ? "Avsluta parkering" : "Jag har stoppat"} secondary={!active.paid} onPress={stop} />
+            <Btn label="Jag står kvar" secondary onPress={stillParked} />
+          </View>
         ) : active ? (
           <View style={s.card}>
             <Text style={s.h2}>Parkerad på {active.street}</Text>
@@ -171,7 +231,9 @@ export default function App() {
               <Btn label={payButtonLabel(operator, active.zoneCode, "Öppna")} secondary onPress={() => openApp(operator, active.zoneCode)} />
             )}
             <Text style={s.muted}>{active.reminderIds.length > 0 || (Platform.OS === "web" && !DEMO) ? "Du får en påminnelse innan något går ut." : "Påminnelser är avstängda. Tillåt notiser för att få dem."}</Text>
+            <Text style={s.small}>Om du kör iväg påminner vi dig om att stoppa parkeringen.</Text>
             <Btn label="Avsluta parkering" onPress={stop} />
+            {DEMO && <Btn label="Testa: simulera att du kör iväg" secondary onPress={simulateDeparture} />}
           </View>
         ) : a ? (
           <View style={s.card}>
@@ -275,5 +337,6 @@ const s = StyleSheet.create({
   btnTextSecondary: { color: "#0B3D91" },
   message: { marginTop: 16, fontSize: 15 },
   hint: { backgroundColor: "#FFF6DB" },
+  alert: { backgroundColor: "#FFF6DB", borderWidth: 2, borderColor: "#FFD21F" },
   hintText: { color: "#5C4300" },
 });

@@ -61,3 +61,12 @@ cd app && npx expo export --platform web   # → dist/, servera under /app
 Användaren väljer sin parkeringsapp en gång (EasyPark, Parkster, Mobill, ePARK – de fyra Stockholm stad godkänner). I betalzon blir huvudknappen "Betala i <app> · <zon>": WisePark startar bevakning/påminnelser och öppnar användarens egen app, där hen redan är inloggad. Saknas appen öppnas App Store/Google Play. Ingen inloggning åt användaren, inga API:er, inga loggor.
 
 Listan finns i `packages/core/src/operators.ts`. App Store-id är verifierade; URL-scheman och zonkods-förifyllning är **inte** verifierade och måste testas på riktig telefon (sätt `schemeVerified: true`). I webbversionen går knappen alltid till butikssidan (som har "Öppna" om appen finns).
+
+## "Glömt att stoppa parkeringen?" (påminnelse när du kör iväg)
+
+När en parkering är aktiv bevakar appen telefonens position. Kör bilen iväg skickas en push: "Du har åkt. Glöm inte att stoppa parkeringen!" med en knapp som öppnar användarens egen parkeringsapp. WisePark kan inte stoppa betalningen själv förrän vi har ett partneravtal.
+
+- Logiken ligger i `packages/core/src/departure.ts` (testad i `departure.test.ts`). Den skiljer på att köra och att gå från bilen: två GPS-punkter i bilfart (minst 18 km/h) minst 150 m från platsen, eller ett avstånd som inte går att gå på den tiden. Bluetooth-anslutning till bilen räknas också, när det finns en native-modul för det. De första 2 minuterna efter parkering ignoreras.
+- Appdelen ligger i `app/src/departure.ts` (push) och `departure.web.ts` (bara ett kort i appen).
+- I demoläge finns knappen "Testa: simulera att du kör iväg". Pushen kommer efter 10 sekunder, så lås telefonen.
+- Begränsningar i Expo Go: positionen bevakas bara när appen är öppen, och Bluetooth fungerar inte. Riktig bakgrundsbevakning kräver en development build med `expo-task-manager`, platsbehörighet "Alltid" och en Bluetooth-modul.
