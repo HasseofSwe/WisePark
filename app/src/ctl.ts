@@ -20,6 +20,7 @@ export interface Ctl {
   bgRunning: boolean;
   update: (patch: Partial<AppState>) => void;
   go: (o: Overlay) => void;
+  openMenu: () => void;
   showTab: (t: import("./ui/kit").Tab) => void;
   locateHere: (ask: boolean) => Promise<void>;
   iParked: () => Promise<void>;

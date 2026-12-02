@@ -128,38 +128,87 @@ export const T = {
   b: { fontWeight: "800" as const },
 };
 
-/* ---- tab bar ---- */
-export type Tab = "home" | "sign" | "active" | "places" | "account";
-function TabIcon({ tab, color }: { tab: Tab; color: string }) {
-  const p = { stroke: color, strokeWidth: 2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+/* ---- pages and icons ---- */
+export type Tab = "home" | "sign" | "active" | "places" | "account" | "notif";
+export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell";
+export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; color?: string; size?: number }) {
+  const p = { stroke: color, strokeWidth: 2.2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24">
-      {tab === "home" && (<><Path d="M12 21s-7-6.5-7-11.5a7 7 0 0 1 14 0C19 14.5 12 21 12 21Z" {...p} /><Circle cx={12} cy={10} r={2.5} {...p} /></>)}
-      {tab === "sign" && (<><Rect x={3} y={7} width={18} height={13} rx={3} {...p} /><Circle cx={12} cy={13.5} r={3.5} {...p} /><Path d="M8 7l1.5-3h5L16 7" {...p} /></>)}
-      {tab === "active" && (<><Circle cx={12} cy={13} r={8} {...p} /><Path d="M12 9v4l3 2M9 2h6" {...p} /></>)}
-      {tab === "places" && <Path d="M6 3h12v18l-6-4-6 4Z" {...p} />}
-      {tab === "account" && (<><Circle cx={12} cy={8} r={4} {...p} /><Path d="M4 21c0-4 4-6 8-6s8 2 8 6" {...p} /></>)}
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {name === "camera" && (<><Rect x={3} y={7} width={18} height={13} rx={3} {...p} /><Circle cx={12} cy={13.5} r={3.5} {...p} /><Path d="M9 7l1.5-3h3L15 7" {...p} /></>)}
+      {name === "locate" && (<><Path d="M12 2v3M12 19v3M2 12h3M19 12h3" {...p} /><Circle cx={12} cy={12} r={6} {...p} /><Circle cx={12} cy={12} r={2} fill={color} /></>)}
+      {name === "menu" && <Path d="M4 7h16M4 12h16M4 17h16" {...p} strokeWidth={2.4} />}
+      {name === "clock" && (<><Circle cx={12} cy={13} r={8} {...p} /><Path d="M12 9v4l3 2M10 2h4" {...p} /></>)}
+      {name === "bookmark" && <Path d="M6 3h12v18l-6-4-6 4Z" {...p} />}
+      {name === "disc" && (<><Circle cx={12} cy={12} r={9} {...p} /><Path d="M12 7v5h4" {...p} /></>)}
+      {name === "season" && <Path d="M12 2v20M4 6l16 12M20 6L4 18" {...p} />}
+      {name === "phone" && (<><Rect x={5} y={2} width={14} height={20} rx={3} {...p} /><Path d="M10 18h4" {...p} /></>)}
+      {name === "user" && (<><Circle cx={12} cy={8} r={4} {...p} /><Path d="M4 21c0-4 4-6 8-6s8 2 8 6" {...p} /></>)}
+      {name === "bell" && (<><Path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z" {...p} /><Path d="M10 21h4" {...p} /></>)}
     </Svg>
   );
 }
 
-export function TabBar({ tab, onTab, labels, dot }: { tab: Tab; onTab: (t: Tab) => void; labels: Record<Tab, string>; dot?: Tab | null }) {
-  const tabs: Tab[] = ["home", "sign", "active", "places", "account"];
+/** White round button floating on the map. */
+export function RoundBtn({ icon, label, onPress, color }: { icon: IconName; label: string; onPress: () => void; color?: string }) {
   return (
-    <View style={s.tabs}>
-      {tabs.map((x) => {
-        const on = x === tab;
-        const color = on ? C.blue : "#6b778a";
-        return (
-          <Pressable key={x} onPress={() => onTab(x)} style={s.tabBtn} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-            <View>
-              <TabIcon tab={x} color={color} />
-              {dot === x && <View style={s.dot} />}
-            </View>
-            <Text style={{ fontSize: 11, fontWeight: "600", color }}>{labels[x]}</Text>
-          </Pressable>
-        );
-      })}
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [s.round, pressed && { opacity: 0.8 }]}>
+      <Icon name={icon} color={color} />
+    </Pressable>
+  );
+}
+
+/** Navy round menu button, with a yellow dot while a parking is running. */
+export function MenuButton({ onPress, dot, label }: { onPress: () => void; dot?: boolean; label: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={s.mbtn} hitSlop={6}>
+      <Icon name="menu" color="#fff" size={20} />
+      {dot && <View style={s.mdot} />}
+    </Pressable>
+  );
+}
+
+/** The big answer box: "Du får stå här / till mån 23:59". */
+export function AnswerBox({ tone, label, big, sub, style }: { tone: "ok" | "warn" | "no"; label: string; big: string; sub?: string; style?: StyleProp<ViewStyle> }) {
+  const bg = { ok: C.greenSoft, warn: C.yellowSoft, no: C.redSoft }[tone];
+  const bar = { ok: C.green, warn: "#d9a400", no: C.red }[tone];
+  const fg = { ok: C.green, warn: "#6b5300", no: C.red }[tone];
+  return (
+    <View style={[s.ans, { backgroundColor: bg }, style]}>
+      <View style={[s.ansBar, { backgroundColor: bar }]} />
+      <Text style={{ fontSize: 14, fontWeight: "700", color: fg }}>{label}</Text>
+      <Text style={s.ansBig} adjustsFontSizeToFit numberOfLines={1}>{big}</Text>
+      {sub ? <Text style={{ fontSize: 14, color: "#3d4a5c", lineHeight: 20 }}>{sub}</Text> : null}
+    </View>
+  );
+}
+
+/** Plain blue text button, for secondary choices under the one yellow button. */
+export function LinkBtn({ label, onPress, color = C.blue }: { label: string; onPress: () => void; color?: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.lnk, pressed && { opacity: 0.6 }]}>
+      <Text style={{ color, fontWeight: "700", fontSize: 15, textAlign: "center" }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Bottom sheet over the screen. Tap outside to close. */
+export function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  return (
+    <Pressable style={[StyleSheet.absoluteFill, s.backdrop]} onPress={onClose} accessibilityLabel="Stäng">
+      <Pressable style={s.sheet} onPress={() => {}}>
+        <View style={s.grab} />
+        {children}
+      </Pressable>
+    </Pressable>
+  );
+}
+
+export function SumRow({ label, value, red, first }: { label: string; value: string; red?: boolean; first?: boolean }) {
+  return (
+    <View style={[s.sum, first && { borderTopWidth: 0 }]}>
+      <Text style={T.mut}>{label}</Text>
+      <Text style={[T.b, { fontSize: 15, color: red ? C.red : C.navy, flexShrink: 1, textAlign: "right" }]}>{value}</Text>
     </View>
   );
 }
@@ -208,7 +257,15 @@ const s = StyleSheet.create({
   knob: { position: "absolute", top: 3, left: 3, width: 26, height: 26, borderRadius: 13, backgroundColor: "#fff", elevation: 2 },
   seg: { flex: 1, borderWidth: 2, borderColor: "#dbe2ec", borderRadius: 14, paddingVertical: 10, alignItems: "center", backgroundColor: "#fff" },
   segOn: { borderColor: C.blue, backgroundColor: "#eef4fd" },
-  tabs: { flexDirection: "row", borderTopWidth: 1, borderTopColor: "#e1e6ee", backgroundColor: "#fff", paddingTop: 6, paddingBottom: 8 },
-  tabBtn: { flex: 1, alignItems: "center", gap: 3, minHeight: 48, justifyContent: "center" },
-  dot: { position: "absolute", top: -2, right: -4, width: 9, height: 9, borderRadius: 5, backgroundColor: C.red },
+  round: { width: 46, height: 46, borderRadius: 23, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", shadowColor: C.navy, shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  mbtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.navy, alignItems: "center", justifyContent: "center" },
+  mdot: { position: "absolute", top: 1, right: 1, width: 12, height: 12, borderRadius: 6, backgroundColor: C.yellow, borderWidth: 2, borderColor: "#fff" },
+  ans: { borderRadius: 18, paddingVertical: 12, paddingRight: 14, paddingLeft: 18, overflow: "hidden" },
+  ansBar: { position: "absolute", left: 0, top: 0, bottom: 0, width: 6 },
+  ansBig: { fontSize: 30, fontWeight: "900", color: C.navy, letterSpacing: -0.5, marginVertical: 2, fontVariant: ["tabular-nums"] },
+  lnk: { minHeight: 44, paddingTop: 12, paddingBottom: 4, justifyContent: "center" },
+  backdrop: { backgroundColor: "rgba(5,16,31,0.4)", justifyContent: "flex-end", zIndex: 40 },
+  sheet: { backgroundColor: "#fff", borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, paddingTop: 10, paddingBottom: 26 },
+  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: "#d5dce6", alignSelf: "center", marginBottom: 12 },
+  sum: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: C.line },
 });

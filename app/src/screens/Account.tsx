@@ -1,19 +1,10 @@
 import { useState } from "react";
 import { Platform, Text, TextInput, View } from "react-native";
 import { DEMO, sendEmailCode, signOut, verifyEmailCode } from "../api";
-import { LANGS, useT, type Key, type Lang } from "../i18n";
+import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Badge, Btn, C, Card, Chip, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
 import { s as inputStyle } from "./styles";
-
-const NOTIF_ROWS: ["parked" | "soon" | "move" | "departure" | "pdisc" | "seasonal", Key, Key][] = [
-  ["parked", "notif.parked", "notif.parkedSub"],
-  ["soon", "notif.soon", "notif.soonSub"],
-  ["move", "notif.move", "notif.moveSub"],
-  ["departure", "notif.departure", "notif.departureSub"],
-  ["pdisc", "notif.pdisc", "notif.pdiscSub"],
-  ["seasonal", "notif.seasonal", "notif.seasonalSub"],
-];
 
 export function Account({ ctl }: { ctl: Ctl }) {
   const { t, lang, setLang } = useT();
@@ -55,7 +46,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
   }
 
   return (
-    <Screen top={<TopBar title={t("account.title")} />}>
+    <Screen top={<TopBar title={t("account.title")} onBack={() => ctl.showTab("home")} />}>
       {st.email ? (
         <Card>
           <Row first>
@@ -115,6 +106,12 @@ export function Account({ ctl }: { ctl: Ctl }) {
             <Segmented options={LANGS} value={lang} onChange={(l: Lang) => { setLang(l); ctl.update({ lang: l }); }} />
           </View>
         </Row>
+        <Row onPress={() => ctl.showTab("notif")}>
+          <View style={{ flex: 1 }}>
+            <Text style={T.b}>{t("notif.title")}</Text>
+          </View>
+          <Text style={T.mut}>›</Text>
+        </Row>
         <Row onPress={() => ctl.go("operator")}>
           <View style={{ flex: 1 }}>
             <Text style={T.b}>{t("account.operator")}</Text>
@@ -138,31 +135,6 @@ export function Account({ ctl }: { ctl: Ctl }) {
             <Toggle value={st.detectParking} onChange={(v) => ctl.update({ detectParking: v })} label={t("account.detect")} />
           </Row>
         )}
-      </Card>
-
-      <Card>
-        <Text style={T.h3}>{t("notif.title")}</Text>
-        {NOTIF_ROWS.map(([key, title, sub], i) => (
-          <View key={key}>
-            <Row first={i === 0}>
-              <View style={{ flex: 1 }}>
-                <Text style={T.b}>{t(title)}</Text>
-                <Text style={T.mut}>{t(sub)}</Text>
-              </View>
-              <Toggle value={st.notif[key]} onChange={(v) => ctl.update({ notif: { ...st.notif, [key]: v } })} label={t(title)} />
-            </Row>
-            {key === "soon" && st.notif.soon && (
-              <View style={{ paddingBottom: 10, gap: 6 }}>
-                <Text style={T.small}>{t("notif.soonBefore")}</Text>
-                <Segmented
-                  options={[5, 15, 30].map((m) => ({ id: String(m), label: `${m} min` }))}
-                  value={String(st.notif.soonMinutes)}
-                  onChange={(v) => ctl.update({ notif: { ...st.notif, soonMinutes: Number(v) as 5 | 15 | 30 } })}
-                />
-              </View>
-            )}
-          </View>
-        ))}
       </Card>
 
       <Card>

@@ -11,7 +11,7 @@ export function Places({ ctl }: { ctl: Ctl }) {
   const [adding, setAdding] = useState(false);
 
   return (
-    <Screen top={<TopBar title={t("places.title")} />}>
+    <Screen top={<TopBar title={t("places.title")} onBack={() => ctl.showTab("home")} />}>
       <Card style={{ backgroundColor: C.navy }}>
         <Text style={{ color: "#fff", fontWeight: "800", fontSize: 16 }}>{t("places.auto")}</Text>
         <Text style={{ color: "#fff", opacity: 0.8, fontSize: 14, lineHeight: 20 }}>{t("places.intro")}</Text>

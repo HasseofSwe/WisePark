@@ -14,7 +14,9 @@ import { markDepartedHandled, syncBackground } from "./src/background";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
 import { clearState, initialState, loadState, newId, saveState, type AppState, type Place } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
-import { C, TabBar, type Tab } from "./src/ui/kit";
+import { C, type Tab } from "./src/ui/kit";
+import { Menu } from "./src/ui/Menu";
+import { Notif } from "./src/screens/Notif";
 import { Home } from "./src/screens/Home";
 import { Zone } from "./src/screens/Zone";
 import { Active } from "./src/screens/Active";
@@ -45,6 +47,7 @@ export default function App() {
   const [lang, setLangState] = useState<Lang>(deviceLang());
   const [tab, setTab] = useState<Tab>("home");
   const [overlay, setOverlay] = useState<Overlay>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -347,14 +350,22 @@ export default function App() {
   // Android back button closes overlays.
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (menuOpen) {
+        setMenuOpen(false);
+        return true;
+      }
       if (overlay) {
         setOverlay(parkCheck && overlay === "operator" ? "zone" : null);
+        return true;
+      }
+      if (tab !== "home") {
+        setTab("home");
         return true;
       }
       return false;
     });
     return () => sub.remove();
-  }, [overlay, parkCheck]);
+  }, [overlay, parkCheck, menuOpen, tab]);
 
   const addSignPhoto = useCallback(async (uri: string) => {
     const a = latest.current.st.active;
@@ -378,7 +389,7 @@ export default function App() {
 
   const ctl: Ctl = {
     st, operator, busy, error, message, here, hereStatus, parkCheck, bgRunning,
-    update, go: setOverlay, showTab: (x) => { setOverlay(null); setTab(x); }, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
+    update, go: setOverlay, openMenu: () => setMenuOpen(true), showTab: (x) => { setOverlay(null); setTab(x); }, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
     simulateDeparture, stillParked, addPlaceHere, setPlace, startPDisc, deleteAll, addSignPhoto,
     clearMessages: () => { setError(null); setMessage(null); },
   };
@@ -414,6 +425,7 @@ export default function App() {
     : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />
     : tab === "places" ? <Places ctl={ctl} />
+    : tab === "notif" ? <Notif ctl={ctl} />
     : <Account ctl={ctl} />;
 
   return (
@@ -429,12 +441,7 @@ export default function App() {
               </Text>
             )}
             {busy && <ActivityIndicator style={s.busy} color={C.blue} />}
-            <TabBar
-              tab={tab}
-              onTab={(x) => { setOverlay(null); setTab(x); }}
-              labels={{ home: t("tab.home"), sign: t("tab.sign"), active: t("tab.active"), places: t("tab.places"), account: t("tab.account") }}
-              dot={st.active?.departed ? "active" : st.active ? null : null}
-            />
+            {menuOpen && <Menu ctl={ctl} onClose={() => setMenuOpen(false)} />}
           </View>
         </SafeAreaView>
       </SafeAreaProvider>
@@ -445,6 +452,6 @@ export default function App() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   column: { flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" },
-  toast: { marginHorizontal: 14, marginBottom: 8, padding: 12, borderRadius: 14, backgroundColor: C.navy, color: "#fff", fontSize: 15, overflow: "hidden" },
+  toast: { position: "absolute", top: 70, left: 14, right: 14, zIndex: 60, padding: 12, borderRadius: 14, backgroundColor: C.navy, color: "#fff", fontSize: 15, overflow: "hidden" },
   busy: { position: "absolute", top: 14, alignSelf: "center" },
 });

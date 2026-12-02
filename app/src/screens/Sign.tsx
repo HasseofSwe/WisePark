@@ -26,7 +26,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
   }
 
   return (
-    <Screen top={<TopBar title={t("sign.title")} />}>
+    <Screen top={<TopBar title={t("sign.title")} onBack={() => ctl.showTab("home")} />}>
       <Card style={{ backgroundColor: C.navy }}>
         <Text style={{ color: "#fff", fontSize: 15, lineHeight: 21 }}>{t("sign.intro")}</Text>
         <Btn label={t("sign.take")} variant="yellow" onPress={() => take(true)} />

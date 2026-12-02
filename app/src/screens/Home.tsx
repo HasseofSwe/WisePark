@@ -1,129 +1,118 @@
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { signDayType, seasonalWarnings, stockholmDate } from "../../../packages/core/src/index.ts";
 import { DEMO } from "../api";
+import { answerFor, whenText } from "../answer";
 import { reasonText, useT } from "../i18n";
-import { warningText } from "./Seasonal";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
-import { Badge, Btn, C, Card, Chip, Screen, StreetArt, T, TopBar } from "../ui/kit";
+import { AnswerBox, Btn, C, Chip, LinkBtn, MenuButton, RoundBtn, T } from "../ui/kit";
 import { Map } from "../ui/Map";
 import type { MapPoint } from "../ui/map-html";
 
+/** Start screen: the map fills the screen, one panel at the bottom, one yellow button. */
 export function Home({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const today = stockholmDate(new Date());
   const day = signDayType(today);
-  const warnings = seasonalWarnings(today, { studdedTyres: ctl.st.studded });
+  const studded = seasonalWarnings(today, { studdedTyres: ctl.st.studded }).some((w) => w.kind === "studded_ban");
+  const act = ctl.st.active;
   const a = ctl.here?.check.assessment ?? null;
   const street = ctl.here?.check.streetName;
-  const car = ctl.st.active?.parkedAt ?? null;
+  const ans = ctl.here ? answerFor(a, lang, t) : null;
+  const car = act?.parkedAt ?? null;
   const center = car ?? ctl.here?.fix ?? null;
   const points: MapPoint[] = [
+    ...(ctl.here && ans && !act ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "zone" as const, tone: ans.map.tone, label: ans.map.label }] : []),
     ...ctl.st.places.map((p) => ({ lat: p.lat, lng: p.lng, kind: "place" as const, label: p.name })),
     ...(ctl.here ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "me" as const }] : []),
     ...(car ? [{ ...car, kind: "car" as const }] : []),
   ];
 
+  const pill = studded
+    ? { text: t("season.studdedTitle"), red: true }
+    : day === "red" ? { text: t("home.dayRed"), red: false }
+    : day === "day_before_red" ? { text: t("home.dayBeforeRed"), red: false }
+    : null;
+
   return (
-    <Screen
-      top={<TopBar title={<Logo height={30} />} right={ctl.st.active ? <Chip label={t("status.watching")} tone="green" /> : undefined} />}
-    >
-      <View style={{ marginHorizontal: -18, marginTop: -6 }}>
-        {center ? <Map points={points} center={center} height={260} /> : <StreetArt />}
+    <View style={{ flex: 1, backgroundColor: "#e9ece6" }}>
+      <View style={StyleSheet.absoluteFill}>{center && <Map points={points} center={center} padBottom={300} />}</View>
+
+      <View style={s.top}>
+        <View style={{ flex: 1 }}><Logo height={26} /></View>
+        <MenuButton onPress={ctl.openMenu} dot={!!act} label={t("menu.open")} />
       </View>
-      {ctl.st.active ? (
-        <Card style={{ marginTop: -30, borderWidth: 2, borderColor: C.green }}>
-          <Chip label={t("status.watching")} tone="green" />
-          <Text style={[T.h3, { marginTop: 8 }]}>{t("home.activeTitle", { street: ctl.st.active.street })}</Text>
-          <Text style={[T.body, ctl.st.active.deadlineAt ? T.bad : null, T.b]}>
-            {ctl.st.active.deadlineAt
-              ? t("home.activeMoveBy", { time: new Date(ctl.st.active.deadlineAt).toLocaleString(lang === "sv" ? "sv-SE" : "en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }) })
-              : t("home.activeNoLimit")}
-          </Text>
-          <Btn label={t("home.showActive")} onPress={() => ctl.showTab("active")} />
-        </Card>
-      ) : (
-      <Card style={{ marginTop: -30 }}>
-        <Text style={T.h1}>{t("home.ask")}</Text>
-        <Text style={[T.mut, { marginBottom: 6 }]}>{t("home.askSub")}</Text>
-        <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
-        <View style={{ height: 1, backgroundColor: C.line, marginVertical: 14 }} />
-        {ctl.hereStatus === "locating" && (
-          <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
-            <ActivityIndicator color={C.blue} />
-            <Text style={T.mut}>{t("home.locating")}</Text>
+      {pill && (
+        <Pressable style={s.pill} onPress={() => ctl.go("season")} accessibilityRole="button">
+          <View style={[s.pillDot, { backgroundColor: pill.red ? C.red : C.yellow }]}>
+            <Text style={{ color: pill.red ? "#fff" : C.navy, fontWeight: "900", fontSize: 12 }}>!</Text>
           </View>
-        )}
-        {ctl.hereStatus === "denied" && (
+          <Text style={{ fontSize: 13, fontWeight: "600", color: C.navy, flexShrink: 1 }} numberOfLines={1}>{pill.text}</Text>
+        </Pressable>
+      )}
+
+      <View style={{ flex: 1 }} pointerEvents="none" />
+      <View style={s.fabs} pointerEvents="box-none">
+        <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
+        <RoundBtn icon="locate" label={t("home.locate")} color={C.blue} onPress={() => ctl.locateHere(true)} />
+      </View>
+
+      <View style={s.sheet}>
+        <View style={s.grab} />
+        {act ? (
           <>
-            <Text style={T.mut}>{t("home.noLocation")}</Text>
-            <Btn label={t("home.allowLocation")} variant="outline" onPress={() => ctl.locateHere(true)} />
+            <Text style={T.mut}>
+              {t("home.parkedAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{act.street}</Text>{act.zoneCode ? ` · ${act.zoneCode}` : ""}
+            </Text>
+            {act.departed ? (
+              <AnswerBox tone="no" label={t("active.departedTitle")} big={act.street} style={{ marginTop: 8 }} />
+            ) : act.deadlineAt ? (
+              <AnswerBox tone="warn" label={t("active.moveByLabel")} big={whenText(lang, t, act.deadlineAt)} sub={act.deadlineReason ? reasonText(lang, act.deadlineReason) : undefined} style={{ marginTop: 8 }} />
+            ) : (
+              <AnswerBox tone="ok" label={t("status.watching")} big={t("ans.noLimit")} sub={t("home.watching")} style={{ marginTop: 8 }} />
+            )}
+            <Btn label={t("home.showActive")} variant="yellow" onPress={() => ctl.showTab("active")} />
           </>
-        )}
-        {(ctl.hereStatus === "ok" || ctl.hereStatus === "error" || ctl.hereStatus === "idle") && (
+        ) : (
           <>
-            {street ? (
+            {ctl.hereStatus === "locating" && !ctl.here && (
+              <View style={{ flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 8 }}>
+                <ActivityIndicator color={C.blue} />
+                <Text style={T.mut}>{t("home.locating")}</Text>
+              </View>
+            )}
+            {ctl.hereStatus === "denied" && (
+              <>
+                <Text style={T.body}>{t("home.noLocation")}</Text>
+                <LinkBtn label={t("home.allowLocation")} onPress={() => ctl.locateHere(true)} />
+              </>
+            )}
+            {ctl.here && ans && (
               <>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Text style={[T.mut, { flex: 1 }]}>{t("home.youAreAt")}</Text>
+                  <Text style={[T.mut, { flex: 1 }]} numberOfLines={1}>
+                    {t("home.youAreAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{street ?? "—"}</Text>{a?.zoneCode ? ` · ${a.zoneCode}` : ""}
+                  </Text>
                   {DEMO && <Chip label={t("home.demoRules")} tone="yellow" />}
                 </View>
-                <Text style={T.h3}>{street}</Text>
+                <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />
               </>
-            ) : null}
-            {a ? (
-              <>
-                <Text style={[{ fontSize: 18, fontWeight: "800" }, a.allowedNow ? T.ok : T.bad]}>
-                  {!a.allowedNow ? t("home.notAllowed") : a.paidNow ? t("home.paidNow", { price: a.pricePerHourSek ?? "" }) : t("home.freeNow")}
-                </Text>
-                {a.minutesUntilDeadline !== null && a.deadlineReason && (
-                  <Text style={T.mut}>{t("zone.moveBy", { reason: reasonText(lang, a.deadlineReason), time: new Date(Date.now() + a.minutesUntilDeadline * 60_000).toLocaleString(lang === "sv" ? "sv-SE" : "en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }) })}</Text>
-                )}
-              </>
-            ) : ctl.here ? (
-              <Text style={T.mut}>{t("home.uncertain")}</Text>
-            ) : null}
+            )}
+            {ctl.hereStatus === "error" && !ctl.here && <Text style={T.mut}>{t("home.uncertain")}</Text>}
+            <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
           </>
         )}
-        {ctl.hereStatus === "ok" && <Text style={[T.small, { color: C.blue, fontWeight: "700", marginTop: 8 }]} onPress={() => ctl.locateHere(false)}>↻ {t("home.refresh")}</Text>}
-      </Card>
-      )}
-
-      {day !== "weekday" && (
-        <Card style={{ backgroundColor: C.yellowSoft }}>
-          <Text style={T.body}>{day === "red" ? t("home.dayRed") : t("home.dayBeforeRed")}</Text>
-        </Card>
-      )}
-
-      {warnings.some((w) => w.kind === "studded_ban") && (
-        <Card onPress={() => ctl.go("season")} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-          <Badge text="!" tone="red" />
-          <View style={{ flex: 1 }}>
-            <Text style={T.b}>{t("season.studdedTitle")}</Text>
-            <Text style={T.mut}>{t("home.seasonal")} ›</Text>
-          </View>
-        </Card>
-      )}
-
-      <Card onPress={() => ctl.go("pdisc")} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-        <Badge text="P" />
-        <View style={{ flex: 1 }}>
-          <Text style={T.b}>{t("home.pdisc")}</Text>
-          <Text style={T.mut}>{t("home.pdiscSub")}</Text>
-        </View>
-        <Text style={T.mut}>›</Text>
-      </Card>
-
-      <Card onPress={() => ctl.go("season")} style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-        <Badge text="❄" tone="yellow" />
-        <View style={{ flex: 1 }}>
-          <Text style={T.b}>{t("home.seasonal")}</Text>
-          <Text style={T.mut} numberOfLines={1}>{warnings.map((w) => warningText(w, t, lang).title).join(" · ")}</Text>
-        </View>
-        <Text style={T.mut}>›</Text>
-      </Card>
-
-      {DEMO && <Text style={[T.small, { textAlign: "center", color: "#8a6d00" }]}>{t("common.demo")}</Text>}
-    </Screen>
+      </View>
+    </View>
   );
 }
+
+const shadow = { shadowColor: C.navy, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 };
+const s = StyleSheet.create({
+  top: { position: "absolute", top: 10, left: 12, right: 12, zIndex: 5, flexDirection: "row", alignItems: "center", backgroundColor: "rgba(255,255,255,0.95)", borderRadius: 18, paddingVertical: 8, paddingHorizontal: 12, ...shadow },
+  pill: { position: "absolute", top: 76, left: 12, maxWidth: "85%", zIndex: 5, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", borderRadius: 99, paddingVertical: 7, paddingLeft: 8, paddingRight: 12, minHeight: 36, ...shadow },
+  pillDot: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  fabs: { alignItems: "flex-end", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
+  sheet: { backgroundColor: "#fff", borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 18, shadowColor: C.navy, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
+  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: "#d5dce6", alignSelf: "center", marginBottom: 10 },
+});
