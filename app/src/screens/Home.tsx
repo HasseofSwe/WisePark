@@ -26,12 +26,28 @@ export function Home({ ctl }: { ctl: Ctl }) {
 
   return (
     <Screen
-      top={<TopBar title={<Logo height={30} />} right={<Chip label={ctl.st.active ? t("status.watching") : t("status.idle")} tone={ctl.st.active ? "green" : "blue"} />} />}
+      top={<TopBar title={<Logo height={30} />} right={ctl.st.active ? <Chip label={t("status.watching")} tone="green" /> : undefined} />}
     >
       <View style={{ marginHorizontal: -18, marginTop: -6 }}>
         {center ? <Map points={points} center={center} height={260} /> : <StreetArt />}
       </View>
+      {ctl.st.active ? (
+        <Card style={{ marginTop: -30, borderWidth: 2, borderColor: C.green }}>
+          <Chip label={t("status.watching")} tone="green" />
+          <Text style={[T.h3, { marginTop: 8 }]}>{t("home.activeTitle", { street: ctl.st.active.street })}</Text>
+          <Text style={[T.body, ctl.st.active.deadlineAt ? T.bad : null, T.b]}>
+            {ctl.st.active.deadlineAt
+              ? t("home.activeMoveBy", { time: new Date(ctl.st.active.deadlineAt).toLocaleString(lang === "sv" ? "sv-SE" : "en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }) })
+              : t("home.activeNoLimit")}
+          </Text>
+          <Btn label={t("home.showActive")} onPress={() => ctl.showTab("active")} />
+        </Card>
+      ) : (
       <Card style={{ marginTop: -30 }}>
+        <Text style={T.h1}>{t("home.ask")}</Text>
+        <Text style={[T.mut, { marginBottom: 6 }]}>{t("home.askSub")}</Text>
+        <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+        <View style={{ height: 1, backgroundColor: C.line, marginVertical: 14 }} />
         {ctl.hereStatus === "locating" && (
           <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
             <ActivityIndicator color={C.blue} />
@@ -48,7 +64,10 @@ export function Home({ ctl }: { ctl: Ctl }) {
           <>
             {street ? (
               <>
-                <Text style={T.mut}>{t("home.youAreAt")}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={[T.mut, { flex: 1 }]}>{t("home.youAreAt")}</Text>
+                  {DEMO && <Chip label={t("home.demoRules")} tone="yellow" />}
+                </View>
                 <Text style={T.h3}>{street}</Text>
               </>
             ) : null}
@@ -66,9 +85,9 @@ export function Home({ ctl }: { ctl: Ctl }) {
             ) : null}
           </>
         )}
-        <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
-        {ctl.hereStatus === "ok" && <Text style={[T.small, { textAlign: "center", marginTop: 8 }]} onPress={() => ctl.locateHere(false)}>{t("home.refresh")}</Text>}
+        {ctl.hereStatus === "ok" && <Text style={[T.small, { color: C.blue, fontWeight: "700", marginTop: 8 }]} onPress={() => ctl.locateHere(false)}>↻ {t("home.refresh")}</Text>}
       </Card>
+      )}
 
       {day !== "weekday" && (
         <Card style={{ backgroundColor: C.yellowSoft }}>

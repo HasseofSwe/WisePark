@@ -5,6 +5,7 @@
  */
 import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Location from "expo-location";
 import { assess, decideMatch, stockholmLocalTime, type Assessment, type MatchResult, type Rule } from "../../packages/core/src/index.ts";
 import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
 
@@ -33,11 +34,11 @@ const demoPartner = new MockPartner({ zones: { Z3: 26 } });
 
 export async function checkLocation(lat: number, lng: number, accuracy: number): Promise<CheckResult> {
   if (DEMO) {
-    // In demo mode every position is treated as "Hornsgatan, Taxa 3".
+    // Demo: the real street name, but made-up rules (Taxa 3) for every position.
     const match = decideMatch([{ segmentId: "demo", zoneCode: "Taxa 3", distanceM: 2 }], { gpsAccuracyM: accuracy });
     return {
       match,
-      streetName: "Hornsgatan (demo)",
+      streetName: await streetNameAt(lat, lng),
       zoneCode: "Taxa 3",
       assessment: match.confidence === "high" ? assess(DEMO_RULES, stockholmLocalTime(new Date())) : null,
     };
@@ -50,6 +51,18 @@ export async function checkLocation(lat: number, lng: number, accuracy: number):
     zoneCode: data.segment?.zone_code ?? null,
     assessment: data.assessment,
   };
+}
+
+/** "Dalagatan 34", via the phone's geocoder. */
+export async function streetNameAt(lat: number, lng: number): Promise<string> {
+  try {
+    const [a] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+    if (a?.street) return a.streetNumber ? `${a.street} ${a.streetNumber}` : a.street;
+    if (a?.name) return a.name;
+  } catch {
+    // web without key / offline
+  }
+  return "Okänd gata";
 }
 
 export interface StartResult extends StartOutcome {

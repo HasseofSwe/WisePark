@@ -25,6 +25,8 @@ import { Account } from "./src/screens/Account";
 import { OperatorPicker } from "./src/screens/Operator";
 import { Sign } from "./src/screens/Sign";
 import { Later } from "./src/screens/Later";
+import { Onboarding } from "./src/screens/Onboarding";
+import { keepPhoto } from "./src/photos";
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = (Math.random() * 16) | 0;
@@ -338,12 +340,14 @@ export default function App() {
         // photo is still saved without place
       }
     }
-    setSt((cur) => ({ ...cur, signPhotos: [{ id: newId(), uri, at: Date.now(), ...pos, street, sessionId: a?.sessionId }, ...cur.signPhotos].slice(0, 50) }));
+    const id = newId();
+    const kept = await keepPhoto(uri, id);
+    setSt((cur) => ({ ...cur, signPhotos: [{ id, uri: kept, at: Date.now(), ...pos, street, sessionId: a?.sessionId }, ...cur.signPhotos].slice(0, 50) }));
   }, []);
 
   const ctl: Ctl = {
     st, operator, busy, error, message, here, hereStatus, parkCheck, bgRunning,
-    update, go: setOverlay, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
+    update, go: setOverlay, showTab: (x) => { setOverlay(null); setTab(x); }, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
     simulateDeparture, stillParked, addPlaceHere, setPlace, startPDisc, deleteAll, addSignPhoto,
     clearMessages: () => { setError(null); setMessage(null); },
   };
@@ -355,6 +359,20 @@ export default function App() {
       <View style={[s.root, { alignItems: "center", justifyContent: "center" }]}>
         <ActivityIndicator color={C.blue} />
       </View>
+    );
+
+  if (!st.onboarded)
+    return (
+      <LangContext.Provider value={langValue}>
+        <SafeAreaProvider>
+          <SafeAreaView style={s.root} edges={["top", "bottom"]}>
+            <StatusBar style="dark" />
+            <View style={s.column}>
+              <Onboarding ctl={ctl} onDone={() => { update({ onboarded: true }); locateHere(false); }} />
+            </View>
+          </SafeAreaView>
+        </SafeAreaProvider>
+      </LangContext.Provider>
     );
 
   const screen = overlay === "zone" ? <Zone ctl={ctl} />

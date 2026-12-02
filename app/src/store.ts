@@ -41,6 +41,7 @@ export interface AppState {
   active: ActiveParking | null;
   email: string | null;
   signPhotos: SignPhoto[];
+  onboarded: boolean;
 }
 
 export const initialState: AppState = {
@@ -55,6 +56,7 @@ export const initialState: AppState = {
   active: null,
   email: null,
   signPhotos: [],
+  onboarded: false,
 };
 
 const KEY = "wp.state.v1";

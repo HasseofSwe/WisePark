@@ -28,7 +28,7 @@ export function OperatorPicker({ ctl }: { ctl: Ctl }) {
           })}
         </View>
         {OPERATORS.filter((o) => o.note).map((o) => (
-          <Text key={o.id} style={[T.small, { marginTop: 8 }]}>{o.name}: {o.note}</Text>
+          <Text key={o.id} style={[T.small, { marginTop: 8 }]}>{o.name}: {o.id === "easypark" || o.id === "mobill" ? t(`op.note.${o.id}`) : o.note}</Text>
         ))}
       </Card>
     </Screen>

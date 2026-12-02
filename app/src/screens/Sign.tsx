@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Image, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useT } from "../i18n";
+import { deletePhoto } from "../photos";
 import type { Ctl } from "../ctl";
 import { Btn, C, Card, Row, Screen, T, TopBar } from "../ui/kit";
 
@@ -56,7 +57,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
               <Text style={T.b}>{p.street ?? "—"}</Text>
               <Text style={T.small}>{new Date(p.at).toLocaleString(loc, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</Text>
             </View>
-            <Text style={[T.small, { color: C.red }]} onPress={() => ctl.update({ signPhotos: photos.filter((x) => x.id !== p.id) })}>{t("sign.remove")}</Text>
+            <Text style={[T.small, { color: C.red }]} onPress={() => { deletePhoto(p.uri); ctl.update({ signPhotos: photos.filter((x) => x.id !== p.id) }); }}>{t("sign.remove")}</Text>
           </Row>
         ))}
       </Card>

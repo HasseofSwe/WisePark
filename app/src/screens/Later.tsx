@@ -10,6 +10,7 @@ const ITEMS: [Key, Key][] = [
   ["later.guardTitle", "later.guardBody"],
   ["later.appealTitle", "later.appealBody"],
   ["later.residentTitle", "later.residentBody"],
+  ["later.loginTitle", "later.loginBody"],
 ];
 
 export function Later({ ctl }: { ctl: Ctl }) {

@@ -153,11 +153,11 @@ export function Account({ ctl }: { ctl: Ctl }) {
       {confirmDelete ? (
         <Card style={{ borderWidth: 2, borderColor: C.red }}>
           <Text style={T.body}>{t("account.deleteConfirm")}</Text>
-          <Btn label={t("account.delete")} variant="danger" onPress={async () => { await ctl.deleteAll(); setConfirmDelete(false); }} />
+          <Btn label={st.email ? t("account.delete") : t("account.deleteData")} variant="danger" onPress={async () => { await ctl.deleteAll(); setConfirmDelete(false); }} />
           <Btn label={t("common.cancel")} variant="grey" onPress={() => setConfirmDelete(false)} />
         </Card>
       ) : (
-        <Text style={{ color: C.red, fontWeight: "700", textAlign: "center", marginTop: 6 }} onPress={() => setConfirmDelete(true)}>{t("account.delete")}</Text>
+        <Text style={{ color: C.red, fontWeight: "700", textAlign: "center", marginTop: 6 }} onPress={() => setConfirmDelete(true)}>{st.email ? t("account.delete") : t("account.deleteData")}</Text>
       )}
     </Screen>
   );

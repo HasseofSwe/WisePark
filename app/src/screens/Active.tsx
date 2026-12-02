@@ -39,7 +39,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
           <Text style={T.h3}>{t("active.departedTitle")}</Text>
           <Text style={T.mut}>{t("active.departedBody", { street: a.street })}</Text>
           {!a.paid && (
-            <Btn label={op ? t("active.extend", { app: op.name }) : t("zone.payPick")} onPress={() => (op ? ctl.openOperator(a.zoneCode) : ctl.go("operator"))} />
+            <Btn label={op ? t("push.stopIn", { app: op.name }) : t("push.openApp")} onPress={() => (op ? ctl.openOperator(a.zoneCode) : ctl.go("operator"))} />
           )}
           <Btn label={a.paid ? t("active.stop") : t("active.iStopped")} variant={a.paid ? "primary" : "outline"} onPress={ctl.stop} />
           <Btn label={t("active.stillHere")} variant="grey" onPress={ctl.stillParked} />
@@ -67,7 +67,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
         )}
         {a.deadlineReason && <Text style={[T.body, T.b]}>{reasonText(lang, a.deadlineReason)}</Text>}
         <View style={{ marginTop: 6 }}>
-          <Chip label={a.paid ? t("active.paidIn", { app: op?.name ?? "WisePark" }) : t("active.watching")} tone="green" />
+          <Chip label={a.paid ? (DEMO ? t("active.paidDemo") : t("active.paidIn", { app: op?.name ?? "" })) : t("active.watching")} tone="green" />
         </View>
       </Card>
 

@@ -37,6 +37,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
       <Card>
         <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
           {a.zoneCode && <Chip label={a.zoneCode} />}
+          {DEMO && <Chip label={t("home.demoRules")} tone="yellow" />}
           {a.upcoming.some((u) => u.rule.kind === "service_day") && <Chip label={lang === "sv" ? "Städgata" : "Street cleaning"} tone="yellow" />}
         </View>
         <Text style={[T.big, a.allowedNow ? T.ok : T.bad, { marginTop: 8 }]}>{a.allowedNow ? t("zone.mayPark") : t("zone.mayNotPark")}</Text>
