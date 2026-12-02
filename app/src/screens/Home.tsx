@@ -1,0 +1,118 @@
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { signDayType, seasonalWarnings, stockholmDate } from "../../../packages/core/src/index.ts";
+import { DEMO } from "../api";
+import { answerFor, whenText } from "../answer";
+import { reasonText, useT } from "../i18n";
+import type { Ctl } from "../ctl";
+import { Logo } from "../ui/Logo";
+import { AnswerBox, Btn, C, Chip, LinkBtn, MenuButton, RoundBtn, T } from "../ui/kit";
+import { Map } from "../ui/Map";
+import type { MapPoint } from "../ui/map-html";
+
+/** Start screen: the map fills the screen, one panel at the bottom, one yellow button. */
+export function Home({ ctl }: { ctl: Ctl }) {
+  const { t, lang } = useT();
+  const today = stockholmDate(new Date());
+  const day = signDayType(today);
+  const studded = seasonalWarnings(today, { studdedTyres: ctl.st.studded }).some((w) => w.kind === "studded_ban");
+  const act = ctl.st.active;
+  const a = ctl.here?.check.assessment ?? null;
+  const street = ctl.here?.check.streetName;
+  const ans = ctl.here ? answerFor(a, lang, t) : null;
+  const car = act?.parkedAt ?? null;
+  const center = car ?? ctl.here?.fix ?? null;
+  const points: MapPoint[] = [
+    ...(ctl.here && ans && !act ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "zone" as const, tone: ans.map.tone, label: ans.map.label }] : []),
+    ...ctl.st.places.map((p) => ({ lat: p.lat, lng: p.lng, kind: "place" as const, label: p.name })),
+    ...(ctl.here ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "me" as const }] : []),
+    ...(car ? [{ ...car, kind: "car" as const }] : []),
+  ];
+
+  const pill = studded
+    ? { text: t("season.studdedTitle"), red: true }
+    : day === "red" ? { text: t("home.dayRed"), red: false }
+    : day === "day_before_red" ? { text: t("home.dayBeforeRed"), red: false }
+    : null;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: "#e9ece6" }}>
+      <View style={StyleSheet.absoluteFill}>{center && <Map points={points} center={center} padBottom={300} />}</View>
+
+      <View style={s.top}>
+        <View style={{ flex: 1 }}><Logo height={26} /></View>
+        <MenuButton onPress={ctl.openMenu} dot={!!act} label={t("menu.open")} />
+      </View>
+      {pill && (
+        <Pressable style={s.pill} onPress={() => ctl.go("season")} accessibilityRole="button">
+          <View style={[s.pillDot, { backgroundColor: pill.red ? C.red : C.yellow }]}>
+            <Text style={{ color: pill.red ? "#fff" : C.navy, fontWeight: "900", fontSize: 12 }}>!</Text>
+          </View>
+          <Text style={{ fontSize: 13, fontWeight: "600", color: C.navy, flexShrink: 1 }} numberOfLines={1}>{pill.text}</Text>
+        </Pressable>
+      )}
+
+      <View style={{ flex: 1 }} pointerEvents="none" />
+      <View style={s.fabs} pointerEvents="box-none">
+        <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
+        <RoundBtn icon="locate" label={t("home.locate")} color={C.blue} onPress={() => ctl.locateHere(true)} />
+      </View>
+
+      <View style={s.sheet}>
+        <View style={s.grab} />
+        {act ? (
+          <>
+            <Text style={T.mut}>
+              {t("home.parkedAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{act.street}</Text>{act.zoneCode ? ` · ${act.zoneCode}` : ""}
+            </Text>
+            {act.departed ? (
+              <AnswerBox tone="no" label={t("active.departedTitle")} big={act.street} style={{ marginTop: 8 }} />
+            ) : act.deadlineAt ? (
+              <AnswerBox tone="warn" label={t("active.moveByLabel")} big={whenText(lang, t, act.deadlineAt)} sub={act.deadlineReason ? reasonText(lang, act.deadlineReason) : undefined} style={{ marginTop: 8 }} />
+            ) : (
+              <AnswerBox tone="ok" label={t("status.watching")} big={t("ans.noLimit")} sub={t("home.watching")} style={{ marginTop: 8 }} />
+            )}
+            <Btn label={t("home.showActive")} variant="yellow" onPress={() => ctl.showTab("active")} />
+          </>
+        ) : (
+          <>
+            {ctl.hereStatus === "locating" && !ctl.here && (
+              <View style={{ flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 8 }}>
+                <ActivityIndicator color={C.blue} />
+                <Text style={T.mut}>{t("home.locating")}</Text>
+              </View>
+            )}
+            {ctl.hereStatus === "denied" && (
+              <>
+                <Text style={T.body}>{t("home.noLocation")}</Text>
+                <LinkBtn label={t("home.allowLocation")} onPress={() => ctl.locateHere(true)} />
+              </>
+            )}
+            {ctl.here && ans && (
+              <>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Text style={[T.mut, { flex: 1 }]} numberOfLines={1}>
+                    {t("home.youAreAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{street ?? "—"}</Text>{a?.zoneCode ? ` · ${a.zoneCode}` : ""}
+                  </Text>
+                  {DEMO && <Chip label={t("home.demoRules")} tone="yellow" />}
+                </View>
+                <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />
+              </>
+            )}
+            {ctl.hereStatus === "error" && !ctl.here && <Text style={T.mut}>{t("home.uncertain")}</Text>}
+            <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const shadow = { shadowColor: C.navy, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 };
+const s = StyleSheet.create({
+  top: { position: "absolute", top: 10, left: 12, right: 12, zIndex: 5, flexDirection: "row", alignItems: "center", backgroundColor: "rgba(255,255,255,0.95)", borderRadius: 18, paddingVertical: 8, paddingHorizontal: 12, ...shadow },
+  pill: { position: "absolute", top: 76, left: 12, maxWidth: "85%", zIndex: 5, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", borderRadius: 99, paddingVertical: 7, paddingLeft: 8, paddingRight: 12, minHeight: 36, ...shadow },
+  pillDot: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  fabs: { alignItems: "flex-end", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
+  sheet: { backgroundColor: "#fff", borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 18, shadowColor: C.navy, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
+  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: "#d5dce6", alignSelf: "center", marginBottom: 10 },
+});

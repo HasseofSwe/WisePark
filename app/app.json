@@ -2,7 +2,7 @@
   "expo": {
     "name": "WisePark",
     "slug": "wisepark",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -15,14 +15,26 @@
       "supportsTablet": false,
       "bundleIdentifier": "app.wisepark",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "WisePark använder din plats för att visa parkeringsreglerna där du har parkerat."
+        "NSLocationWhenInUseUsageDescription": "WisePark använder din plats för att visa parkeringsreglerna där du har parkerat.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "WisePark använder din plats i bakgrunden för att påminna dig om att stoppa parkeringen när du kör iväg och för att känna av när du har parkerat.",
+        "UIBackgroundModes": [
+          "location"
+        ]
       }
     },
     "android": {
       "package": "app.wisepark",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#0b1726"
+      },
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
         "POST_NOTIFICATIONS"
       ]
     },
@@ -30,10 +42,15 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "WisePark använder din plats för att visa parkeringsreglerna där du har parkerat."
+          "locationWhenInUsePermission": "WisePark använder din plats för att visa parkeringsreglerna där du har parkerat.",
+          "locationAlwaysAndWhenInUsePermission": "WisePark använder din plats i bakgrunden för att påminna dig om att stoppa parkeringen när du kör iväg och för att känna av när du har parkerat.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      "expo-localization",
+      "expo-task-manager"
     ],
     "web": {
       "output": "single",
@@ -41,7 +58,7 @@
       "name": "WisePark",
       "shortName": "WisePark",
       "lang": "sv",
-      "themeColor": "#0B3D91",
+      "themeColor": "#0a4ea2",
       "backgroundColor": "#F4F6F8",
       "favicon": "./assets/favicon.png"
     },

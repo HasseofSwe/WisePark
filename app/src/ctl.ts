@@ -1,0 +1,39 @@
+import type { Operator } from "../../packages/core/src/index.ts";
+import type { CheckResult } from "./api";
+import type { AppState, Place } from "./store";
+
+export type Fix = { lat: number; lng: number; accuracy: number };
+export type Overlay = "zone" | "pdisc" | "season" | "operator" | null;
+
+/** What screens can read and do. Implemented in App.tsx. */
+export interface Ctl {
+  st: AppState;
+  operator: Operator | null;
+  busy: boolean;
+  error: string | null;
+  message: string | null;
+  /** Latest check for where the user is (start screen). */
+  here: { fix: Fix; check: CheckResult } | null;
+  hereStatus: "idle" | "locating" | "denied" | "ok" | "error";
+  /** Check shown on the zone screen (after "Jag har parkerat"). */
+  parkCheck: { fix: Fix; check: CheckResult } | null;
+  bgRunning: boolean;
+  update: (patch: Partial<AppState>) => void;
+  go: (o: Overlay) => void;
+  openMenu: () => void;
+  showTab: (t: import("./ui/kit").Tab) => void;
+  locateHere: (ask: boolean) => Promise<void>;
+  iParked: () => Promise<void>;
+  confirm: (opts: { pay: boolean; openOperator: boolean }) => Promise<void>;
+  stop: () => Promise<void>;
+  openOperator: (zone: string | null) => Promise<void>;
+  pickOperator: (op: Operator) => void;
+  simulateDeparture: () => Promise<void>;
+  stillParked: () => void;
+  addPlaceHere: (name: string) => Promise<void>;
+  setPlace: (id: string, patch: Partial<Place> | null) => void;
+  startPDisc: (leaveBy: number, remindAt: number) => Promise<void>;
+  deleteAll: () => Promise<void>;
+  addSignPhoto: (uri: string) => Promise<void>;
+  clearMessages: () => void;
+}
