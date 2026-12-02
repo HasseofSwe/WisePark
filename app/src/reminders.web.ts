@@ -80,3 +80,11 @@ export async function cancelReminders(_ids: string[], sessionId: string) {
   for (const t of timers.get(sessionId) ?? []) window.clearTimeout(t);
   timers.delete(sessionId);
 }
+
+/** One reminder at an absolute time (e.g. P-skiva). Web: only while the page is open. */
+export async function scheduleAt(at: number, title: string, body: string): Promise<string | null> {
+  const ms = at - Date.now();
+  if (ms < 1000 || typeof Notification === "undefined" || Notification.permission !== "granted") return null;
+  window.setTimeout(() => new Notification(title, { body }), ms);
+  return null;
+}

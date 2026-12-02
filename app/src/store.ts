@@ -1,0 +1,79 @@
+/**
+ * Everything the app remembers, saved on the phone. When sign-in is on,
+ * this is what gets synced to the account.
+ */
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { LatLng, SessionStatus } from "../../packages/core/src/index.ts";
+import type { Lang } from "./i18n";
+
+export interface Car { plate: string; note?: string }
+export interface Place { id: string; name: string; lat: number; lng: number; auto: boolean }
+export interface HistoryItem { street: string; zone: string | null; start: number; end: number; costSek?: number }
+export interface ActiveParking {
+  sessionId: string;
+  partnerSessionId?: string;
+  status: SessionStatus;
+  paid: boolean;
+  startedAt: number;
+  /** When the user must act (move/pay), epoch ms; null if no limit known. */
+  deadlineAt: number | null;
+  deadlineReason: string | null;
+  reminderIds: string[];
+  reminders: { at: number; title: string; body: string }[];
+  street: string;
+  zoneCode: string | null;
+  parkedAt: LatLng;
+  watchSince: number;
+  departed: boolean;
+  departureNoticeId?: string | null;
+}
+
+export interface AppState {
+  lang: Lang | null;
+  cars: Car[];
+  selectedPlate: string | null;
+  operatorId: string | null;
+  studded: boolean;
+  detectParking: boolean;
+  places: Place[];
+  history: HistoryItem[];
+  active: ActiveParking | null;
+  email: string | null;
+}
+
+export const initialState: AppState = {
+  lang: null,
+  cars: [],
+  selectedPlate: null,
+  operatorId: null,
+  studded: false,
+  detectParking: false,
+  places: [],
+  history: [],
+  active: null,
+  email: null,
+};
+
+const KEY = "wp.state.v1";
+
+export async function loadState(): Promise<AppState> {
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    if (raw) return { ...initialState, ...JSON.parse(raw) };
+    // Migrate from the first skeleton version.
+    const [plate, op] = await Promise.all([AsyncStorage.getItem("sp.plate"), AsyncStorage.getItem("wp.operator")]);
+    return { ...initialState, cars: plate ? [{ plate }] : [], selectedPlate: plate, operatorId: op };
+  } catch {
+    return initialState;
+  }
+}
+
+export async function saveState(s: AppState): Promise<void> {
+  await AsyncStorage.setItem(KEY, JSON.stringify(s));
+}
+
+export async function clearState(): Promise<void> {
+  await AsyncStorage.multiRemove([KEY, "sp.plate", "wp.operator", "wp.bg"]);
+}
+
+export const newId = () => Math.random().toString(36).slice(2, 10);

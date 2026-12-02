@@ -108,3 +108,21 @@ export async function ensureVehicle(licensePlate: string): Promise<string | unde
   if (error) throw error;
   return data.id;
 }
+
+/** Email sign-in with a one-time code (no password). Needs the backend. */
+export async function sendEmailCode(email: string): Promise<void> {
+  if (DEMO) throw new Error("no-server");
+  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  if (error) throw error;
+}
+
+export async function verifyEmailCode(email: string, token: string): Promise<string> {
+  if (DEMO) throw new Error("no-server");
+  const { data, error } = await supabase!.auth.verifyOtp({ email, token, type: "email" });
+  if (error) throw error;
+  return data.user?.email ?? email;
+}
+
+export async function signOut(): Promise<void> {
+  if (!DEMO) await supabase!.auth.signOut();
+}
