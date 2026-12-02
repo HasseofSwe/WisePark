@@ -129,12 +129,13 @@ export const T = {
 };
 
 /* ---- tab bar ---- */
-export type Tab = "home" | "active" | "places" | "account";
+export type Tab = "home" | "sign" | "active" | "places" | "account";
 function TabIcon({ tab, color }: { tab: Tab; color: string }) {
   const p = { stroke: color, strokeWidth: 2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <Svg width={24} height={24} viewBox="0 0 24 24">
       {tab === "home" && (<><Path d="M12 21s-7-6.5-7-11.5a7 7 0 0 1 14 0C19 14.5 12 21 12 21Z" {...p} /><Circle cx={12} cy={10} r={2.5} {...p} /></>)}
+      {tab === "sign" && (<><Rect x={3} y={7} width={18} height={13} rx={3} {...p} /><Circle cx={12} cy={13.5} r={3.5} {...p} /><Path d="M8 7l1.5-3h5L16 7" {...p} /></>)}
       {tab === "active" && (<><Circle cx={12} cy={13} r={8} {...p} /><Path d="M12 9v4l3 2M9 2h6" {...p} /></>)}
       {tab === "places" && <Path d="M6 3h12v18l-6-4-6 4Z" {...p} />}
       {tab === "account" && (<><Circle cx={12} cy={8} r={4} {...p} /><Path d="M4 21c0-4 4-6 8-6s8 2 8 6" {...p} /></>)}
@@ -143,7 +144,7 @@ function TabIcon({ tab, color }: { tab: Tab; color: string }) {
 }
 
 export function TabBar({ tab, onTab, labels, dot }: { tab: Tab; onTab: (t: Tab) => void; labels: Record<Tab, string>; dot?: Tab | null }) {
-  const tabs: Tab[] = ["home", "active", "places", "account"];
+  const tabs: Tab[] = ["home", "sign", "active", "places", "account"];
   return (
     <View style={s.tabs}>
       {tabs.map((x) => {

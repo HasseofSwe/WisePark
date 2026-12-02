@@ -6,6 +6,8 @@ import { warningText } from "./Seasonal";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
 import { Badge, Btn, C, Card, Chip, Screen, StreetArt, T, TopBar } from "../ui/kit";
+import { Map } from "../ui/Map";
+import type { MapPoint } from "../ui/map-html";
 
 export function Home({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
@@ -14,13 +16,20 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const warnings = seasonalWarnings(today, { studdedTyres: ctl.st.studded });
   const a = ctl.here?.check.assessment ?? null;
   const street = ctl.here?.check.streetName;
+  const car = ctl.st.active?.parkedAt ?? null;
+  const center = car ?? ctl.here?.fix ?? null;
+  const points: MapPoint[] = [
+    ...ctl.st.places.map((p) => ({ lat: p.lat, lng: p.lng, kind: "place" as const, label: p.name })),
+    ...(ctl.here ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "me" as const }] : []),
+    ...(car ? [{ ...car, kind: "car" as const }] : []),
+  ];
 
   return (
     <Screen
       top={<TopBar title={<Logo height={30} />} right={<Chip label={ctl.st.active ? t("status.watching") : t("status.idle")} tone={ctl.st.active ? "green" : "blue"} />} />}
     >
       <View style={{ marginHorizontal: -18, marginTop: -6 }}>
-        <StreetArt />
+        {center ? <Map points={points} center={center} height={260} /> : <StreetArt />}
       </View>
       <Card style={{ marginTop: -30 }}>
         {ctl.hereStatus === "locating" && (
@@ -93,6 +102,15 @@ export function Home({ ctl }: { ctl: Ctl }) {
           <Text style={T.mut} numberOfLines={1}>{warnings.map((w) => warningText(w, t, lang).title).join(" · ")}</Text>
         </View>
         <Text style={T.mut}>›</Text>
+      </Card>
+
+      <Card onPress={() => ctl.go("later")} style={{ flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: C.navy }}>
+        <Badge text="★" tone="yellow" />
+        <View style={{ flex: 1 }}>
+          <Text style={[T.b, { color: "#fff" }]}>{t("home.later")}</Text>
+          <Text style={{ color: "#fff", opacity: 0.8, fontSize: 14 }}>{t("home.laterSub")}</Text>
+        </View>
+        <Text style={{ color: "#fff" }}>›</Text>
       </Card>
 
       {DEMO && <Text style={[T.small, { textAlign: "center", color: "#8a6d00" }]}>{t("common.demo")}</Text>}

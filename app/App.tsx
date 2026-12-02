@@ -23,6 +23,8 @@ import { Seasonal } from "./src/screens/Seasonal";
 import { Places } from "./src/screens/Places";
 import { Account } from "./src/screens/Account";
 import { OperatorPicker } from "./src/screens/Operator";
+import { Sign } from "./src/screens/Sign";
+import { Later } from "./src/screens/Later";
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = (Math.random() * 16) | 0;
@@ -321,10 +323,28 @@ export default function App() {
     return () => sub.remove();
   }, [overlay, parkCheck]);
 
+  const addSignPhoto = useCallback(async (uri: string) => {
+    const a = latest.current.st.active;
+    let pos: { lat: number; lng: number } | undefined = a?.parkedAt;
+    let street = a?.street ?? latest.current.st.signPhotos[0]?.street;
+    if (!a) {
+      try {
+        const f = await currentFix(false);
+        if (f !== "denied") {
+          pos = { lat: f.lat, lng: f.lng };
+          street = (await checkLocation(f.lat, f.lng, f.accuracy)).streetName ?? undefined;
+        }
+      } catch {
+        // photo is still saved without place
+      }
+    }
+    setSt((cur) => ({ ...cur, signPhotos: [{ id: newId(), uri, at: Date.now(), ...pos, street, sessionId: a?.sessionId }, ...cur.signPhotos].slice(0, 50) }));
+  }, []);
+
   const ctl: Ctl = {
     st, operator, busy, error, message, here, hereStatus, parkCheck, bgRunning,
     update, go: setOverlay, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
-    simulateDeparture, stillParked, addPlaceHere, setPlace, startPDisc, deleteAll,
+    simulateDeparture, stillParked, addPlaceHere, setPlace, startPDisc, deleteAll, addSignPhoto,
     clearMessages: () => { setError(null); setMessage(null); },
   };
 
@@ -341,7 +361,9 @@ export default function App() {
     : overlay === "pdisc" ? <PDisc ctl={ctl} />
     : overlay === "season" ? <Seasonal ctl={ctl} />
     : overlay === "operator" ? <OperatorPicker ctl={ctl} />
+    : overlay === "later" ? <Later ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
+    : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />
     : tab === "places" ? <Places ctl={ctl} />
     : <Account ctl={ctl} />;
@@ -362,7 +384,7 @@ export default function App() {
             <TabBar
               tab={tab}
               onTab={(x) => { setOverlay(null); setTab(x); }}
-              labels={{ home: t("tab.home"), active: t("tab.active"), places: t("tab.places"), account: t("tab.account") }}
+              labels={{ home: t("tab.home"), sign: t("tab.sign"), active: t("tab.active"), places: t("tab.places"), account: t("tab.account") }}
               dot={st.active?.departed ? "active" : st.active ? null : null}
             />
           </View>

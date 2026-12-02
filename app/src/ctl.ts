@@ -3,7 +3,7 @@ import type { CheckResult } from "./api";
 import type { AppState, Place } from "./store";
 
 export type Fix = { lat: number; lng: number; accuracy: number };
-export type Overlay = "zone" | "pdisc" | "season" | "operator" | null;
+export type Overlay = "zone" | "pdisc" | "season" | "operator" | "later" | null;
 
 /** What screens can read and do. Implemented in App.tsx. */
 export interface Ctl {
@@ -32,5 +32,6 @@ export interface Ctl {
   setPlace: (id: string, patch: Partial<Place> | null) => void;
   startPDisc: (leaveBy: number, remindAt: number) => Promise<void>;
   deleteAll: () => Promise<void>;
+  addSignPhoto: (uri: string) => Promise<void>;
   clearMessages: () => void;
 }

@@ -8,6 +8,7 @@ import type { Lang } from "./i18n";
 
 export interface Car { plate: string; note?: string }
 export interface Place { id: string; name: string; lat: number; lng: number; auto: boolean }
+export interface SignPhoto { id: string; uri: string; at: number; lat?: number; lng?: number; street?: string; sessionId?: string }
 export interface HistoryItem { street: string; zone: string | null; start: number; end: number; costSek?: number }
 export interface ActiveParking {
   sessionId: string;
@@ -39,6 +40,7 @@ export interface AppState {
   history: HistoryItem[];
   active: ActiveParking | null;
   email: string | null;
+  signPhotos: SignPhoto[];
 }
 
 export const initialState: AppState = {
@@ -52,6 +54,7 @@ export const initialState: AppState = {
   history: [],
   active: null,
   email: null,
+  signPhotos: [],
 };
 
 const KEY = "wp.state.v1";
