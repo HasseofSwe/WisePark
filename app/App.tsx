@@ -4,11 +4,11 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
-import { getOperator, reminderPlan, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
+import { addDays, getOperator, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { checkLocation, ensureVehicle, signOut, startParking, stopParking } from "./src/api";
 import { setupPwa } from "./src/web";
 import { openOperatorApp } from "./src/operator-link";
-import { cancelReminders, ensureNotificationPermission, scheduleAt, scheduleReminders } from "./src/reminders";
+import { cancelReminders, ensureNotificationPermission, scheduleAt } from "./src/reminders";
 import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
 import { markDepartedHandled, syncBackground } from "./src/background";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
@@ -154,12 +154,21 @@ export default function App() {
       }
       const now = Date.now();
       const hm = (ms: number) => new Date(ms).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
-      const plan = reminderPlan(a, street);
+      const ns = latest.current.st.notif;
+      const warn = ns.soonMinutes;
+      const plan = reminderPlan(a, street, warn).filter((r) =>
+        r.kind === "paid_starts" || r.kind === "max_duration" ? ns.soon : ns.move);
       const text = (r: (typeof plan)[number]) =>
         r.kind === "paid_starts"
-          ? { title: t("rem.paidTitle"), body: t("rem.paidBody", { street, in: duration(lang, Math.min(15, r.inMinutes + 15)) }) }
+          ? { title: t("rem.paidTitle"), body: t("rem.paidBody", { street, in: duration(lang, warn) }) }
           : { title: t("rem.moveTitle"), body: t("rem.moveBody", { reason: reasonText(lang, a.deadlineReason ?? ""), time: hm(now + (a.minutesUntilDeadline ?? 0) * 60_000), street }) };
-      const reminderIds = (await ensureNotificationPermission()) ? await scheduleReminders(a, street, res.sessionId, text) : [];
+      const reminderIds: string[] = [];
+      if (plan.length && (await ensureNotificationPermission())) {
+        for (const r of plan) {
+          const id = await scheduleAt(now + r.inMinutes * 60_000, text(r).title, text(r).body);
+          if (id) reminderIds.push(id);
+        }
+      }
       update({
         active: {
           sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: now,
@@ -219,22 +228,22 @@ export default function App() {
   }, [setActive]);
 
   // Background task (installed app): keep its config in sync.
-  const bgKey = JSON.stringify([st.active?.startedAt, st.active?.departed, st.active?.street, st.detectParking, st.places, lang, st.operatorId]);
+  const bgKey = JSON.stringify([st.active?.startedAt, st.active?.departed, st.active?.street, st.detectParking, st.places, lang, st.operatorId, st.notif.parked, st.notif.departure]);
   useEffect(() => {
     if (!loaded || Platform.OS === "web") return;
     const a = st.active;
     const n = a ? notice(a.street, operator) : null;
     syncBackground({
-      parking: a && !a.departed && n ? { parkedAt: a.parkedAt, since: a.watchSince, title: n.title, body: n.body, actionLabel: n.actionLabel } : null,
-      detect: { enabled: st.detectParking, title: t("push.parkedTitle"), body: t("push.parkedBody") },
-      places: st.places.map((p) => ({ ...p, title: t("push.placeTitle", { place: p.name }), body: t("push.placeBody") })),
+      parking: a && !a.departed && n && st.notif.departure ? { parkedAt: a.parkedAt, since: a.watchSince, title: n.title, body: n.body, actionLabel: n.actionLabel } : null,
+      detect: { enabled: st.detectParking && st.notif.parked, title: t("push.parkedTitle"), body: t("push.parkedBody") },
+      places: st.places.filter(() => st.notif.parked).map((p) => ({ ...p, title: t("push.placeTitle", { place: p.name }), body: t("push.placeBody") })),
     }).then(setBgRunning, () => setBgRunning(false));
   }, [bgKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Foreground fallback (Expo Go / web): watch while the app is open.
   useEffect(() => {
     const a = st.active;
-    if (!a || a.departed || bgRunning) return;
+    if (!a || a.departed || bgRunning || !st.notif.departure) return;
     let cancelled = false;
     let stopWatching = () => {};
     watchDeparture(a.parkedAt, a.watchSince, async () => {
@@ -248,7 +257,7 @@ export default function App() {
       cancelled = true;
       stopWatching();
     };
-  }, [st.active?.sessionId, st.active?.departed, st.active?.watchSince, bgRunning]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [st.active?.sessionId, st.active?.departed, st.active?.watchSince, bgRunning, st.notif.departure]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pushes: departure → open parking app; "Har du parkerat?" / saved place → check rules.
   useEffect(() => {
@@ -278,6 +287,29 @@ export default function App() {
     };
   }, [iParked, openOperator, setActive]);
 
+  // Seasonal: a push the evening before the next holiday (red times apply tomorrow).
+  useEffect(() => {
+    if (!loaded || Platform.OS === "web") return;
+    let cancelled = false;
+    (async () => {
+      const prev = latest.current.st.seasonalNoticeId;
+      if (prev) await cancelReminders([prev], "seasonal").catch(() => {});
+      let id: string | null = null;
+      if (st.notif.seasonal) {
+        const today = stockholmDate(new Date());
+        const next = upcomingHolidays(today, 30).find((h) => !isRedDay(addDays(h.date, -1)));
+        if (next) {
+          const eve = addDays(next.date, -1);
+          const at = new Date(eve.y, eve.m - 1, eve.d, 18, 0).getTime();
+          const name = lang === "sv" ? next.sv : next.en;
+          if (at > Date.now()) id = await scheduleAt(at, t("rem.holidayTitle", { name }), t("rem.holidayBody"));
+        }
+      }
+      if (!cancelled) update({ seasonalNoticeId: id });
+    })();
+    return () => { cancelled = true; };
+  }, [loaded, st.notif.seasonal, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---- places ----
   const addPlaceHere = useCallback(async (name: string) => {
     setBusy(true);
@@ -298,7 +330,7 @@ export default function App() {
 
   const startPDisc = useCallback(async (leaveBy: number, remindAt: number) => {
     const hm = new Date(leaveBy).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
-    if (await ensureNotificationPermission()) await scheduleAt(remindAt, t("rem.pdiscTitle"), t("rem.pdiscBody", { time: hm }));
+    if (latest.current.st.notif.pdisc && (await ensureNotificationPermission())) await scheduleAt(remindAt, t("rem.pdiscTitle"), t("rem.pdiscBody", { time: hm }));
     setMessage(t("pdisc.started", { time: new Date(remindAt).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" }) }));
     setOverlay(null);
   }, [lang, t]);

@@ -9,6 +9,21 @@ import type { Lang } from "./i18n";
 export interface Car { plate: string; note?: string }
 export interface Place { id: string; name: string; lat: number; lng: number; auto: boolean }
 export interface SignPhoto { id: string; uri: string; at: number; lat?: number; lng?: number; street?: string; sessionId?: string }
+export interface NotifSettings {
+  /** "Har du parkerat?" and saved places */
+  parked: boolean;
+  /** Time running out / fee starts */
+  soon: boolean;
+  /** Street cleaning / no-parking starts */
+  move: boolean;
+  /** "Du har åkt" */
+  departure: boolean;
+  pdisc: boolean;
+  /** Day before a holiday */
+  seasonal: boolean;
+  soonMinutes: 5 | 15 | 30;
+}
+export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15 };
 export interface HistoryItem { street: string; zone: string | null; start: number; end: number; costSek?: number }
 export interface ActiveParking {
   sessionId: string;
@@ -42,6 +57,8 @@ export interface AppState {
   email: string | null;
   signPhotos: SignPhoto[];
   onboarded: boolean;
+  notif: NotifSettings;
+  seasonalNoticeId: string | null;
 }
 
 export const initialState: AppState = {
@@ -57,6 +74,8 @@ export const initialState: AppState = {
   email: null,
   signPhotos: [],
   onboarded: false,
+  notif: defaultNotif,
+  seasonalNoticeId: null,
 };
 
 const KEY = "wp.state.v1";
@@ -64,7 +83,10 @@ const KEY = "wp.state.v1";
 export async function loadState(): Promise<AppState> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    if (raw) return { ...initialState, ...JSON.parse(raw) };
+    if (raw) {
+      const s = { ...initialState, ...JSON.parse(raw) };
+      return { ...s, notif: { ...defaultNotif, ...s.notif } };
+    }
     // Migrate from the first skeleton version.
     const [plate, op] = await Promise.all([AsyncStorage.getItem("sp.plate"), AsyncStorage.getItem("wp.operator")]);
     return { ...initialState, cars: plate ? [{ plate }] : [], selectedPlate: plate, operatorId: op };
