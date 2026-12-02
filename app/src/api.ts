@@ -6,7 +6,7 @@
 import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
-import { assess, decideMatch, stockholmLocalTime, type Assessment, type MatchResult, type Rule } from "../../packages/core/src/index.ts";
+import { assess, decideMatch, ltfRules, ltfServiceRules, pickLtfSegment, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type Rule } from "../../packages/core/src/index.ts";
 import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -22,6 +22,53 @@ export interface CheckResult {
   streetName: string | null;
   zoneCode: string | null;
   assessment: Assessment | null;
+  /** Where the rules came from: Stockholm's open data, our server, or made-up demo rules. */
+  source: "ltf" | "server" | "demo";
+  /** Something on the street we could not read: show "check the sign". */
+  unclear?: boolean;
+}
+
+const LTF = "https://openparking.stockholm.se/LTF-Tolken/v1";
+/** Made-up rules only if explicitly asked for (screenshots, offline demos). */
+const DEMO_RULES_ON = process.env.EXPO_PUBLIC_DEMO_RULES === "1";
+
+async function ltfWithin(kind: string, lat: number, lng: number, radius: number): Promise<LtfCollection> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const r = await fetch(`${LTF}/${kind}/within?radius=${radius}&lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}&outputFormat=json`, { signal: ctrl.signal });
+    if (!r.ok) throw new Error(`LTF ${r.status}`);
+    return (await r.json()) as LtfCollection;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Rules straight from Stockholm's open traffic regulations (no key needed). */
+async function checkLtf(lat: number, lng: number, accuracy: number): Promise<CheckResult> {
+  const [fc, service, geo] = await Promise.all([
+    ltfWithin("ptillaten", lat, lng, 40),
+    ltfWithin("servicedagar", lat, lng, 40).catch(() => null),
+    streetNameAt(lat, lng),
+  ]);
+  const pick = pickLtfSegment(fc, lat, lng, accuracy);
+  const seg = pick.segment;
+  if (!seg) return { match: pick.match, streetName: geo, zoneCode: null, assessment: null, source: "ltf" };
+  let rules = ltfRules(seg, stockholmDate(new Date()));
+  if (service && !rules.some((r) => r.kind === "service_day")) {
+    const same = (service.features ?? []).filter((f) => String(f.properties.STREET_NAME ?? "") === seg.street);
+    rules = [...rules, ...ltfServiceRules(same)];
+  }
+  // Keep the house number from the phone if it is the same street.
+  const streetName = geo.toLowerCase().startsWith(seg.street.toLowerCase()) ? geo : seg.street;
+  return {
+    match: pick.match,
+    streetName,
+    zoneCode: seg.zoneCode,
+    assessment: assess(rules, stockholmLocalTime(new Date()), 7 * 24 * 60),
+    source: "ltf",
+    unclear: seg.unclear,
+  };
 }
 
 // ---- demo data (mirrors supabase/seed.sql) ----
@@ -33,6 +80,13 @@ const DEMO_RULES: Rule[] = [
 const demoPartner = new MockPartner({ zones: { Z3: 26 } });
 
 export async function checkLocation(lat: number, lng: number, accuracy: number): Promise<CheckResult> {
+  if (DEMO && !DEMO_RULES_ON) {
+    try {
+      return await checkLtf(lat, lng, accuracy);
+    } catch {
+      return { match: { confidence: "none", reason: "Kunde inte hämta reglerna just nu" }, streetName: await streetNameAt(lat, lng), zoneCode: null, assessment: null, source: "ltf" };
+    }
+  }
   if (DEMO) {
     // Demo: the real street name, but made-up rules (Taxa 3) for every position.
     const match = decideMatch([{ segmentId: "demo", zoneCode: "Taxa 3", distanceM: 2 }], { gpsAccuracyM: accuracy });
@@ -41,6 +95,7 @@ export async function checkLocation(lat: number, lng: number, accuracy: number):
       streetName: await streetNameAt(lat, lng),
       zoneCode: "Taxa 3",
       assessment: match.confidence === "high" ? assess(DEMO_RULES, stockholmLocalTime(new Date())) : null,
+      source: "demo",
     };
   }
   const { data, error } = await supabase!.functions.invoke("parking/check", { body: { lat, lng, accuracy } });
@@ -50,6 +105,7 @@ export async function checkLocation(lat: number, lng: number, accuracy: number):
     streetName: data.segment?.street_name ?? null,
     zoneCode: data.segment?.zone_code ?? null,
     assessment: data.assessment,
+    source: "server",
   };
 }
 

@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { reminderPlan } from "../../../packages/core/src/index.ts";
-import { DEMO } from "../api";
 import { answerFor, priceText, whenText } from "../answer";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
@@ -20,7 +19,8 @@ export function Zone({ ctl }: { ctl: Ctl }) {
   const back = () => ctl.go(null);
 
   if (!pc) return null;
-  const ans = answerFor(a, lang, t);
+  const ans = answerFor(a, lang, t, Date.now(), { unclear: pc.check.unclear, reason: pc.check.match.confidence !== "high" ? pc.check.match.reason : undefined });
+  const demoRules = pc.check.source === "demo";
   if (!a)
     return (
       <Screen top={<TopBar title={street || t("ans.unsure")} onBack={back} />}>
@@ -47,7 +47,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
           <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
             {a.zoneCode && <Chip label={a.zoneCode} />}
             {a.upcoming.some((u) => u.rule.kind === "service_day") && <Chip label={lang === "sv" ? "Städgata" : "Street cleaning"} tone="yellow" />}
-            {DEMO && <Chip label={t("home.demoRules")} tone="yellow" />}
+            {demoRules && <Chip label={t("home.demoRules")} tone="yellow" />}
           </View>
           <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
           {a.allowedNow ? (
@@ -63,7 +63,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
           ) : (
             <LinkBtn label={t("active.toMap")} onPress={back} />
           )}
-          {a.allowedNow && PAYMENTS_ENABLED && DEMO && a.paidNow && <LinkBtn label={t("zone.demoPay")} color={C.mut} onPress={() => setConfirming("demo")} />}
+          {a.allowedNow && PAYMENTS_ENABLED && demoRules && a.paidNow && <LinkBtn label={t("zone.demoPay")} color={C.mut} onPress={() => setConfirming("demo")} />}
           {op && a.allowedNow && <LinkBtn label={`${t("zone.changeApp")} (${op.name})`} color={C.mut} onPress={() => ctl.go("operator")} />}
         </Card>
 
@@ -81,7 +81,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
             ))}
           </Card>
         )}
-        <Text style={[T.small, { textAlign: "center" }]}>{t("common.checkSigns")}</Text>
+        <Text style={[T.small, { textAlign: "center" }]}>{pc.check.source === "ltf" ? `${t("zone.sourceLtf")} ` : ""}{t("common.checkSigns")}</Text>
       </Screen>
 
       {confirming && (
