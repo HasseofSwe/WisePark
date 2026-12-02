@@ -6,7 +6,7 @@
 import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
-import { assess, decideMatch, ltfRules, ltfServiceRules, pickLtfSegment, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type Rule } from "../../packages/core/src/index.ts";
+import { assess, decideMatch, distanceToFeatureM, ltfRules, ltfServiceRules, pickLtfSegment, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type Rule } from "../../packages/core/src/index.ts";
 import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -53,14 +53,22 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
   ]);
   const pick = pickLtfSegment(fc, lat, lng, accuracy);
   const seg = pick.segment;
-  if (!seg) return { match: pick.match, streetName: geo, zoneCode: null, assessment: null, source: "ltf" };
+  if (!seg) {
+    // No street parking for cars here (e.g. a pedestrian street). Still name the street.
+    const nearest = (fc.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((x, y) => x.d - y.d)[0];
+    const name = geo !== UNKNOWN ? geo : nearest && nearest.d < 60 ? String(nearest.f.properties.STREET_NAME ?? "") || geo : geo;
+    const match: MatchResult = pick.match.confidence === "none"
+      ? { confidence: "none", reason: "Här finns ingen gatuparkering för bilar i Stockholms data, till exempel på en gågata eller privat mark. Läs skylten" }
+      : pick.match;
+    return { match, streetName: name, zoneCode: null, assessment: null, source: "ltf" };
+  }
   let rules = ltfRules(seg, stockholmDate(new Date()));
   if (service && !rules.some((r) => r.kind === "service_day")) {
     const same = (service.features ?? []).filter((f) => String(f.properties.STREET_NAME ?? "") === seg.street);
     rules = [...rules, ...ltfServiceRules(same)];
   }
   // Keep the house number from the phone if it is the same street.
-  const streetName = geo.toLowerCase().startsWith(seg.street.toLowerCase()) ? geo : seg.street;
+  const streetName = geo !== UNKNOWN && geo.toLowerCase().startsWith(seg.street.toLowerCase()) ? geo : seg.street;
   return {
     match: pick.match,
     streetName,
@@ -118,8 +126,9 @@ export async function streetNameAt(lat: number, lng: number): Promise<string> {
   } catch {
     // web without key / offline
   }
-  return "Okänd gata";
+  return UNKNOWN;
 }
+const UNKNOWN = "Okänd gata";
 
 export interface StartResult extends StartOutcome {
   sessionId: string;
