@@ -1,6 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { signDayType, seasonalWarnings, stockholmDate } from "../../../packages/core/src/index.ts";
-import { DEMO } from "../api";
 import { answerFor, whenText } from "../answer";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
@@ -18,7 +17,8 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const act = ctl.st.active;
   const a = ctl.here?.check.assessment ?? null;
   const street = ctl.here?.check.streetName;
-  const ans = ctl.here ? answerFor(a, lang, t) : null;
+  const chk = ctl.here?.check;
+  const ans = chk ? answerFor(a, lang, t, Date.now(), { unclear: chk.unclear, reason: chk.match.confidence !== "high" ? chk.match.reason : undefined }) : null;
   const car = act?.parkedAt ?? null;
   const center = car ?? ctl.here?.fix ?? null;
   const points: MapPoint[] = [
@@ -93,7 +93,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
                   <Text style={[T.mut, { flex: 1 }]} numberOfLines={1}>
                     {t("home.youAreAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{street ?? "—"}</Text>{a?.zoneCode ? ` · ${a.zoneCode}` : ""}
                   </Text>
-                  {DEMO && <Chip label={t("home.demoRules")} tone="yellow" />}
+                  {chk?.source === "demo" && <Chip label={t("home.demoRules")} tone="yellow" />}
                 </View>
                 <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />
               </>
