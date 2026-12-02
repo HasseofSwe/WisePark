@@ -68,8 +68,6 @@ export function Account({ ctl }: { ctl: Ctl }) {
             </>
           ) : (
             <>
-              <Btn label={`${t("account.google")} · ${t("account.soon")}`} variant="grey" onPress={() => setNote(t("account.soon"))} />
-              {Platform.OS !== "android" && <Btn label={`${t("account.apple")} · ${t("account.soon")}`} variant="grey" onPress={() => setNote(t("account.soon"))} />}
               <Btn label={t("account.email")} variant="outline" onPress={() => setEmailMode(true)} />
               <Text style={[T.small, { marginTop: 8 }]}>{t("account.emailHint")}</Text>
             </>

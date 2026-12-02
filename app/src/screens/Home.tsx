@@ -123,15 +123,6 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <Text style={T.mut}>›</Text>
       </Card>
 
-      <Card onPress={() => ctl.go("later")} style={{ flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: C.navy }}>
-        <Badge text="★" tone="yellow" />
-        <View style={{ flex: 1 }}>
-          <Text style={[T.b, { color: "#fff" }]}>{t("home.later")}</Text>
-          <Text style={{ color: "#fff", opacity: 0.8, fontSize: 14 }}>{t("home.laterSub")}</Text>
-        </View>
-        <Text style={{ color: "#fff" }}>›</Text>
-      </Card>
-
       {DEMO && <Text style={[T.small, { textAlign: "center", color: "#8a6d00" }]}>{t("common.demo")}</Text>}
     </Screen>
   );

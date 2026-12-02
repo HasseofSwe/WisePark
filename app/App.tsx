@@ -24,7 +24,6 @@ import { Places } from "./src/screens/Places";
 import { Account } from "./src/screens/Account";
 import { OperatorPicker } from "./src/screens/Operator";
 import { Sign } from "./src/screens/Sign";
-import { Later } from "./src/screens/Later";
 import { Onboarding } from "./src/screens/Onboarding";
 import { keepPhoto } from "./src/photos";
 
@@ -379,7 +378,6 @@ export default function App() {
     : overlay === "pdisc" ? <PDisc ctl={ctl} />
     : overlay === "season" ? <Seasonal ctl={ctl} />
     : overlay === "operator" ? <OperatorPicker ctl={ctl} />
-    : overlay === "later" ? <Later ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
     : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />

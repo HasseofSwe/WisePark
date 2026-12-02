@@ -41,9 +41,6 @@ export function Sign({ ctl }: { ctl: Ctl }) {
             {last.sessionId && last.street ? t("sign.savedActive", { street: last.street }) : t("sign.saved")}
           </Text>
           <Text style={T.small}>{new Date(last.at).toLocaleString(loc, { weekday: "short", hour: "2-digit", minute: "2-digit" })}{last.street ? ` · ${last.street}` : ""}</Text>
-          <View style={{ backgroundColor: C.yellowSoft, borderRadius: 12, padding: 12, marginTop: 10 }}>
-            <Text style={T.body}>{t("sign.readSoon")}</Text>
-          </View>
         </Card>
       )}
 
