@@ -4,7 +4,7 @@ import { DEMO } from "../api";
 import { whenText } from "../answer";
 import { duration, reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
-import { AnswerBox, Badge, Btn, C, Card, Chip, LinkBtn, Ring, Row, Screen, Sheet, T, TopBar } from "../ui/kit";
+import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Ring, Screen, Segmented, Sheet, T, TopBar } from "../ui/kit";
 
 function hms(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -16,6 +16,8 @@ export function Active({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const [now, setNow] = useState(Date.now());
   const [ending, setEnding] = useState(false);
+  const [extending, setExtending] = useState(false);
+  const [extra, setExtra] = useState("30");
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
@@ -27,7 +29,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
   const home = () => ctl.showTab("home");
   const top = <TopBar title={t("active.title")} onBack={home} />;
   const stopAndHome = async () => { setEnding(false); await ctl.stop(); home(); };
-  const end = () => (a && !a.paid && op ? setEnding(true) : stopAndHome());
+  const end_ = () => (a && !a.paid && op ? setEnding(true) : stopAndHome());
 
   if (!a)
     return (
@@ -55,7 +57,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
         <Screen top={top}>
           <Card>
             <AnswerBox tone="no" label={t("active.departedTitle")} big={a.street} sub={t("active.departedBody", { street: a.street })} />
-            <Btn label={t("active.end")} variant="yellow" onPress={end} disabled={ctl.busy} />
+            <Btn label={t("active.end")} variant="yellow" onPress={end_} disabled={ctl.busy} />
             <LinkBtn label={t("active.stillHere")} onPress={ctl.stillParked} />
           </Card>
         </Screen>
@@ -63,9 +65,16 @@ export function Active({ ctl }: { ctl: Ctl }) {
       </View>
     );
 
-  const left = a.deadlineAt ? a.deadlineAt - now : null;
-  const total = a.deadlineAt ? a.deadlineAt - a.startedAt : 1;
-  const nextRem = a.reminders.find((r) => r.at > now);
+  const end = a.endAt ?? a.deadlineAt;
+  const left = end ? end - now : null;
+  const total = end ? end - a.startedAt : 1;
+  const nextRem = a.reminders.find((r) => r.at > now && (r.kind !== "paid"));
+  const notifOff = a.reminderIds.length === 0 && a.reminders.length > 0;
+  const base = Math.max(now, end ?? now);
+  const proposed = base + Number(extra) * 60_000;
+  const capped = a.deadlineAt !== null ? Math.min(proposed, a.deadlineAt) : proposed;
+  const atMax = a.deadlineAt !== null && (a.endAt ?? a.deadlineAt) >= a.deadlineAt;
+  const payInApp = !!op && !a.paid;
 
   return (
     <View style={{ flex: 1 }}>
@@ -75,7 +84,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
           {left !== null ? (
             <Ring fraction={left / total} warn={left < ctl.st.notif.soonMinutes * 60_000}>
               <Text style={{ fontSize: 34, fontWeight: "900", color: C.navy, fontVariant: ["tabular-nums"] }}>{hms(left)}</Text>
-              <Text style={T.mut}>{t("active.left", { time: hm(a.deadlineAt!) })}</Text>
+              <Text style={T.mut}>{t("active.left", { time: hm(end!) })}</Text>
             </Ring>
           ) : (
             <Ring fraction={1}>
@@ -83,42 +92,51 @@ export function Active({ ctl }: { ctl: Ctl }) {
               <Text style={T.mut}>{t("active.since", { time: hm(a.startedAt) })}</Text>
             </Ring>
           )}
-          <View style={{ alignSelf: "center" }}>
+          {end ? (
+            <>
+              <Text style={{ fontSize: 20, fontWeight: "900", color: a.endAt ? C.navy : C.red, textAlign: "center" }}>{a.endAt ? t("active.parkedUntil", { time: whenText(lang, t, end, now) }) : t("active.moveByLine", { time: whenText(lang, t, end, now) })}</Text>
+              <Text style={[T.body, { color: C.mut, marginTop: 2, textAlign: "center" }]}>
+                {notifOff || !nextRem ? t("active.remindOff") : t("active.remindAt", { time: whenText(lang, t, nextRem.at, now) })}
+              </Text>
+              {a.endAt && a.deadlineAt && <Text style={[T.small, { marginTop: 4, textAlign: "center" }]}>{t("extend.maxNote", { time: whenText(lang, t, a.deadlineAt, now) })}</Text>}
+            </>
+          ) : (
+            <Text style={[T.body, { color: C.mut, textAlign: "center" }]}>{t("home.watching")}</Text>
+          )}
+          <View style={{ marginTop: 10 }}>
             <Chip label={a.paid ? (DEMO ? t("active.paidDemo") : t("active.paidIn", { app: op?.name ?? "" })) : t("active.watching")} tone="green" />
           </View>
-          {a.deadlineAt ? (
-            <AnswerBox
-              tone="warn"
-              label={t("active.moveByLabel")}
-              big={whenText(lang, t, a.deadlineAt, now)}
-              sub={(a.deadlineReason ? `${reasonText(lang, a.deadlineReason)}. ` : "") + (nextRem ? t("active.moveBySub", { time: hm(nextRem.at) }) : t("active.moveBySubPlain"))}
-              style={{ marginTop: 12, alignSelf: "stretch" }}
-            />
-          ) : (
-            <AnswerBox tone="ok" label={t("status.watching")} big={t("ans.noLimit")} sub={t("active.moveBySubPlain")} style={{ marginTop: 12, alignSelf: "stretch" }} />
-          )}
         </Card>
 
-        <Btn label={t("active.end")} variant="yellow" onPress={end} disabled={ctl.busy} />
-        {op && !a.paid && <LinkBtn label={t("active.extendIn", { app: op.name })} onPress={() => ctl.openOperator(a.zoneCode)} />}
-
-        <Card style={{ marginTop: 12 }}>
-          <Text style={T.h3}>{t("active.remind")}</Text>
-          {a.reminders.length === 0 && <Text style={T.mut}>{a.reminderIds.length === 0 && a.deadlineAt ? t("active.notifOff") : t("active.remindNone")}</Text>}
-          {a.reminders.map((r, i) => (
-            <Row key={i} first={i === 0}>
-              <Badge text={String(i + 1)} tone={i === a.reminders.length - 1 ? "yellow" : "blue"} />
-              <View style={{ flex: 1 }}>
-                <Text style={T.b}>{hm(r.at)}</Text>
-                <Text style={T.mut}>{r.body}</Text>
-              </View>
-            </Row>
-          ))}
-          <Text style={[T.small, { marginTop: 8 }]}>{t("active.bgHint")}</Text>
-        </Card>
+        <Btn label={t("active.end")} variant="yellow" onPress={end_} disabled={ctl.busy} />
+        <LinkBtn label={t("extend.link")} onPress={() => setExtending(true)} />
+        <Text style={[T.small, { textAlign: "center", marginTop: 10 }]}>{t("active.bgHint")}</Text>
         {DEMO && <LinkBtn label={t("active.simulate")} color={C.mut} onPress={ctl.simulateDeparture} />}
       </Screen>
       {endSheet}
+      {extending && (
+        <Sheet onClose={() => setExtending(false)}>
+          <Text style={[T.h1, { marginBottom: 6 }]}>{t("extend.title")}</Text>
+          {atMax ? (
+            <>
+              <AnswerBox tone="no" label={t("extend.atMax")} big={whenText(lang, t, a.deadlineAt!, now)} sub={a.deadlineReason ? reasonText(lang, a.deadlineReason) : undefined} />
+              <LinkBtn label={t("common.close")} onPress={() => setExtending(false)} />
+            </>
+          ) : (
+            <>
+              <Segmented options={[["15", "+15 min"], ["30", "+30 min"], ["60", lang === "sv" ? "+1 tim" : "+1 h"], ["120", lang === "sv" ? "+2 tim" : "+2 h"]].map(([id, label]) => ({ id, label }))} value={extra} onChange={setExtra} />
+              {a.deadlineAt !== null && <Text style={[T.small, { marginTop: 8 }]}>{t("extend.maxNote", { time: whenText(lang, t, a.deadlineAt, now) })}</Text>}
+              <Btn
+                label={payInApp ? t("extend.btnApp", { time: hm(capped), app: op!.name }) : t("extend.btn", { time: hm(capped) })}
+                variant="yellow"
+                onPress={async () => { setExtending(false); await ctl.extend(Number(extra), payInApp); }}
+              />
+              {payInApp && <LinkBtn label={t("extend.onlyHere")} onPress={async () => { setExtending(false); await ctl.extend(Number(extra), false); }} />}
+              <LinkBtn label={t("common.cancel")} color={C.mut} onPress={() => setExtending(false)} />
+            </>
+          )}
+        </Sheet>
+      )}
     </View>
   );
 }

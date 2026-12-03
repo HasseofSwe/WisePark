@@ -4,7 +4,7 @@ import { reminderPlan } from "../../../packages/core/src/index.ts";
 import { answerFor, priceText, whenText } from "../answer";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
-import { AnswerBox, Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Sheet, SumRow, T, TopBar } from "../ui/kit";
+import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Screen, Segmented, Sheet, SumRow, T, TopBar } from "../ui/kit";
 
 const PAYMENTS_ENABLED = Platform.OS !== "web";
 
@@ -12,6 +12,7 @@ const PAYMENTS_ENABLED = Platform.OS !== "web";
 export function Zone({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const [confirming, setConfirming] = useState<null | "pay" | "watch" | "demo">(null);
+  const [dur, setDur] = useState<string>("max");
   const pc = ctl.parkCheck;
   const a = pc?.check.assessment ?? null;
   const street = pc?.check.streetName ?? "";
@@ -36,8 +37,11 @@ export function Zone({ ctl }: { ctl: Ctl }) {
   const plan = reminderPlan(a, street, ctl.st.notif.soonMinutes).filter((r) =>
     r.kind === "paid_starts" || r.kind === "max_duration" ? ctl.st.notif.soon : ctl.st.notif.move);
   const payFirst = a.allowedNow && a.paidNow;
-  const pay = () => (op ? setConfirming("pay") : ctl.go("operator"));
-  const watch = () => setConfirming("watch");
+  const durOptions = [60, 120, 180].filter((m) => a.minutesUntilDeadline === null || m < a.minutesUntilDeadline);
+  const open = (m: "pay" | "watch" | "demo") => { setDur(a.paidNow && durOptions.includes(60) ? "60" : "max"); setConfirming(m); };
+  const pay = () => (op ? open("pay") : ctl.go("operator"));
+  const watch = () => open("watch");
+  const endPreview = dur === "max" ? (a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null) : now + Number(dur) * 60_000;
   const plate = ctl.st.selectedPlate ?? "";
 
   return (
@@ -50,6 +54,9 @@ export function Zone({ ctl }: { ctl: Ctl }) {
             {demoRules && <Chip label={t("home.demoRules")} tone="yellow" />}
           </View>
           <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
+          {a.allowedNow && plan[0] && (
+            <Text style={[T.small, { marginTop: 8 }]}>{t("active.remindAt", { time: whenText(lang, t, now + plan[0].inMinutes * 60_000, now) })}</Text>
+          )}
           {a.allowedNow ? (
             payFirst ? (
               <>
@@ -63,24 +70,10 @@ export function Zone({ ctl }: { ctl: Ctl }) {
           ) : (
             <LinkBtn label={t("active.toMap")} onPress={back} />
           )}
-          {a.allowedNow && PAYMENTS_ENABLED && demoRules && a.paidNow && <LinkBtn label={t("zone.demoPay")} color={C.mut} onPress={() => setConfirming("demo")} />}
+          {a.allowedNow && PAYMENTS_ENABLED && demoRules && a.paidNow && <LinkBtn label={t("zone.demoPay")} color={C.mut} onPress={() => open("demo")} />}
           {op && a.allowedNow && <LinkBtn label={`${t("zone.changeApp")} (${op.name})`} color={C.mut} onPress={() => ctl.go("operator")} />}
         </Card>
 
-        {a.allowedNow && plan.length > 0 && (
-          <Card>
-            <Text style={T.h3}>{t("zone.reminders")}</Text>
-            {plan.map((r, i) => (
-              <Row key={i} first={i === 0}>
-                <Badge text={String(i + 1)} tone={r.kind === "paid_starts" ? "blue" : "red"} />
-                <View style={{ flex: 1 }}>
-                  <Text style={T.b}>{whenText(lang, t, now + r.inMinutes * 60_000, now)}</Text>
-                  <Text style={T.mut}>{r.kind === "paid_starts" ? t("rem.paidTitle") : t("rem.moveTitle")}</Text>
-                </View>
-              </Row>
-            ))}
-          </Card>
-        )}
         <Text style={[T.small, { textAlign: "center" }]}>{pc.check.source === "ltf" ? `${t("zone.sourceLtf")} ` : ""}{t("common.checkSigns")}</Text>
       </Screen>
 
@@ -89,7 +82,13 @@ export function Zone({ ctl }: { ctl: Ctl }) {
           <Text style={[T.h1, { marginBottom: 6 }]}>{t("conf.title")}</Text>
           <SumRow first label={t("conf.car")} value={plate.replace(/^([A-Z]{3})(.+)$/, "$1 $2")} />
           <SumRow label={t("conf.place")} value={`${street}${a.zoneCode ? ` · ${a.zoneCode}` : ""}`} />
-          <SumRow label={t("conf.moveBy")} value={a.minutesUntilDeadline !== null ? whenText(lang, t, now + a.minutesUntilDeadline * 60_000, now) : t("conf.noLimit")} red={a.minutesUntilDeadline !== null} />
+          {durOptions.length > 0 && (
+            <View style={{ paddingVertical: 10, gap: 6, borderTopWidth: 1, borderTopColor: C.line }}>
+              <Text style={T.mut}>{t("conf.howLong")}</Text>
+              <Segmented options={[...durOptions.map((m) => ({ id: String(m), label: `${m / 60} ${lang === "sv" ? "tim" : "h"}` })), { id: "max", label: t("conf.max") }]} value={dur} onChange={setDur} />
+            </View>
+          )}
+          <SumRow label={dur === "max" ? t("conf.moveBy") : t("conf.parkedUntil")} value={endPreview !== null ? whenText(lang, t, endPreview, now) : t("conf.noLimit")} red={dur === "max" && endPreview !== null} />
           <SumRow label={t("conf.price")} value={priceText(a, lang, t, now)} />
           {confirming === "pay" && op
             ? <SumRow label={t("conf.payIn")} value={op.name} />
@@ -101,7 +100,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
             onPress={() => {
               const mode = confirming;
               setConfirming(null);
-              ctl.confirm({ pay: mode === "demo", openOperator: mode === "pay" });
+              ctl.confirm({ pay: mode === "demo", openOperator: mode === "pay", minutes: dur === "max" ? null : Number(dur) });
             }}
           />
           <LinkBtn label={t("conf.change")} onPress={() => setConfirming(null)} />

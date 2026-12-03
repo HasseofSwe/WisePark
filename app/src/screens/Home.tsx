@@ -1,16 +1,60 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import * as Location from "expo-location";
+import Svg, { Circle, Path } from "react-native-svg";
 import { signDayType, seasonalWarnings, stockholmDate } from "../../../packages/core/src/index.ts";
 import { answerFor, whenText } from "../answer";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
 import { AnswerBox, Btn, C, Chip, LinkBtn, MenuButton, RoundBtn, T } from "../ui/kit";
+import { s as inputStyle } from "./styles";
+
+const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
+
+/** The yellow pin-eye, standing on the map centre while picking a place. */
+function CenterPin() {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+      <Svg width={44} height={56} viewBox="116 74 280 400" style={{ marginTop: -56 }}>
+        <Path d="M256 462 C226 400 126 330 126 214 A130 130 0 0 1 386 214 C386 330 286 400 256 462Z" fill={C.yellow} stroke={C.navy} strokeWidth={10} />
+        <Path d="M160 214 Q256 128 352 214 Q256 300 160 214Z" fill={C.navy} />
+        <Circle cx={256} cy={214} r={44} fill={C.yellow} />
+        <Circle cx={256} cy={214} r={19} fill={C.navy} />
+        <Circle cx={272} cy={198} r={9} fill="#fff" />
+      </Svg>
+    </View>
+  );
+}
 import { Map } from "../ui/Map";
 import type { MapPoint } from "../ui/map-html";
 
 /** Start screen: the map fills the screen, one panel at the bottom, one yellow button. */
 export function Home({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
+  const [picking, setPicking] = useState(false);
+  const [pickCenter, setPickCenter] = useState<{ lat: number; lng: number } | null>(null);
+  const [pickNow, setPickNow] = useState<{ lat: number; lng: number } | null>(null);
+  const [query, setQuery] = useState("");
+  const [notFound, setNotFound] = useState(false);
+  const startPicking = () => {
+    const c = ctl.here?.fix ?? STOCKHOLM;
+    setPickCenter({ lat: c.lat, lng: c.lng });
+    setPickNow({ lat: c.lat, lng: c.lng });
+    setNotFound(false);
+    setPicking(true);
+  };
+  const search = async () => {
+    setNotFound(false);
+    try {
+      const [r] = await Location.geocodeAsync(/stockholm/i.test(query) ? query : `${query}, Stockholm`);
+      if (!r) return setNotFound(true);
+      setPickCenter({ lat: r.latitude, lng: r.longitude });
+      setPickNow({ lat: r.latitude, lng: r.longitude });
+    } catch {
+      setNotFound(true);
+    }
+  };
   const today = stockholmDate(new Date());
   const day = signDayType(today);
   const studded = seasonalWarnings(today, { studdedTyres: ctl.st.studded }).some((w) => w.kind === "studded_ban");
@@ -36,13 +80,20 @@ export function Home({ ctl }: { ctl: Ctl }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: "#e9ece6" }}>
-      <View style={StyleSheet.absoluteFill}>{center && <Map points={points} center={center} padBottom={300} />}</View>
+      <View style={StyleSheet.absoluteFill}>
+        {picking && pickCenter ? (
+          <>
+            <Map points={[]} center={pickCenter} onMove={setPickNow} />
+            <CenterPin />
+          </>
+        ) : center && <Map points={points} center={center} padBottom={300} />}
+      </View>
 
       <View style={s.top}>
         <View style={{ flex: 1 }}><Logo height={26} /></View>
         <MenuButton onPress={ctl.openMenu} dot={!!act} label={t("menu.open")} />
       </View>
-      {pill && (
+      {pill && !picking && (
         <Pressable style={s.pill} onPress={() => ctl.go("season")} accessibilityRole="button">
           <View style={[s.pillDot, { backgroundColor: pill.red ? C.red : C.yellow }]}>
             <Text style={{ color: pill.red ? "#fff" : C.navy, fontWeight: "900", fontSize: 12 }}>!</Text>
@@ -52,22 +103,38 @@ export function Home({ ctl }: { ctl: Ctl }) {
       )}
 
       <View style={{ flex: 1 }} pointerEvents="none" />
-      <View style={s.fabs} pointerEvents="box-none">
-        <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
-        <RoundBtn icon="locate" label={t("home.locate")} color={C.blue} onPress={() => ctl.locateHere(true)} />
-      </View>
+      {!picking && (
+        <View style={s.fabs} pointerEvents="box-none">
+          <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
+          <RoundBtn icon="locate" label={t("home.locate")} color={C.blue} onPress={() => ctl.locateHere(true)} />
+        </View>
+      )}
 
       <View style={s.sheet}>
         <View style={s.grab} />
-        {act ? (
+        {picking ? (
+          <>
+            <Text style={T.h1}>{t("pick.title")}</Text>
+            <Text style={[T.mut, { marginTop: 2 }]}>{t("pick.hint")}</Text>
+            {Platform.OS !== "web" && (
+              <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
+                <TextInput style={[inputStyle.input, { flex: 1 }]} placeholder={t("pick.placeholder")} value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search" />
+                <Pressable onPress={search} style={s.searchBtn} accessibilityRole="button"><Text style={{ color: C.blue, fontWeight: "800" }}>{t("pick.search")}</Text></Pressable>
+              </View>
+            )}
+            {notFound && <Text style={[T.small, { color: C.red, marginTop: 6 }]}>{t("pick.notFound")}</Text>}
+            <Btn label={t("pick.choose")} variant="yellow" onPress={() => { const c = pickNow ?? pickCenter; setPicking(false); if (c) ctl.setManualPlace(c.lat, c.lng); }} />
+            <LinkBtn label={t("common.cancel")} onPress={() => setPicking(false)} />
+          </>
+        ) : act ? (
           <>
             <Text style={T.mut}>
               {t("home.parkedAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{act.street}</Text>{act.zoneCode ? ` · ${act.zoneCode}` : ""}
             </Text>
             {act.departed ? (
               <AnswerBox tone="no" label={t("active.departedTitle")} big={act.street} style={{ marginTop: 8 }} />
-            ) : act.deadlineAt ? (
-              <AnswerBox tone="warn" label={t("active.moveByLabel")} big={whenText(lang, t, act.deadlineAt)} sub={act.deadlineReason ? reasonText(lang, act.deadlineReason) : undefined} style={{ marginTop: 8 }} />
+            ) : (act.endAt ?? act.deadlineAt) ? (
+              <AnswerBox tone={act.endAt ? "ok" : "warn"} label={act.endAt ? t("active.parkedUntilLabel") : t("active.moveByLabel")} big={whenText(lang, t, (act.endAt ?? act.deadlineAt)!)} sub={act.deadlineReason ? reasonText(lang, act.deadlineReason) : undefined} style={{ marginTop: 8 }} />
             ) : (
               <AnswerBox tone="ok" label={t("status.watching")} big={t("ans.noLimit")} sub={t("home.watching")} style={{ marginTop: 8 }} />
             )}
@@ -93,6 +160,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
                   <Text style={[T.mut, { flex: 1 }]} numberOfLines={1}>
                     {t("home.youAreAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{street ?? "—"}</Text>{a?.zoneCode ? ` · ${a.zoneCode}` : ""}
                   </Text>
+                  {ctl.manualPlace && <Chip label={t("home.manual")} />}
                   {chk?.source === "demo" && <Chip label={t("home.demoRules")} tone="yellow" />}
                 </View>
                 <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />
@@ -100,6 +168,9 @@ export function Home({ ctl }: { ctl: Ctl }) {
             )}
             {ctl.hereStatus === "error" && !ctl.here && <Text style={T.mut}>{t("home.uncertain")}</Text>}
             <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+            {ctl.manualPlace
+              ? <LinkBtn label={t("home.useGps")} onPress={() => ctl.locateHere(true)} />
+              : <LinkBtn label={t("home.otherPlace")} onPress={startPicking} />}
           </>
         )}
       </View>
@@ -114,5 +185,6 @@ const s = StyleSheet.create({
   pillDot: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   fabs: { alignItems: "flex-end", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
   sheet: { backgroundColor: "#fff", borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 18, shadowColor: C.navy, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
+  searchBtn: { paddingHorizontal: 14, justifyContent: "center", borderRadius: 14, borderWidth: 2, borderColor: C.blue },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: "#d5dce6", alignSelf: "center", marginBottom: 10 },
 });

@@ -2,14 +2,14 @@
   "expo": {
     "name": "WisePark",
     "slug": "wisepark",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#0b1726"
     },
     "ios": {
       "supportsTablet": false,
@@ -24,9 +24,9 @@
     },
     "android": {
       "package": "app.wisepark",
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
+        "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#0b1726"
       },
       "permissions": [

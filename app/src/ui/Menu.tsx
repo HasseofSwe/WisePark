@@ -21,7 +21,8 @@ const MORE: Item[] = [
 export function Menu({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) {
   const { t } = useT();
   const a = ctl.st.active;
-  const left = a?.deadlineAt ? Math.max(0, Math.round((a.deadlineAt - Date.now()) / 60_000)) : null;
+  const endAt = a ? a.endAt ?? a.deadlineAt : null;
+  const left = endAt ? Math.max(0, Math.round((endAt - Date.now()) / 60_000)) : null;
   const badge = !a ? null : left !== null ? t("menu.left", { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` }) : t("menu.on");
   const open = (it: Item) => {
     onClose();
