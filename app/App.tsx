@@ -5,7 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { addDays, getOperator, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
-import { checkLocation, ensureVehicle, signOut, startParking, stopParking } from "./src/api";
+import { checkLocation, type CheckResult, ensureVehicle, signOut, startParking, stopParking } from "./src/api";
 import { setupPwa } from "./src/web";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, scheduleAt } from "./src/reminders";
@@ -426,24 +426,28 @@ export default function App() {
     return () => sub.remove();
   }, [overlay, parkCheck, menuOpen, tab]);
 
-  const addSignPhoto = useCallback(async (uri: string) => {
+  const addSignPhoto = useCallback(async (uri: string): Promise<CheckResult | null> => {
     const a = latest.current.st.active;
-    let pos: { lat: number; lng: number } | undefined = a?.parkedAt;
-    let street = a?.street ?? latest.current.st.signPhotos[0]?.street;
-    if (!a) {
-      try {
+    let pos: { lat: number; lng: number; accuracy: number } | undefined = a ? { ...a.parkedAt, accuracy: 10 } : manualFix.current ?? undefined;
+    let street = a?.street;
+    let check: CheckResult | null = null;
+    try {
+      if (!pos) {
         const f = await currentFix(false);
-        if (f !== "denied") {
-          pos = { lat: f.lat, lng: f.lng };
-          street = (await checkLocation(f.lat, f.lng, f.accuracy)).streetName ?? undefined;
-        }
-      } catch {
-        // photo is still saved without place
+        if (f !== "denied") pos = f;
       }
+      if (pos) {
+        check = await checkLocation(pos.lat, pos.lng, pos.accuracy);
+        street = street ?? check.streetName ?? undefined;
+      }
+    } catch {
+      // photo is still saved without place
     }
     const id = newId();
     const kept = await keepPhoto(uri, id);
-    setSt((cur) => ({ ...cur, signPhotos: [{ id, uri: kept, at: Date.now(), ...pos, street, sessionId: a?.sessionId }, ...cur.signPhotos].slice(0, 50) }));
+    const place = pos ? { lat: pos.lat, lng: pos.lng } : {};
+    setSt((cur) => ({ ...cur, signPhotos: [{ id, uri: kept, at: Date.now(), ...place, street, sessionId: a?.sessionId }, ...cur.signPhotos].slice(0, 50) }));
+    return check;
   }, []);
 
   const ctl: Ctl = {

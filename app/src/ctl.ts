@@ -38,6 +38,7 @@ export interface Ctl {
   setPlace: (id: string, patch: Partial<Place> | null) => void;
   startPDisc: (leaveBy: number, remindAt: number) => Promise<void>;
   deleteAll: () => Promise<void>;
-  addSignPhoto: (uri: string) => Promise<void>;
+  /** Saves the photo and returns the rules where it was taken. */
+  addSignPhoto: (uri: string) => Promise<CheckResult | null>;
   clearMessages: () => void;
 }
