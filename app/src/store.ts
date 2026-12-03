@@ -35,7 +35,9 @@ export interface ActiveParking {
   deadlineAt: number | null;
   deadlineReason: string | null;
   reminderIds: string[];
-  reminders: { at: number; title: string; body: string }[];
+  reminders: { at: number; title: string; body: string; kind?: "end" | "move" | "paid" }[];
+  /** End time the user chose (paid time in their app). Null = until the rules say move. */
+  endAt?: number | null;
   street: string;
   zoneCode: string | null;
   parkedAt: LatLng;

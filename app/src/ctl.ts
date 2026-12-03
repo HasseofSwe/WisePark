@@ -24,7 +24,11 @@ export interface Ctl {
   showTab: (t: import("./ui/kit").Tab) => void;
   locateHere: (ask: boolean) => Promise<void>;
   iParked: () => Promise<void>;
-  confirm: (opts: { pay: boolean; openOperator: boolean }) => Promise<void>;
+  confirm: (opts: { pay: boolean; openOperator: boolean; minutes?: number | null }) => Promise<void>;
+  extend: (minutes: number, openApp: boolean) => Promise<void>;
+  /** Use a place picked on the map instead of GPS. */
+  setManualPlace: (lat: number, lng: number) => Promise<void>;
+  manualPlace: boolean;
   stop: () => Promise<void>;
   openOperator: (zone: string | null) => Promise<void>;
   pickOperator: (op: Operator) => void;

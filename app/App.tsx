@@ -16,6 +16,7 @@ import { clearState, initialState, loadState, newId, saveState, type AppState, t
 import type { Ctl, Fix, Overlay } from "./src/ctl";
 import { C, type Tab } from "./src/ui/kit";
 import { Menu } from "./src/ui/Menu";
+import { Intro } from "./src/ui/Intro";
 import { Notif } from "./src/screens/Notif";
 import { Home } from "./src/screens/Home";
 import { Zone } from "./src/screens/Zone";
@@ -48,6 +49,11 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("home");
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [intro, setIntro] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setIntro(false), 1400);
+    return () => clearTimeout(id);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -88,7 +94,24 @@ export default function App() {
   }), [t]);
 
   // ---- where am I (start screen) ----
+  const [manual, setManual] = useState(false);
+  const manualFix = useRef<Fix | null>(null);
+  const setManualPlace = useCallback(async (lat: number, lng: number) => {
+    const fix = { lat, lng, accuracy: 5 };
+    manualFix.current = fix;
+    setManual(true);
+    setHereStatus("locating");
+    try {
+      setHere({ fix, check: await checkLocation(lat, lng, 5) });
+      setHereStatus("ok");
+    } catch {
+      setHereStatus("error");
+    }
+  }, []);
+
   const locateHere = useCallback(async (ask: boolean) => {
+    manualFix.current = null;
+    setManual(false);
     setHereStatus("locating");
     try {
       const f = await currentFix(ask);
@@ -115,7 +138,7 @@ export default function App() {
     }
     setBusy(true);
     try {
-      const f = await currentFix(true);
+      const f = manualFix.current ?? (await currentFix(true));
       if (f === "denied") throw new Error(t("err.location"));
       const check = await checkLocation(f.lat, f.lng, f.accuracy);
       setParkCheck({ fix: f, check });
@@ -138,8 +161,13 @@ export default function App() {
     }
   }, [t]);
 
+  const endText = useCallback((street: string, endAt: number) => ({
+    title: t("rem.endTitle"),
+    body: t("rem.endBody", { street, time: new Date(endAt).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" }) }),
+  }), [t, lang]);
+
   // ---- start watching / paying ----
-  const confirm = useCallback(async ({ pay, openOperator: andOpen }: { pay: boolean; openOperator: boolean }) => {
+  const confirm = useCallback(async ({ pay, openOperator: andOpen, minutes = null }: { pay: boolean; openOperator: boolean; minutes?: number | null }) => {
     const pc = parkCheck;
     const plate = latest.current.st.selectedPlate;
     if (!pc?.check.assessment || !plate) return;
@@ -165,19 +193,24 @@ export default function App() {
         r.kind === "paid_starts"
           ? { title: t("rem.paidTitle"), body: t("rem.paidBody", { street, in: duration(lang, warn) }) }
           : { title: t("rem.moveTitle"), body: t("rem.moveBody", { reason: reasonText(lang, a.deadlineReason ?? ""), time: hm(now + (a.minutesUntilDeadline ?? 0) * 60_000), street }) };
+      const deadlineAt = a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
+      const endAt = minutes !== null && (deadlineAt === null || now + minutes * 60_000 < deadlineAt) ? now + minutes * 60_000 : null;
+      const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan.map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
+      if (endAt && ns.soon) reminders.push({ at: endAt - warn * 60_000, ...endText(street, endAt), kind: "end" });
+      reminders.sort((x, y) => x.at - y.at);
       const reminderIds: string[] = [];
-      if (plan.length && (await ensureNotificationPermission())) {
-        for (const r of plan) {
-          const id = await scheduleAt(now + r.inMinutes * 60_000, text(r).title, text(r).body);
+      if (reminders.length && (await ensureNotificationPermission())) {
+        for (const r of reminders) {
+          const id = await scheduleAt(r.at, r.title, r.body);
           if (id) reminderIds.push(id);
         }
       }
       update({
         active: {
           sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: now,
-          deadlineAt: a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null,
+          deadlineAt, endAt,
           deadlineReason: a.deadlineReason, reminderIds,
-          reminders: plan.map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r) })),
+          reminders,
           street, zoneCode: a.zoneCode, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
         },
       });
@@ -191,7 +224,33 @@ export default function App() {
       setBusy(false);
       await opening;
     }
-  }, [parkCheck, openOperator, t, lang, update]);
+  }, [parkCheck, openOperator, t, lang, update, endText]);
+
+
+  // ---- förläng ----
+  const extend = useCallback(async (minutes: number, openApp: boolean) => {
+    const a = latest.current.st.active;
+    if (!a) return;
+    if (openApp) await openOperator(a.zoneCode);
+    const now = Date.now();
+    const base = Math.max(now, a.endAt ?? a.deadlineAt ?? now);
+    let endAt: number | null = base + minutes * 60_000;
+    if (a.deadlineAt !== null && endAt >= a.deadlineAt) endAt = null;
+    const ns = latest.current.st.notif;
+    await cancelReminders(a.reminderIds, a.sessionId).catch(() => {});
+    const reminders = a.reminders.filter((r) => r.kind !== "end" && r.at > now);
+    if (endAt && ns.soon) reminders.push({ at: endAt - ns.soonMinutes * 60_000, ...endText(a.street, endAt), kind: "end" });
+    reminders.sort((x, y) => x.at - y.at);
+    const ids: string[] = [];
+    if (await ensureNotificationPermission()) for (const r of reminders) {
+      if (r.at <= now) continue;
+      const id = await scheduleAt(r.at, r.title, r.body);
+      if (id) ids.push(id);
+    }
+    setActive((cur) => (cur ? { ...cur, endAt, reminders, reminderIds: ids } : cur));
+    const until = endAt ?? a.deadlineAt;
+    if (until) setMessage(t("extend.done", { time: new Date(until).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" }) }));
+  }, [openOperator, endText, setActive, t, lang]);
 
   const stop = useCallback(async () => {
     const a = latest.current.st.active;
@@ -389,6 +448,7 @@ export default function App() {
 
   const ctl: Ctl = {
     st, operator, busy, error, message, here, hereStatus, parkCheck, bgRunning,
+    extend, setManualPlace, manualPlace: manual,
     update, go: setOverlay, openMenu: () => setMenuOpen(true), showTab: (x) => { setOverlay(null); setTab(x); }, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
     simulateDeparture, stillParked, addPlaceHere, setPlace, startPDisc, deleteAll, addSignPhoto,
     clearMessages: () => { setError(null); setMessage(null); },
@@ -396,12 +456,7 @@ export default function App() {
 
   const langValue = useMemo(() => ({ lang, t, setLang: (l: Lang) => setLangState(l) }), [lang, t]);
 
-  if (!loaded)
-    return (
-      <View style={[s.root, { alignItems: "center", justifyContent: "center" }]}>
-        <ActivityIndicator color={C.blue} />
-      </View>
-    );
+  if (!loaded || intro) return <Intro />;
 
   if (!st.onboarded)
     return (

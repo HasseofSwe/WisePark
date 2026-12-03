@@ -3,8 +3,17 @@ import { View } from "react-native";
 import { WebView } from "react-native-webview";
 import { mapHtml, type MapPoint } from "./map-html";
 
-/** Without a height the map fills its parent. */
-export function Map({ points, center, height, padBottom = 0 }: { points: MapPoint[]; center: { lat: number; lng: number }; height?: number; padBottom?: number }) {
+export interface MapProps {
+  points: MapPoint[];
+  center: { lat: number; lng: number };
+  /** Without a height the map fills its parent. */
+  height?: number;
+  padBottom?: number;
+  /** Called with the map centre after the user drags or zooms. */
+  onMove?: (c: { lat: number; lng: number }) => void;
+}
+
+export function Map({ points, center, height, padBottom = 0, onMove }: MapProps) {
   const html = mapHtml(points, center, padBottom);
   const source = useMemo(() => ({ html, baseUrl: "https://wisepark.app/" }), [html]);
   return (
@@ -14,7 +23,16 @@ export function Map({ points, center, height, padBottom = 0 }: { points: MapPoin
         source={source}
         style={{ flex: 1, backgroundColor: "#e9ece6" }}
         scrollEnabled={false}
+        overScrollMode="never"
         setSupportMultipleWindows={false}
+        onMessage={(e) => {
+          try {
+            const d = JSON.parse(e.nativeEvent.data);
+            if (d.t === "wp-move") onMove?.({ lat: d.lat, lng: d.lng });
+          } catch {
+            // not ours
+          }
+        }}
       />
     </View>
   );
