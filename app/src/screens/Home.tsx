@@ -134,7 +134,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
             {act.departed ? (
               <AnswerBox tone="no" label={t("active.departedTitle")} big={act.street} style={{ marginTop: 8 }} />
             ) : (act.endAt ?? act.deadlineAt) ? (
-              <AnswerBox tone="warn" label={t("active.moveByLabel")} big={whenText(lang, t, (act.endAt ?? act.deadlineAt)!)} sub={act.deadlineReason ? reasonText(lang, act.deadlineReason) : undefined} style={{ marginTop: 8 }} />
+              <AnswerBox tone={act.endAt ? "ok" : "warn"} label={act.endAt ? t("active.parkedUntilLabel") : t("active.moveByLabel")} big={whenText(lang, t, (act.endAt ?? act.deadlineAt)!)} sub={act.deadlineReason ? reasonText(lang, act.deadlineReason) : undefined} style={{ marginTop: 8 }} />
             ) : (
               <AnswerBox tone="ok" label={t("status.watching")} big={t("ans.noLimit")} sub={t("home.watching")} style={{ marginTop: 8 }} />
             )}

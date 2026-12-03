@@ -94,11 +94,11 @@ export function Active({ ctl }: { ctl: Ctl }) {
           )}
           {end ? (
             <>
-              <Text style={{ fontSize: 20, fontWeight: "900", color: C.red, textAlign: "center" }}>{t("active.moveByLine", { time: whenText(lang, t, end, now) })}</Text>
+              <Text style={{ fontSize: 20, fontWeight: "900", color: a.endAt ? C.navy : C.red, textAlign: "center" }}>{a.endAt ? t("active.parkedUntil", { time: whenText(lang, t, end, now) }) : t("active.moveByLine", { time: whenText(lang, t, end, now) })}</Text>
               <Text style={[T.body, { color: C.mut, marginTop: 2, textAlign: "center" }]}>
                 {notifOff || !nextRem ? t("active.remindOff") : t("active.remindAt", { time: whenText(lang, t, nextRem.at, now) })}
               </Text>
-              {a.endAt && a.deadlineAt && a.deadlineReason && <Text style={[T.small, { marginTop: 4, textAlign: "center" }]}>{t("extend.maxNote", { time: whenText(lang, t, a.deadlineAt, now) })}</Text>}
+              {a.endAt && a.deadlineAt && <Text style={[T.small, { marginTop: 4, textAlign: "center" }]}>{t("extend.maxNote", { time: whenText(lang, t, a.deadlineAt, now) })}</Text>}
             </>
           ) : (
             <Text style={[T.body, { color: C.mut, textAlign: "center" }]}>{t("home.watching")}</Text>

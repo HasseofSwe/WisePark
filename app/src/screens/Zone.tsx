@@ -88,7 +88,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
               <Segmented options={[...durOptions.map((m) => ({ id: String(m), label: `${m / 60} ${lang === "sv" ? "tim" : "h"}` })), { id: "max", label: t("conf.max") }]} value={dur} onChange={setDur} />
             </View>
           )}
-          <SumRow label={t("conf.moveBy")} value={endPreview !== null ? whenText(lang, t, endPreview, now) : t("conf.noLimit")} red={endPreview !== null} />
+          <SumRow label={dur === "max" ? t("conf.moveBy") : t("conf.parkedUntil")} value={endPreview !== null ? whenText(lang, t, endPreview, now) : t("conf.noLimit")} red={dur === "max" && endPreview !== null} />
           <SumRow label={t("conf.price")} value={priceText(a, lang, t, now)} />
           {confirming === "pay" && op
             ? <SumRow label={t("conf.payIn")} value={op.name} />
