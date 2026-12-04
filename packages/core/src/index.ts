@@ -11,5 +11,6 @@ export * from "./seasonal.ts";
 export * from "./park-detect.ts";
 export * from "./ltf.ts";
 export * from "./account-sync.ts";
+export * from "./area.ts";
 export * from "./place-rules.ts";
 export * from "./studded-voice.ts";

@@ -76,13 +76,15 @@ export interface ParsedRate {
   parts: RatePart[];
   /** false if some price text could not be read. */
   understood: boolean;
+  /** The parts we could not read, for the "check the sign" note. */
+  unknown: string[];
 }
 
 function dayClasses(phrase: string): SignDay[] | null {
   const p = phrase.toLowerCase().trim();
   if (p === "" || /alla dagar|samtliga dagar/.test(p)) return ["weekday", "day_before_red", "red"];
-  if (/före/.test(p)) return ["day_before_red"];
-  if (/^vardag/.test(p)) return ["weekday"];
+  if (/före|^lör/.test(p)) return ["day_before_red"];
+  if (/^vard/.test(p)) return ["weekday"];
   if (/sön|helgdag/.test(p)) return ["red"];
   return null;
 }
@@ -90,20 +92,39 @@ function dayClasses(phrase: string): SignDay[] | null {
 export function parseRate(text: string): ParsedRate {
   const t = text.replace(/&lt;|&gt;/g, "").trim();
   const zone = /taxa\s*(\d+)/i.exec(t);
-  const out: ParsedRate = { zoneCode: zone ? `Taxa ${zone[1]}` : null, free: /avgiftsfri/i.test(t), parts: [], understood: true };
+  const out: ParsedRate = { zoneCode: zone ? `Taxa ${zone[1]}` : null, free: /avgiftsfri/i.test(t), parts: [], understood: true, unknown: [] };
   const body = t.replace(/^[^:]*taxa\s*\d+\s*:/i, "").split(/boende/i)[0];
-  for (const seg of body.split(/,|;/)) {
+  let otherTime: number | null = null;
+  for (const raw of body.split(/,|;|\boch\b/)) {
+    const seg = raw.replace(/\bkl\.?\s*/gi, "").trim();
     if (!/kr\s*\/\s*tim/i.test(seg)) continue;
+    const other = /(\d+(?:[.,]\d+)?)\s*kr\s*\/\s*tim\s*(?:under\s*)?övrig(?:a)?\s*tid/i.exec(seg);
+    if (other) { otherTime = Number(other[1].replace(",", ".")); continue; }
     const m = /(\d+(?:[.,]\d+)?)\s*kr\s*\/\s*tim\s*(.*?)\s*(\d{1,2})(?:[:.](\d{2}))?\s*[-–]\s*(\d{1,2})(?:[:.](\d{2}))?\s*$/i.exec(seg.trim());
     const price = /(\d+(?:[.,]\d+)?)\s*kr/i.exec(seg);
     if (m) {
       const days = dayClasses(m[2]);
-      if (!days) { out.understood = false; continue; }
+      if (!days) { out.understood = false; out.unknown.push(seg); continue; }
       out.parts.push({ pricePerHourSek: Number(m[1].replace(",", ".")), days, start: Number(m[3]) * 60 + Number(m[4] ?? 0), end: Number(m[5]) * 60 + Number(m[6] ?? 0) });
     } else if (price && /alla tider|dygnet runt|hela dygnet/i.test(seg)) {
       out.parts.push({ pricePerHourSek: Number(price[1].replace(",", ".")), days: ["weekday", "day_before_red", "red"], start: 0, end: 1440 });
     } else {
       out.understood = false;
+      out.unknown.push(seg);
+    }
+  }
+  if (otherTime !== null) {
+    // "20 kr/tim övrig tid": every minute not covered above, per kind of day.
+    for (const cls of ["weekday", "day_before_red", "red"] as SignDay[]) {
+      const taken = out.parts.filter((p) => p.days.includes(cls)).map((p) => [p.start, p.end] as const).sort((a, b) => a[0] - b[0]);
+      let at = 0;
+      const gaps: RatePart[] = [];
+      for (const [a, b] of taken) {
+        if (a > at) gaps.push({ pricePerHourSek: otherTime, days: [cls], start: at, end: a });
+        at = Math.max(at, b);
+      }
+      if (at < 1440) gaps.push({ pricePerHourSek: otherTime, days: [cls], start: at, end: 1440 });
+      out.parts.push(...gaps);
     }
   }
   return out;
@@ -117,6 +138,8 @@ export interface LtfSegment {
   features: LtfFeature[];
   /** Something on the segment we could not interpret: tell the user to read the sign. */
   unclear: boolean;
+  /** What we could not read (sign text from the city data), if anything. */
+  unclearWhat?: string;
 }
 
 /** Rules for the next 7 days starting `today` (Stockholm date), honouring red days. */
@@ -189,14 +212,14 @@ export interface LtfPick {
 }
 
 /** Picks the street segment the user is on from a ptillaten/within response. */
-export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accuracyM: number): LtfPick {
+export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accuracyM: number, maxDistanceM = 30): LtfPick {
   const near = (fc.features ?? [])
     .filter((f) => /fordon/i.test(str(f.properties.VEHICLE)) && !NOT_FOR_CARS.test(str(f.properties.VF_PLATS_TYP)))
     .map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) }))
     .sort((a, b) => a.d - b.d);
   const match = decideMatch(
     near.map(({ f, d }) => ({ segmentId: str(f.properties.STREET_NAME), zoneCode: parseRate(str(f.properties.PARKING_RATE)).zoneCode, distanceM: d })),
-    { gpsAccuracyM: accuracyM },
+    { gpsAccuracyM: accuracyM, maxDistanceM },
   );
   if (match.confidence !== "high" || !near[0]) return { match, segment: null, near };
   const best = near[0];
@@ -213,6 +236,35 @@ export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accu
   return {
     match,
     near,
-    segment: { street, zoneCode: rate.zoneCode, rateText, features: same, unclear: !rate.understood || !same.every(known) },
+    segment: {
+      street, zoneCode: rate.zoneCode, rateText, features: same,
+      unclear: !rate.understood || !same.every(known),
+      unclearWhat: rate.unknown[0] ?? (same.filter((f) => !known(f)).map((f) => str(f.properties.OTHER_INFO) || str(f.properties.VF_PLATS_TYP))[0] || undefined),
+    },
   };
+}
+
+/**
+ * Streets with no "parkering tillåten" regulation in the city data still follow the general
+ * rules: free, and at most 24 hours in a row on the same spot (Stockholm stad). Used only when
+ * the street has a service day (städning) in the data, so we know it is a street with cars.
+ */
+export const GENERAL_MAX_MINUTES = 24 * 60;
+
+export function generalRules(serviceFeatures: LtfFeature[]): Rule[] {
+  return [
+    { kind: "max_duration", minutes: GENERAL_MAX_MINUTES, window: { days: [1, 2, 3, 4, 5, 6, 7], start: 0, end: 1440 } },
+    ...ltfServiceRules(serviceFeatures),
+  ];
+}
+
+/** The nearest street with service days within maxDistanceM, and that street's service features. */
+export function nearestServiceStreet(fc: LtfCollection | null, lat: number, lng: number, maxDistanceM = 30): { street: string; distanceM: number; features: LtfFeature[] } | null {
+  const near = (fc?.features ?? [])
+    .map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) }))
+    .filter((x) => x.d <= maxDistanceM && str(x.f.properties.STREET_NAME))
+    .sort((a, b) => a.d - b.d);
+  if (!near[0]) return null;
+  const street = str(near[0].f.properties.STREET_NAME);
+  return { street, distanceM: near[0].d, features: near.filter((x) => str(x.f.properties.STREET_NAME) === street).map((x) => x.f) };
 }
