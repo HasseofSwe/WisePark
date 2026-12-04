@@ -9,7 +9,7 @@ import "./polyfill";
 import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
-import { assess, decideMatch, distanceToFeatureM, ltfRules, ltfServiceRules, pickLtfSegment, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type Rule } from "../../packages/core/src/index.ts";
+import { assess, decideMatch, distanceToFeatureM, ltfRules, ltfServiceRules, pickLtfSegment, placeRulesFromService, type PlaceRule, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type Rule } from "../../packages/core/src/index.ts";
 import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -85,6 +85,22 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     source: "ltf",
     unclear: seg.unclear,
   };
+}
+
+/**
+ * Mina platser: street cleaning times for a new place, from the city's
+ * servicedagar data. Only the street side nearest the pin (within 4 m of the
+ * closest line), so the two sides of a street are not mixed up.
+ */
+export async function placeInfoAt(lat: number, lng: number): Promise<{ address: string; rules: PlaceRule[]; fromCity: boolean }> {
+  const [service, address] = await Promise.all([
+    ltfWithin("servicedagar", lat, lng, 25).catch(() => null),
+    streetNameAt(lat, lng),
+  ]);
+  const near = (service?.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((a, b) => a.d - b.d);
+  const side = near.filter((x) => x.d <= (near[0]?.d ?? 0) + 4).map((x) => x.f);
+  const rules = placeRulesFromService(side);
+  return { address: address === UNKNOWN ? "" : address, rules, fromCity: rules.length > 0 };
 }
 
 // ---- demo data (mirrors supabase/seed.sql) ----
