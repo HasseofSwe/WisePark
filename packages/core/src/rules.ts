@@ -78,9 +78,20 @@ function minutesUntilStart(w: TimeWindow, t: LocalTime): number | null {
 /** Minutes until the currently-active window ends. */
 function minutesUntilEnd(w: TimeWindow, t: LocalTime): number | null {
   const m = toWeekMinute(t);
-  for (const [s, e] of intervals(w)) {
-    if (m >= s && m < e) return e - m;
-    if (m + WEEK >= s && m + WEEK < e) return e - (m + WEEK);
+  const iv = intervals(w);
+  // Back-to-back days (e.g. 00–24 every day) count as one window.
+  const extend = (left: number, end: number) => {
+    for (let guard = 0; guard < 7 && left < WEEK; guard++) {
+      const next = iv.find(([s]) => s % WEEK === end % WEEK);
+      if (!next) break;
+      left += next[1] - next[0];
+      end = next[1];
+    }
+    return Math.min(left, WEEK);
+  };
+  for (const [s, e] of iv) {
+    if (m >= s && m < e) return extend(e - m, e);
+    if (m + WEEK >= s && m + WEEK < e) return extend(e - (m + WEEK), e);
   }
   return null;
 }

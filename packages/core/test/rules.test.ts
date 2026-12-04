@@ -56,3 +56,10 @@ describe("stockholmLocalTime", () => {
     expect(stockholmLocalTime(new Date("2027-07-05T09:30:00Z"))).toEqual({ weekday: 1, minute: 11 * 60 + 30 });
   });
 });
+
+describe("max duration over midnight", () => {
+  it("a 24 h limit every day is not cut at midnight", () => {
+    const a = assess([{ kind: "max_duration", minutes: 1440, window: { days: [1, 2, 3, 4, 5, 6, 7], start: 0, end: 1440 } }], { weekday: 5, minute: 21 * 60 });
+    expect(a.minutesUntilDeadline).toBe(1440);
+  });
+});
