@@ -6,6 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "scheme": "wisepark",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",

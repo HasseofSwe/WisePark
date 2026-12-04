@@ -129,7 +129,10 @@ export function mergedState(st: AppState, remote: AccountData): Partial<AppState
   };
 }
 
-// ---- email with a one-time code ----
+// ---- email: a link (or a one-time code if the email template has one) ----
+
+/** Where the link in the email leads back to. Must be in Supabase → Authentication → URL Configuration → Redirect URLs. */
+export const AUTH_REDIRECT = "wisepark://auth";
 
 /** "link" = add the email to this phone's user. "login" = the email already has an account. */
 export type EmailMode = "link" | "login";
@@ -142,11 +145,11 @@ export async function sendEmailCode(email: string): Promise<EmailMode> {
   await ensureUser();
   const { data } = await supabase!.auth.getUser();
   if (data.user?.is_anonymous) {
-    const { error } = await supabase!.auth.updateUser({ email });
+    const { error } = await supabase!.auth.updateUser({ email }, { emailRedirectTo: AUTH_REDIRECT });
     if (!error) return "link";
     if (!exists(error)) throw error;
   }
-  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: AUTH_REDIRECT } });
   if (error) throw error;
   return "login";
 }
@@ -157,6 +160,31 @@ export async function verifyEmailCode(email: string, token: string, mode: EmailM
   if (error) throw error;
   lastPushed = "";
   return data.user?.email ?? email;
+}
+
+/**
+ * The user tapped the link in the email and the app opened with
+ * wisepark://auth#access_token=…&refresh_token=… (or ?error_description=…).
+ * Returns the signed-in email, and whether it is another user than before
+ * (an existing account: its data should be merged in). Null if not an auth link.
+ */
+export async function handleAuthLink(url: string): Promise<{ email: string | null; switched: boolean; error?: string } | null> {
+  if (!BACKEND || !url.startsWith(AUTH_REDIRECT)) return null;
+  const params = new URLSearchParams([url.split("?")[1]?.split("#")[0], url.split("#")[1]].filter(Boolean).join("&"));
+  const error = params.get("error_description") ?? params.get("error");
+  if (error) return { email: null, switched: false, error: error.replace(/\+/g, " ") };
+  const before = (await supabase!.auth.getSession()).data.session?.user.id ?? null;
+  const access_token = params.get("access_token");
+  const refresh_token = params.get("refresh_token");
+  if (access_token && refresh_token) {
+    const { error: e } = await supabase!.auth.setSession({ access_token, refresh_token });
+    if (e) return { email: null, switched: false, error: e.message };
+  }
+  // Email change on the same user may come back without tokens: just reload the user.
+  await supabase!.auth.refreshSession().catch(() => null);
+  const { data } = await supabase!.auth.getUser();
+  lastPushed = "";
+  return { email: data.user?.email ?? null, switched: !!before && !!data.user && data.user.id !== before };
 }
 
 /** Sign out. The phone keeps its data and continues as a new anonymous user. */

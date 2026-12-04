@@ -47,7 +47,7 @@ Projekt: `mmeoqqcbhtilpopodttz` i Stockholm (eu-north-1). URL och publik nyckel 
 - **Väntelistan:** `waitlist` + `waitlist_survey` (bara insert för anon).
 - **Radera konto:** `delete_my_account()` tar bort användaren och allt via cascade.
 
-Nytt projekt: kör `supabase/setup-all.sql` i SQL Editor (byggs med `scripts/build-setup-sql.sh`). Slå på *Allow anonymous sign-ins* och lägg `{{ .Token }}` i mejlmallarna Confirm signup, Magic Link och Change Email Address.
+Nytt projekt: kör `supabase/setup-all.sql` i SQL Editor (byggs med `scripts/build-setup-sql.sh`). Slå på *Allow anonymous sign-ins* och lägg till `wisepark://**` under *Authentication → URL Configuration → Redirect URLs*. Inloggningsmejlet har en länk som öppnar appen (`wisepark://auth#access_token=…`, hanteras i `handleAuthLink`). Kod i mejlet (`{{ .Token }}` i mallarna) går först när egen SMTP är inställd; appen tar emot både länk och kod.
 
 Android-push kräver Firebase: `google-services.json` i `app/` + `"googleServicesFile"` i app.json, och FCM V1-nyckeln uppladdad med `npx eas-cli credentials`.
 

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Platform, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, BackHandler, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { addDays, getOperator, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
-import { deleteAccount, ensureUser, pushAccount, syncKey } from "./src/account";
+import { deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
 import { openOperatorApp } from "./src/operator-link";
-import { cancelReminders, ensureNotificationPermission, registerRemotePush, scheduleAt } from "./src/reminders";
+import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
 import { markDepartedHandled, syncBackground } from "./src/background";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
@@ -85,6 +85,27 @@ export default function App() {
   useEffect(() => {
     if (!loaded || !BACKEND) return;
     ensureUser().then((uid) => (uid ? registerRemotePush() : false)).catch(() => {});
+  }, [loaded]);
+  // The link in the sign-in email opens the app: finish signing in.
+  useEffect(() => {
+    if (!loaded || !BACKEND) return;
+    const onUrl = async (url: string | null | undefined) => {
+      if (!url) return;
+      const r = await handleAuthLink(url).catch((e) => ({ email: null, switched: false, error: String(e) }));
+      if (!r) return;
+      if (r.error || !r.email) return setError(latest.current.t("account.linkFailed"));
+      const remote = r.switched ? await pullAccount().catch(() => null) : null;
+      const patch = remote ? mergedState(latest.current.st, remote) : {};
+      setSt((cur) => ({ ...cur, email: r.email, ...patch }));
+      if (patch.lang) setLangState(patch.lang);
+      resetRemotePush();
+      registerRemotePush().catch(() => {});
+      setTab("account");
+      setMessage(latest.current.t(remote ? "account.restored" : "account.linked", { email: r.email }));
+    };
+    Linking.getInitialURL().then(onUrl);
+    const sub = Linking.addEventListener("url", (e) => onUrl(e.url));
+    return () => sub.remove();
   }, [loaded]);
   const accountKey = syncKey(st);
   useEffect(() => {
