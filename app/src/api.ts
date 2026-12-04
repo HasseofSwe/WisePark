@@ -1,8 +1,11 @@
 /**
- * Backend access. Without Supabase config the app runs in DEMO mode:
- * zone matching and rules use a built-in demo street, and payments use
- * the mock partner locally. Same code paths as production otherwise.
+ * Backend access.
+ * - Rules: read on the phone straight from Stockholm's open data (LTF). Only
+ *   with EXPO_PUBLIC_SERVER_RULES=1 do they come from our own server instead.
+ * - Supabase (EXPO_PUBLIC_SUPABASE_URL + key): account, sync and server push.
+ * - Parking runs on the phone (DEMO = no server-side parking or payment yet).
  */
+import "./polyfill";
 import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
@@ -11,11 +14,16 @@ import { MockPartner, startPaidSession, type StartOutcome } from "../../packages
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const anon = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
-export const DEMO = !url || !anon;
+/** Supabase is set up: account, sync and server push work. */
+export const BACKEND = !!url && !!anon;
+/** Rules, parking and payment handled by our server (needs imported street data). */
+const SERVER_RULES = BACKEND && process.env.EXPO_PUBLIC_SERVER_RULES === "1";
+/** Parking is handled on the phone (no server-side parking or real payment). */
+export const DEMO = !SERVER_RULES;
 
-export const supabase = DEMO
+export const supabase = !BACKEND
   ? null
-  : createClient(url!, anon!, { auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true } });
+  : createClient(url!, anon!, { auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 
 export interface CheckResult {
   match: MatchResult;
@@ -88,14 +96,14 @@ const DEMO_RULES: Rule[] = [
 const demoPartner = new MockPartner({ zones: { Z3: 26 } });
 
 export async function checkLocation(lat: number, lng: number, accuracy: number): Promise<CheckResult> {
-  if (DEMO && !DEMO_RULES_ON) {
+  if (!SERVER_RULES && !DEMO_RULES_ON) {
     try {
       return await checkLtf(lat, lng, accuracy);
     } catch {
       return { match: { confidence: "none", reason: "Kunde inte hämta reglerna just nu" }, streetName: await streetNameAt(lat, lng), zoneCode: null, assessment: null, source: "ltf" };
     }
   }
-  if (DEMO) {
+  if (!SERVER_RULES) {
     // Demo: the real street name, but made-up rules (Taxa 3) for every position.
     const match = decideMatch([{ segmentId: "demo", zoneCode: "Taxa 3", distanceM: 2 }], { gpsAccuracyM: accuracy });
     return {
@@ -166,8 +174,8 @@ export async function stopParking(sessionId: string, partnerSessionId?: string):
 }
 
 /**
- * Makes sure there is a signed-in user (anonymous is fine for the free
- * web version) and a vehicle row for the plate. Returns the vehicle id.
+ * Server-side parking only: makes sure there is a vehicle row for the plate.
+ * Returns the vehicle id. (Cars are otherwise synced by account.ts.)
  */
 export async function ensureVehicle(licensePlate: string): Promise<string | undefined> {
   if (DEMO) return undefined;
@@ -185,22 +193,4 @@ export async function ensureVehicle(licensePlate: string): Promise<string | unde
     .single();
   if (error) throw error;
   return data.id;
-}
-
-/** Email sign-in with a one-time code (no password). Needs the backend. */
-export async function sendEmailCode(email: string): Promise<void> {
-  if (DEMO) throw new Error("no-server");
-  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-  if (error) throw error;
-}
-
-export async function verifyEmailCode(email: string, token: string): Promise<string> {
-  if (DEMO) throw new Error("no-server");
-  const { data, error } = await supabase!.auth.verifyOtp({ email, token, type: "email" });
-  if (error) throw error;
-  return data.user?.email ?? email;
-}
-
-export async function signOut(): Promise<void> {
-  if (!DEMO) await supabase!.auth.signOut();
 }
