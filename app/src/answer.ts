@@ -29,7 +29,7 @@ export function whenText(lang: Lang, t: TFn, ms: number, now = Date.now()): stri
   return `${d.toLocaleDateString(loc, { weekday: "short" }).replace(".", "")} ${hm}`;
 }
 
-export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.now(), opts: { unclear?: boolean; reason?: string } = {}): Answer {
+export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.now(), opts: { unclear?: boolean | { what?: string; general?: boolean }; reason?: string } = {}): Answer {
   if (!a)
     return { tone: "warn", label: t("ans.unsure"), big: t("ans.unsureBig"), sub: opts.reason ? `${opts.reason}.` : t("ans.unsureSub"), map: { tone: "no", label: "?" } };
   if (!a.allowedNow)
@@ -45,10 +45,15 @@ export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.n
   const cleaning = a.upcoming.find((u) => u.rule.kind === "service_day");
   let price = a.paidNow && a.pricePerHourSek !== null ? t("ans.paidNow", { price: a.pricePerHourSek }) : t("ans.free");
   if (!a.paidNow && paid) price += `, ${t("ans.paidFrom", { time: at(paid.minutesUntil) })}`;
-  const sub = `${price}.` + (cleaning ? ` ${t("ans.cleaning", { time: at(cleaning.minutesUntil) })}` : "") + (opts.unclear ? ` ${t("ans.unclear")}` : "");
+  const u = opts.unclear;
+  const caveat = !u ? ""
+    : typeof u === "object" && u.general ? ` ${t("ans.general")}`
+    : typeof u === "object" && u.what ? ` ${t("ans.unclearWhat", { what: u.what })}`
+    : ` ${t("ans.unclear")}`;
+  const sub = `${price}.` + (cleaning ? ` ${t("ans.cleaning", { time: at(cleaning.minutesUntil) })}` : "") + caveat;
   const soon = a.minutesUntilDeadline !== null && a.minutesUntilDeadline < 60;
   return {
-    tone: soon || opts.unclear ? "warn" : "ok",
+    tone: soon || (u && !(typeof u === "object" && u.general)) ? "warn" : "ok",
     label: t("ans.may"),
     big: a.minutesUntilDeadline !== null ? t("ans.until", { time: at(a.minutesUntilDeadline) }) : t("ans.noLimit"),
     sub,

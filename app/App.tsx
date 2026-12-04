@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
@@ -507,9 +507,9 @@ export default function App() {
         <SafeAreaProvider>
           <SafeAreaView style={s.root} edges={["top", "bottom"]}>
             <StatusBar style="dark" />
-            <View style={s.column}>
+            <KeyboardAvoidingView style={s.column} behavior={KB_BEHAVIOR}>
               <Onboarding ctl={ctl} onDone={() => { update({ onboarded: true }); locateHere(false); }} />
-            </View>
+            </KeyboardAvoidingView>
           </SafeAreaView>
         </SafeAreaProvider>
       </LangContext.Provider>
@@ -532,7 +532,8 @@ export default function App() {
         <SafeAreaView style={s.root} edges={["top", "bottom"]}>
           <StatusBar style="dark" />
           <View style={s.column}>
-            <View style={{ flex: 1 }}>{screen}</View>
+            {/* Lyfter innehållet över tangentbordet (Android är edge-to-edge, så fönstret krymper inte av sig självt). */}
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior={KB_BEHAVIOR}>{screen}</KeyboardAvoidingView>
             {(error || message) && (
               <Text style={[s.toast, error ? { backgroundColor: C.red } : null]} onPress={ctl.clearMessages}>
                 {error ?? message}
@@ -546,6 +547,8 @@ export default function App() {
     </LangContext.Provider>
   );
 }
+
+const KB_BEHAVIOR = Platform.OS === "web" ? undefined : "padding";
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },

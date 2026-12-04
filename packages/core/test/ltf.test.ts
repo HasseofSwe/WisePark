@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { assess, ltfRules, parseRate, pickLtfSegment, type LtfCollection } from "../src/index.ts";
+import { assess, generalRules, ltfRules, nearestServiceStreet, parseRate, pickLtfSegment, type LtfCollection } from "../src/index.ts";
 
 const sample = JSON.parse(readFileSync(new URL("./fixtures/ltf-ptillaten-sodermalm.json", import.meta.url), "utf8")) as LtfCollection;
 // Wed 2 Dec 2026
@@ -50,5 +50,25 @@ describe("pickLtfSegment + rules on a real Södermalm sample", () => {
   });
   it("too far from any street: no match", () => {
     expect(pickLtfSegment(sample, 59.319, 18.06, 8).match.confidence).toBe("none");
+  });
+});
+
+describe("general rules fallback", () => {
+  const svc = {
+    features: [
+      { geometry: { type: "LineString", coordinates: [[18.0, 59.3], [18.001, 59.3]] }, properties: { STREET_NAME: "Testgatan", START_WEEKDAY: "onsdag", START_TIME: 0, END_TIME: 600, OTHER_INFO: "Servicetid" } },
+      { geometry: { type: "LineString", coordinates: [[18.0, 59.31], [18.001, 59.31]] }, properties: { STREET_NAME: "Långtbortgatan", START_WEEKDAY: "torsdag", START_TIME: 0, END_TIME: 600 } },
+    ],
+  };
+  it("finds the nearest street with service days", () => {
+    const n = nearestServiceStreet(svc, 59.30005, 18.0005);
+    expect(n?.street).toBe("Testgatan");
+    expect(n!.distanceM).toBeLessThan(10);
+    expect(nearestServiceStreet(svc, 59.305, 18.0005)).toBeNull();
+  });
+  it("gives 24 h max plus the service day", () => {
+    const r = generalRules(nearestServiceStreet(svc, 59.30005, 18.0005)!.features);
+    expect(r[0]).toMatchObject({ kind: "max_duration", minutes: 1440 });
+    expect(r[1]).toMatchObject({ kind: "service_day", window: { days: [3], start: 0, end: 360 } });
   });
 });

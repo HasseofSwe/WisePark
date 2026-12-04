@@ -9,7 +9,7 @@ import "./polyfill";
 import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
-import { assess, decideMatch, distanceToFeatureM, ltfRules, ltfServiceRules, pickLtfSegment, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type Rule } from "../../packages/core/src/index.ts";
+import { assess, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type Rule } from "../../packages/core/src/index.ts";
 import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -32,8 +32,9 @@ export interface CheckResult {
   assessment: Assessment | null;
   /** Where the rules came from: Stockholm's open data, our server, or made-up demo rules. */
   source: "ltf" | "server" | "demo";
-  /** Something on the street we could not read: show "check the sign". */
-  unclear?: boolean;
+  /** Something on the street we could not read: show "check the sign" (with what, if known),
+   *  or "general": no local rules in the city data, general rules shown. */
+  unclear?: boolean | { what?: string; general?: boolean };
 }
 
 const LTF = "https://openparking.stockholm.se/LTF-Tolken/v1";
@@ -54,23 +55,42 @@ async function ltfWithin(kind: string, lat: number, lng: number, radius: number)
 
 /** Rules straight from Stockholm's open traffic regulations (no key needed). */
 async function checkLtf(lat: number, lng: number, accuracy: number): Promise<CheckResult> {
-  const [fc, service, geo] = await Promise.all([
-    ltfWithin("ptillaten", lat, lng, 40),
-    ltfWithin("servicedagar", lat, lng, 40).catch(() => null),
-    streetNameAt(lat, lng),
+  const [fc, service, place] = await Promise.all([
+    ltfWithin("ptillaten", lat, lng, 60),
+    ltfWithin("servicedagar", lat, lng, 60).catch(() => null),
+    placeAt(lat, lng),
   ]);
+  const geo = place.street;
   const pick = pickLtfSegment(fc, lat, lng, accuracy);
   const seg = pick.segment;
+  const now = new Date();
   if (!seg) {
-    // No street parking for cars here (e.g. a pedestrian street). Still name the street.
+    if (pick.match.confidence === "low") return { match: pick.match, streetName: geo, zoneCode: null, assessment: null, source: "ltf" };
+    // No "parkering tillåten" street here. If the city has service days (städning) for the street,
+    // it is an ordinary street and the general rules apply: free, max 24 h in a row.
+    const svc = nearestServiceStreet(service, lat, lng);
+    if (svc) {
+      return {
+        match: { confidence: "high", match: { segmentId: svc.street, zoneCode: null, distanceM: svc.distanceM } },
+        streetName: geo !== UNKNOWN && geo.toLowerCase().startsWith(svc.street.toLowerCase()) ? geo : svc.street,
+        zoneCode: null,
+        assessment: assess(generalRules(svc.features), stockholmLocalTime(now), 7 * 24 * 60),
+        source: "ltf",
+        unclear: { general: true },
+      };
+    }
+    const nothing = !(fc.features ?? []).length && !(service?.features ?? []).length;
+    const other = nothing ? outsideStockholm(place.city, place.subregion) : null;
     const nearest = (fc.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((x, y) => x.d - y.d)[0];
     const name = geo !== UNKNOWN ? geo : nearest && nearest.d < 60 ? String(nearest.f.properties.STREET_NAME ?? "") || geo : geo;
-    const match: MatchResult = pick.match.confidence === "none"
-      ? { confidence: "none", reason: "Här finns ingen gatuparkering för bilar i Stockholms data, till exempel på en gågata eller privat mark. Läs skylten" }
-      : pick.match;
-    return { match, streetName: name, zoneCode: null, assessment: null, source: "ltf" };
+    const reason = other
+      ? `Vi har bara regler för Stockholms stad än, inte för ${other}. Läs skylten`
+      : nothing
+        ? "Stockholms data har inga parkeringsregler just här, till exempel på en gågata, en parkeringsplats eller privat mark. Läs skylten"
+        : "Här finns bara särskilda platser (t.ex. lastplats, taxi eller rörelsehindrade), ingen vanlig gatuparkering. Läs skylten";
+    return { match: { confidence: "none", reason }, streetName: name, zoneCode: null, assessment: null, source: "ltf" };
   }
-  let rules = ltfRules(seg, stockholmDate(new Date()));
+  let rules = ltfRules(seg, stockholmDate(now));
   if (service && !rules.some((r) => r.kind === "service_day")) {
     const same = (service.features ?? []).filter((f) => String(f.properties.STREET_NAME ?? "") === seg.street);
     rules = [...rules, ...ltfServiceRules(same)];
@@ -81,9 +101,9 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     match: pick.match,
     streetName,
     zoneCode: seg.zoneCode,
-    assessment: assess(rules, stockholmLocalTime(new Date()), 7 * 24 * 60),
+    assessment: assess(rules, stockholmLocalTime(now), 7 * 24 * 60),
     source: "ltf",
-    unclear: seg.unclear,
+    unclear: seg.unclear ? { what: seg.unclearWhat } : false,
   };
 }
 
@@ -125,16 +145,21 @@ export async function checkLocation(lat: number, lng: number, accuracy: number):
   };
 }
 
-/** "Dalagatan 34", via the phone's geocoder. */
-export async function streetNameAt(lat: number, lng: number): Promise<string> {
+/** "Dalagatan 34" plus city, via the phone's geocoder. */
+async function placeAt(lat: number, lng: number): Promise<{ street: string; city?: string | null; subregion?: string | null }> {
   try {
     const [a] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
-    if (a?.street) return a.streetNumber ? `${a.street} ${a.streetNumber}` : a.street;
-    if (a?.name) return a.name;
+    const street = a?.street ? (a.streetNumber ? `${a.street} ${a.streetNumber}` : a.street) : a?.name || UNKNOWN;
+    return { street, city: a?.city, subregion: a?.subregion };
   } catch {
     // web without key / offline
+    return { street: UNKNOWN };
   }
-  return UNKNOWN;
+}
+
+/** "Dalagatan 34", via the phone's geocoder. */
+export async function streetNameAt(lat: number, lng: number): Promise<string> {
+  return (await placeAt(lat, lng)).street;
 }
 const UNKNOWN = "Okänd gata";
 
