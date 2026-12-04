@@ -24,7 +24,7 @@ export interface NotifSettings {
   soonMinutes: 5 | 15 | 30;
 }
 export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15 };
-export interface HistoryItem { street: string; zone: string | null; start: number; end: number; costSek?: number }
+export interface HistoryItem { street: string; zone: string | null; start: number; end: number; costSek?: number; lat?: number; lng?: number }
 export interface ActiveParking {
   sessionId: string;
   partnerSessionId?: string;

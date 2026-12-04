@@ -88,3 +88,9 @@ export async function scheduleAt(at: number, title: string, body: string): Promi
   window.setTimeout(() => new Notification(title, { body }), ms);
   return null;
 }
+
+/** Native only (Expo push). On the web, Web Push is used via registerPush(). */
+export async function registerRemotePush(): Promise<boolean> {
+  return false;
+}
+export function resetRemotePush() {}

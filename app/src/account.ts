@@ -1,0 +1,178 @@
+/**
+ * Account + sync with Supabase.
+ *
+ * Every phone gets an anonymous user, so cars, places, history and settings
+ * are backed up from the start. Adding an email turns that same user into a
+ * permanent account. Signing in with an email that already has an account
+ * (new phone) fetches its data and merges it with what is on the phone.
+ */
+import { AppState as RNAppState, Platform } from "react-native";
+import { fromRows, mergeAccount, toRows, type AccountData, type HistoryRow, type PlaceRow, type ProfileRow, type VehicleRow } from "../../packages/core/src/index.ts";
+import { BACKEND, supabase } from "./api";
+import type { AppState } from "./store";
+
+// Keep the session fresh only while the app is in front (Supabase's advice for React Native).
+if (BACKEND && Platform.OS !== "web") {
+  RNAppState.addEventListener("change", (s) => {
+    if (s === "active") supabase!.auth.startAutoRefresh();
+    else supabase!.auth.stopAutoRefresh();
+  });
+}
+
+let signingIn: Promise<string | null> | null = null;
+
+/** Id of the signed-in user; signs in anonymously if needed. Null without backend or network. */
+export function ensureUser(): Promise<string | null> {
+  if (!BACKEND) return Promise.resolve(null);
+  signingIn ??= (async () => {
+    try {
+      const { data } = await supabase!.auth.getSession();
+      if (data.session) return data.session.user.id;
+      const { data: anon, error } = await supabase!.auth.signInAnonymously();
+      if (error) throw error;
+      return anon.user?.id ?? null;
+    } catch (e) {
+      console.warn("[account] sign-in failed", e);
+      return null;
+    } finally {
+      signingIn = null;
+    }
+  })();
+  return signingIn;
+}
+
+export function accountData(st: AppState): AccountData {
+  return {
+    cars: st.cars,
+    places: st.places,
+    history: st.history,
+    settings: {
+      lang: st.lang, operatorId: st.operatorId, selectedPlate: st.selectedPlate,
+      studded: st.studded, detectParking: st.detectParking, notif: { ...st.notif },
+    },
+  };
+}
+
+/** The part of the app state that is synced; changes to it trigger a push. */
+export const syncKey = (st: AppState) => JSON.stringify(accountData(st));
+
+const inList = (xs: string[]) => `(${xs.map((x) => `"${x.replace(/"/g, "")}"`).join(",")})`;
+let lastPushed = "";
+
+/** Saves the phone's data to the account. Returns false if it could not (offline etc.). */
+export async function pushAccount(st: AppState): Promise<boolean> {
+  const key = syncKey(st);
+  if (key === lastPushed) return true;
+  const uid = await ensureUser();
+  if (!uid) return false;
+  const sb = supabase!;
+  const rows = toRows(uid, accountData(st));
+  try {
+    const results = await Promise.all([
+      rows.profile ? sb.from("profiles").upsert({ ...rows.profile, updated_at: new Date().toISOString() }) : null,
+      rows.vehicles.length ? sb.from("vehicles").upsert(rows.vehicles, { onConflict: "user_id,license_plate" }) : null,
+      rows.places.length ? sb.from("places").upsert(rows.places.map((p) => ({ ...p, updated_at: new Date().toISOString() })), { onConflict: "user_id,id" }) : null,
+      rows.history.length ? sb.from("parking_history").upsert(rows.history, { onConflict: "user_id,started_at" }) : null,
+    ]);
+    // Removed on the phone → remove in the account.
+    const plates = rows.vehicles.map((v) => v.license_plate);
+    const placeIds = rows.places.map((p) => p.id);
+    const removes = await Promise.all([
+      plates.length ? sb.from("vehicles").delete().eq("user_id", uid).not("license_plate", "in", inList(plates)) : sb.from("vehicles").delete().eq("user_id", uid),
+      placeIds.length ? sb.from("places").delete().eq("user_id", uid).not("id", "in", inList(placeIds)) : sb.from("places").delete().eq("user_id", uid),
+    ]);
+    const failed = [...results, ...removes].find((r) => r?.error);
+    if (failed?.error) throw failed.error;
+    lastPushed = key;
+    return true;
+  } catch (e) {
+    console.warn("[account] sync failed", e);
+    return false;
+  }
+}
+
+/** Everything saved in the signed-in account. */
+export async function pullAccount(): Promise<AccountData | null> {
+  const uid = await ensureUser();
+  if (!uid) return null;
+  const sb = supabase!;
+  const [p, v, pl, h] = await Promise.all([
+    sb.from("profiles").select("*").eq("user_id", uid).maybeSingle(),
+    sb.from("vehicles").select("user_id, license_plate, nickname").eq("user_id", uid).order("created_at"),
+    sb.from("places").select("user_id, id, name, lat, lng, auto").eq("user_id", uid),
+    sb.from("parking_history").select("*").eq("user_id", uid).order("started_at", { ascending: false }).limit(50),
+  ]);
+  const err = p.error ?? v.error ?? pl.error ?? h.error;
+  if (err) throw err;
+  return fromRows({
+    profile: p.data as ProfileRow | null,
+    vehicles: (v.data ?? []) as VehicleRow[],
+    places: (pl.data ?? []) as PlaceRow[],
+    history: (h.data ?? []) as HistoryRow[],
+  });
+}
+
+/** Patch for the app state after signing in to an existing account. */
+export function mergedState(st: AppState, remote: AccountData): Partial<AppState> {
+  const m = mergeAccount(accountData(st), remote);
+  const s = m.settings!;
+  return {
+    cars: m.cars,
+    places: m.places,
+    history: m.history,
+    selectedPlate: s.selectedPlate,
+    operatorId: s.operatorId,
+    studded: s.studded,
+    detectParking: s.detectParking,
+    notif: { ...st.notif, ...(s.notif as Partial<AppState["notif"]>) },
+    ...(s.lang === "sv" || s.lang === "en" ? { lang: s.lang } : {}),
+  };
+}
+
+// ---- email with a one-time code ----
+
+/** "link" = add the email to this phone's user. "login" = the email already has an account. */
+export type EmailMode = "link" | "login";
+
+const exists = (e: { code?: string; message?: string }) =>
+  e.code === "email_exists" || e.code === "user_already_exists" || /already (been )?registered|already exists/i.test(e.message ?? "");
+
+export async function sendEmailCode(email: string): Promise<EmailMode> {
+  if (!BACKEND) throw new Error("no-server");
+  await ensureUser();
+  const { data } = await supabase!.auth.getUser();
+  if (data.user?.is_anonymous) {
+    const { error } = await supabase!.auth.updateUser({ email });
+    if (!error) return "link";
+    if (!exists(error)) throw error;
+  }
+  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  if (error) throw error;
+  return "login";
+}
+
+export async function verifyEmailCode(email: string, token: string, mode: EmailMode): Promise<string> {
+  if (!BACKEND) throw new Error("no-server");
+  const { data, error } = await supabase!.auth.verifyOtp({ email, token, type: mode === "link" ? "email_change" : "email" });
+  if (error) throw error;
+  lastPushed = "";
+  return data.user?.email ?? email;
+}
+
+/** Sign out. The phone keeps its data and continues as a new anonymous user. */
+export async function signOut(): Promise<void> {
+  if (!BACKEND) return;
+  await supabase!.auth.signOut().catch(() => {});
+  lastPushed = "";
+}
+
+/** Removes the user and everything saved in the account. */
+export async function deleteAccount(): Promise<void> {
+  if (!BACKEND) return;
+  const { data } = await supabase!.auth.getSession();
+  if (data.session) {
+    const { error } = await supabase!.rpc("delete_my_account");
+    if (error) throw error;
+  }
+  await signOut();
+}

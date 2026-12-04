@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Platform, Text, TextInput, View } from "react-native";
-import { DEMO, sendEmailCode, signOut, verifyEmailCode } from "../api";
+import { BACKEND } from "../api";
+import { mergedState, pullAccount, pushAccount, sendEmailCode, signOut, verifyEmailCode, type EmailMode } from "../account";
+import { registerRemotePush, resetRemotePush } from "../reminders";
 import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Badge, Btn, C, Card, Chip, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
@@ -15,6 +17,8 @@ export function Account({ ctl }: { ctl: Ctl }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
+  const [mode, setMode] = useState<EmailMode>("link");
+  const [working, setWorking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const loc = lang === "sv" ? "sv-SE" : "en-GB";
@@ -31,28 +35,51 @@ export function Account({ ctl }: { ctl: Ctl }) {
 
   async function emailStep() {
     setNote(null);
+    const addr = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) return setNote(t("account.badEmail"));
+    setWorking(true);
     try {
       if (!codeSent) {
-        await sendEmailCode(email.trim());
+        setMode(await sendEmailCode(addr));
         setCodeSent(true);
       } else {
-        const e = await verifyEmailCode(email.trim(), code.trim());
-        ctl.update({ email: e });
+        const e = await verifyEmailCode(addr, code.replace(/\s/g, ""), mode);
+        // Existing account (e.g. new phone): bring its cars, places and history here.
+        const remote = mode === "login" ? await pullAccount().catch(() => null) : null;
+        const patch = remote ? mergedState(ctl.st, remote) : {};
+        ctl.update({ email: e, ...patch });
+        if (patch.lang) setLang(patch.lang);
+        resetRemotePush();
+        registerRemotePush().catch(() => {});
         setEmailMode(false);
+        setCodeSent(false);
+        setCode("");
+        setNote(remote ? t("account.restored") : null);
       }
     } catch (e) {
-      setNote(e instanceof Error && e.message === "no-server" ? t("account.noServer") : String(e instanceof Error ? e.message : e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setNote(codeSent && /expired|invalid|token/i.test(msg) ? t("account.badCode") : /rate|seconds/i.test(msg) ? t("account.wait") : t("account.failed"));
+    } finally {
+      setWorking(false);
     }
+  }
+
+  async function logout() {
+    // Save the latest first; afterwards this phone continues without the account.
+    await pushAccount(ctl.st).catch(() => {});
+    await signOut();
+    resetRemotePush();
+    ctl.update({ email: null });
   }
 
   return (
     <Screen top={<TopBar title={t("account.title")} onBack={() => ctl.showTab("home")} />}>
-      {st.email ? (
+      {!BACKEND ? null : st.email ? (
         <Card>
           <Row first>
             <Badge text={st.email.slice(0, 1).toUpperCase()} tone="yellow" />
             <Text style={[T.body, { flex: 1 }]}>{t("account.loggedIn", { email: st.email })}</Text>
-            <Text style={{ color: C.blue, fontWeight: "700" }} onPress={async () => { await signOut(); ctl.update({ email: null }); }}>{t("account.logout")}</Text>
+            <Text style={{ color: C.blue, fontWeight: "700" }} onPress={logout}>{t("account.logout")}</Text>
           </Row>
         </Card>
       ) : (
@@ -63,7 +90,8 @@ export function Account({ ctl }: { ctl: Ctl }) {
             <>
               <TextInput style={[inputStyle.input, { marginTop: 10 }]} placeholder={t("account.emailPlaceholder")} keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} editable={!codeSent} />
               {codeSent && <TextInput style={[inputStyle.input, { marginTop: 8 }]} placeholder={t("account.codePlaceholder")} keyboardType="number-pad" value={code} onChangeText={setCode} />}
-              <Btn label={codeSent ? t("account.verify") : t("account.sendCode")} onPress={emailStep} />
+              {codeSent && <Text style={[T.small, { marginTop: 6 }]}>{t("account.codeSent", { email: email.trim() })}</Text>}
+              <Btn label={codeSent ? t("account.verify") : t("account.sendCode")} onPress={emailStep} disabled={working} />
               <Btn label={t("common.cancel")} variant="grey" onPress={() => { setEmailMode(false); setCodeSent(false); }} />
             </>
           ) : (
@@ -72,7 +100,6 @@ export function Account({ ctl }: { ctl: Ctl }) {
               <Text style={[T.small, { marginTop: 8 }]}>{t("account.emailHint")}</Text>
             </>
           )}
-          {DEMO && <Text style={[T.small, { marginTop: 8, color: "#8a6d00" }]}>{t("account.noServer")}</Text>}
         </Card>
       )}
       {note && <Text style={[T.body, { color: C.red, marginBottom: 10 }]}>{note}</Text>}

@@ -35,9 +35,23 @@ npx eas-cli build -p android --profile preview     # svara ja på frågan om att
 
 När bygget är klart (ca 10–20 min) får du en länk/QR-kod. Öppna den på telefonen och installera APK-filen.
 
-Utan `EXPO_PUBLIC_SUPABASE_URL`/`EXPO_PUBLIC_SUPABASE_ANON_KEY` körs appen i **demoläge**: alla positioner räknas som en påhittad gata (Hornsgatan, Taxa 3) och betalningen går mot låtsaspartnern.
+Reglerna läses alltid direkt på telefonen från Stockholms öppna data (LTF). Påhittade regler bara med `EXPO_PUBLIC_DEMO_RULES=1`.
 
-Backend: `supabase start && supabase db reset` (kör migration + `seed.sql`), sedan `supabase functions serve parking`.
+## Supabase (konto, synk, push)
+
+Projekt: `mmeoqqcbhtilpopodttz` i Stockholm (eu-north-1). URL och publik nyckel står i `app/eas.json` (de är publika; secret/service_role-nyckeln ska aldrig in i appen eller repot).
+
+- **Konto:** varje telefon får en anonym användare direkt. "Fortsätt med e-post" lägger till e-post på samma användare (`updateUser` + kod). Finns e-posten redan (ny telefon) loggar man in med kod och kontots data slås ihop med telefonens (`packages/core/src/account-sync.ts`).
+- **Synk:** bilar (`vehicles`), inställningar och notiser (`profiles`), platser (`places`), historik (`parking_history`). Telefonen är huvudkälla; ändringar sparas 2 s efter att de gjorts (`app/src/account.ts`).
+- **Push när appen är stängd:** appen sparar sin Expo-push-token (`register_push_token`) och lägger påminnelser i `scheduled_pushes`. `pg_cron` kör `send_due_pushes()` varje minut och skickar via Expos push-tjänst med `pg_net`. Ingen Edge Function behövs. Utan push-token (t.ex. Android-bygge utan Firebase) schemaläggs påminnelserna på telefonen som förut.
+- **Väntelistan:** `waitlist` + `waitlist_survey` (bara insert för anon).
+- **Radera konto:** `delete_my_account()` tar bort användaren och allt via cascade.
+
+Nytt projekt: kör `supabase/setup-all.sql` i SQL Editor (byggs med `scripts/build-setup-sql.sh`). Slå på *Allow anonymous sign-ins* och lägg `{{ .Token }}` i mejlmallarna Confirm signup, Magic Link och Change Email Address.
+
+Android-push kräver Firebase: `google-services.json` i `app/` + `"googleServicesFile"` i app.json, och FCM V1-nyckeln uppladdad med `npx eas-cli credentials`.
+
+Serverbaserade regler/betalning (`supabase/functions/parking`) slås på med `EXPO_PUBLIC_SERVER_RULES=1` när gatudata är importerad.
 
 ## Viktiga regler i koden
 
@@ -50,7 +64,7 @@ Backend: `supabase start && supabase db reset` (kör migration + `seed.sql`), se
 ## Nästa steg
 
 1. Import av Stockholms trafikföreskrifter (LTF) till `street_segments` (kräver API-nyckel).
-2. Supabase-projekt: inloggning med e-postkod, synk av bilar/platser/historik.
+2. Egen SMTP (t.ex. Resend) för inloggningsmejl till alla användare.
 3. Google/Apple-inloggning.
 4. Bluetooth-signal från bilen som extra signal för "Har du parkerat?".
 5. Fler språk (arabiska med höger-till-vänster, m.fl.).

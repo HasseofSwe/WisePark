@@ -5,10 +5,11 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { addDays, getOperator, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
-import { checkLocation, type CheckResult, ensureVehicle, signOut, startParking, stopParking } from "./src/api";
+import { BACKEND, checkLocation, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
+import { deleteAccount, ensureUser, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
 import { openOperatorApp } from "./src/operator-link";
-import { cancelReminders, ensureNotificationPermission, scheduleAt } from "./src/reminders";
+import { cancelReminders, ensureNotificationPermission, registerRemotePush, scheduleAt } from "./src/reminders";
 import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
 import { markDepartedHandled, syncBackground } from "./src/background";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
@@ -79,6 +80,18 @@ export default function App() {
   useEffect(() => {
     if (loaded) saveState(st).catch(() => {});
   }, [st, loaded]);
+
+  // ---- account (Supabase): sign in anonymously, register for push, back up ----
+  useEffect(() => {
+    if (!loaded || !BACKEND) return;
+    ensureUser().then((uid) => (uid ? registerRemotePush() : false)).catch(() => {});
+  }, [loaded]);
+  const accountKey = syncKey(st);
+  useEffect(() => {
+    if (!loaded || !BACKEND) return;
+    const id = setTimeout(() => pushAccount(latest.current.st).catch(() => {}), 2000);
+    return () => clearTimeout(id);
+  }, [accountKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const update = useCallback((patch: Partial<AppState>) => setSt((cur) => ({ ...cur, ...patch })), []);
   const setActive = useCallback((fn: (a: AppState["active"]) => AppState["active"]) => setSt((cur) => ({ ...cur, active: fn(cur.active) })), []);
@@ -259,7 +272,7 @@ export default function App() {
     try {
       const r = await stopParking(a.sessionId, a.partnerSessionId);
       await cancelReminders(a.departureNoticeId ? [...a.reminderIds, a.departureNoticeId] : a.reminderIds, a.sessionId);
-      setSt((cur) => ({ ...cur, active: null, history: [{ street: a.street, zone: a.zoneCode, start: a.startedAt, end: Date.now(), costSek: r.totalSek }, ...cur.history].slice(0, 50) }));
+      setSt((cur) => ({ ...cur, active: null, history: [{ street: a.street, zone: a.zoneCode, start: a.startedAt, end: Date.now(), costSek: r.totalSek, lat: a.parkedAt.lat, lng: a.parkedAt.lng }, ...cur.history].slice(0, 50) }));
       setMessage(r.totalSek !== undefined ? t("active.endedCost", { cost: r.totalSek.toFixed(2) }) : t("active.ended"));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -398,10 +411,15 @@ export default function App() {
   }, [lang, t]);
 
   const deleteAll = useCallback(async () => {
+    try {
+      await deleteAccount();
+    } catch {
+      setError(t("account.deleteFailed"));
+      return;
+    }
     const a = latest.current.st.active;
     if (a) await cancelReminders(a.reminderIds, a.sessionId).catch(() => {});
     await clearState();
-    await signOut().catch(() => {});
     setSt({ ...initialState, lang });
     setMessage(t("account.deleted"));
   }, [lang, t]);

@@ -1,5 +1,15 @@
+/**
+ * Native reminders.
+ * - With the server (Supabase + push token): the server sends them as push,
+ *   so they arrive on time even if Android delays the phone's own alarms or
+ *   the app was closed. Ids of these start with "srv:".
+ * - Otherwise: local notifications on the phone (work offline).
+ */
+import { Platform } from "react-native";
+import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { reminderPlan, type Assessment, type PlannedReminder } from "../../packages/core/src/index.ts";
+import { BACKEND, supabase } from "./api";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
@@ -7,8 +17,48 @@ Notifications.setNotificationHandler({
 
 export async function ensureNotificationPermission(): Promise<boolean> {
   const current = await Notifications.getPermissionsAsync();
-  if (current.granted) return true;
-  return (await Notifications.requestPermissionsAsync()).granted;
+  const granted = current.granted || (await Notifications.requestPermissionsAsync()).granted;
+  if (granted && !remoteReady) await registerRemotePush();
+  return granted;
+}
+
+/** True once this phone's push token is saved for the signed-in user. */
+let remoteReady = false;
+let registering: Promise<boolean> | null = null;
+
+const withTimeout = <T,>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
+
+/**
+ * Saves the Expo push token for the signed-in user. Only when notifications are
+ * already allowed (never asks). Fails quietly if push is not set up for the build
+ * (e.g. no Firebase config on Android): then reminders stay on the phone.
+ */
+export function registerRemotePush(): Promise<boolean> {
+  if (!BACKEND || Platform.OS === "web") return Promise.resolve(false);
+  registering ??= (async () => {
+    try {
+      if (!(await Notifications.getPermissionsAsync()).granted) return false;
+      const projectId = Constants.easConfig?.projectId ?? (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId;
+      if (!projectId) return false;
+      const { data: token } = await withTimeout(Notifications.getExpoPushTokenAsync({ projectId }), 8000);
+      const { error } = await supabase!.rpc("register_push_token", { p_token: token, p_platform: Platform.OS });
+      if (error) throw error;
+      remoteReady = true;
+    } catch (e) {
+      console.warn("[push] remote push not available", e);
+      remoteReady = false;
+    } finally {
+      registering = null;
+    }
+    return remoteReady;
+  })();
+  return registering;
+}
+
+/** After signing out/in the token belongs to another user: register again. */
+export function resetRemotePush() {
+  remoteReady = false;
 }
 
 /** Native: local notifications, work offline. Returns ids to cancel later. */
@@ -30,12 +80,34 @@ export async function scheduleReminders(
 }
 
 export async function cancelReminders(ids: string[], _sessionId: string) {
-  await Promise.all(ids.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
+  const server = ids.filter((id) => id.startsWith("srv:")).map((id) => id.slice(4));
+  const local = ids.filter((id) => !id.startsWith("srv:"));
+  await Promise.all([
+    ...local.map((id) => Notifications.cancelScheduledNotificationAsync(id)),
+    server.length && supabase ? supabase.from("scheduled_pushes").delete().in("id", server).then(({ error }) => { if (error) throw error; }) : null,
+  ]);
+}
+
+async function scheduleOnServer(at: number, title: string, body: string): Promise<string | null> {
+  if (!remoteReady) return null;
+  try {
+    const { data, error } = await withTimeout(
+      Promise.resolve(supabase!.from("scheduled_pushes").insert({ fire_at: new Date(at).toISOString(), title, body }).select("id").single()),
+      6000,
+    );
+    if (error) throw error;
+    return `srv:${data.id}`;
+  } catch (e) {
+    console.warn("[push] server reminder failed, using the phone", e);
+    return null;
+  }
 }
 
 /** One reminder at an absolute time (e.g. P-skiva). */
 export async function scheduleAt(at: number, title: string, body: string): Promise<string | null> {
   const seconds = Math.round((at - Date.now()) / 1000);
   if (seconds < 1) return null;
+  const server = await scheduleOnServer(at, title, body);
+  if (server) return server;
   return Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds } });
 }
