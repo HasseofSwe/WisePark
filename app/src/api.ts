@@ -9,7 +9,7 @@ import "./polyfill";
 import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
-import { assess, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, placeRulesFromService, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type PlaceRule, type Rule } from "../../packages/core/src/index.ts";
+import { assess, boendeApplies, reservedText, signUserFor, withBoende, type SignVehicle, type VehicleProfile, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, placeRulesFromService, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type PlaceRule, type Rule } from "../../packages/core/src/index.ts";
 import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -37,6 +37,18 @@ export interface CheckResult {
   unclear?: boolean | { what?: string; general?: boolean };
   /** The rules behind the assessment (compared with a photographed sign). */
   rules?: Rule[];
+  /** The user's residents' permit (boende) applies here: no hourly fee. */
+  boende?: boolean;
+  /** The spot is reserved for these and the user may use it (e.g. rörelsehindrade, laddande elbilar). */
+  spotFor?: SignVehicle[];
+  /** Only spots for other vehicles here (e.g. lorries): the answer is "move". */
+  reservedFor?: SignVehicle[];
+}
+
+/** The car the user drives now: vehicle type and permits. Set by the app when it changes. */
+let profile: VehicleProfile = { vehicle: "personbil" };
+export function setVehicleProfile(p: VehicleProfile) {
+  profile = p;
 }
 
 const LTF = "https://openparking.stockholm.se/LTF-Tolken/v1";
@@ -63,9 +75,24 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     placeAt(lat, lng),
   ]);
   const geo = place.street;
-  const pick = pickLtfSegment(fc, lat, lng, accuracy);
+  const pick = pickLtfSegment(fc, lat, lng, accuracy, 30, signUserFor(profile));
   const seg = pick.segment;
   const now = new Date();
+  if (!seg && pick.reservedOnly?.length) {
+    // Only spots for other vehicles where the user stands (e.g. a lorry spot): move.
+    const nearest = (fc.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((x, y) => x.d - y.d)[0];
+    const street = String(nearest?.f.properties.STREET_NAME ?? "") || geo;
+    const rules: Rule[] = [{ kind: "no_parking", note: reservedText(pick.reservedOnly), window: { days: [1, 2, 3, 4, 5, 6, 7], start: 0, end: 1440 } }];
+    return {
+      match: { confidence: "high", match: { segmentId: street, zoneCode: null, distanceM: nearest?.d ?? 0 } },
+      streetName: geo !== UNKNOWN && geo.toLowerCase().startsWith(street.toLowerCase()) ? geo : street,
+      zoneCode: null,
+      assessment: assess(rules, stockholmLocalTime(now), 7 * 24 * 60),
+      rules,
+      source: "ltf",
+      reservedFor: pick.reservedOnly,
+    };
+  }
   if (!seg) {
     if (pick.match.confidence === "low") return { match: pick.match, streetName: geo, zoneCode: null, assessment: null, source: "ltf" };
     // No "parkering tillåten" street here. If the city has service days (städning) for the street,
@@ -94,6 +121,8 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     return { match: { confidence: "none", reason }, streetName: name, zoneCode: null, assessment: null, source: "ltf" };
   }
   let rules = ltfRules(seg, stockholmDate(now));
+  const boende = boendeApplies(seg.features, seg.rateText, profile);
+  if (boende) rules = withBoende(rules);
   if (service && !rules.some((r) => r.kind === "service_day")) {
     const same = (service.features ?? []).filter((f) => String(f.properties.STREET_NAME ?? "") === seg.street);
     rules = [...rules, ...ltfServiceRules(same)];
@@ -108,6 +137,8 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     rules,
     source: "ltf",
     unclear: seg.unclear ? { what: seg.unclearWhat } : false,
+    boende,
+    spotFor: seg.spotFor,
   };
 }
 

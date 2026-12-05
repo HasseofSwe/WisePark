@@ -5,7 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { addDays, getOperator, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
-import { BACKEND, checkLocation, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
+import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
 import { openOperatorApp } from "./src/operator-link";
@@ -13,7 +13,7 @@ import { cancelReminders, ensureNotificationPermission, registerRemotePush, rese
 import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
 import { markDepartedHandled, syncBackground } from "./src/background";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
-import { clearState, initialState, loadState, newId, saveState, type AppState, type Place } from "./src/store";
+import { clearState, initialState, loadState, newId, saveState, userProfile, type AppState, type Place } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
 import { C, type Tab } from "./src/ui/kit";
 import { Menu } from "./src/ui/Menu";
@@ -186,6 +186,19 @@ export default function App() {
   useEffect(() => {
     if (loaded) locateHere(false);
   }, [loaded, locateHere]);
+
+  // The answer depends on what the user drives: re-check when the car or its permits change.
+  const profile = userProfile(st);
+  setVehicleProfile(profile);
+  const profileKey = JSON.stringify(profile);
+  const lastProfile = useRef(profileKey);
+  useEffect(() => {
+    if (lastProfile.current === profileKey) return;
+    lastProfile.current = profileKey;
+    const fix = here?.fix;
+    if (!fix) return;
+    checkLocation(fix.lat, fix.lng, fix.accuracy).then((check) => setHere({ fix, check })).catch(() => {});
+  }, [profileKey, here?.fix]);
 
   // ---- "Jag har parkerat" ----
   const iParked = useCallback(async () => {

@@ -151,7 +151,7 @@ export function signRules(reading: SignReading, today: CalDate, fallbackPrice: n
   const spotFor = reading.spot_for ?? [];
   const allWeek = { days: week.map((d) => d.wd), start: 0, end: 1440 };
   if (spotFor.length && !concerns(spotFor, user)) out.push({ kind: "no_parking", note: reservedText(spotFor), window: allWeek });
-  else if (!spotFor.length && reading.car_allowed === "no" && user.vehicle === "personbil" && !(user.permits ?? []).length)
+  else if (!spotFor.length && reading.car_allowed === "no" && user.vehicle === "personbil")
     out.push({ kind: "no_parking", note: "Skylten tillåter inte parkering för personbilar", window: allWeek });
   for (const r of reading.rules) {
     const s = signClock(r.start), e = signClock(r.end);

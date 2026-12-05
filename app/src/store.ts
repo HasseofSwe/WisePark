@@ -3,10 +3,32 @@
  * this is what gets synced to the account.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { LatLng, PlaceRule, SessionStatus } from "../../packages/core/src/index.ts";
+import type { LatLng, PlaceRule, SessionStatus, VehicleKind, VehicleProfile } from "../../packages/core/src/index.ts";
 import type { Lang } from "./i18n";
 
-export interface Car { plate: string; note?: string }
+export interface Car {
+  plate: string;
+  note?: string;
+  /** Personbil (default), elbil, lastbil or motorcykel. Unset = not asked yet (treated as personbil). */
+  vehicle?: VehicleKind;
+  /** Parkeringstillstånd för rörelsehindrade. */
+  prh?: boolean;
+  /** Boendeparkering: area name, e.g. "Södermalm". */
+  boende?: string | null;
+}
+
+/** The car the user drives now (vehicle type + permits for the answer). */
+export function currentCar(st: Pick<AppState, "cars" | "selectedPlate">): Car | null {
+  return st.cars.find((c) => c.plate === st.selectedPlate) ?? st.cars[0] ?? null;
+}
+export type VehicleInfo = Pick<Car, "vehicle" | "prh" | "boende">;
+export function carProfile(c: VehicleInfo | null | undefined): VehicleProfile {
+  return { vehicle: c?.vehicle ?? "personbil", prh: !!c?.prh, boende: c?.boende || null };
+}
+/** Vehicle type and permits for the answer: the chosen car, or what the intro asked if no car is saved. */
+export function userProfile(st: Pick<AppState, "cars" | "selectedPlate" | "vehicleDefault">): VehicleProfile {
+  return carProfile(currentCar(st) ?? st.vehicleDefault);
+}
 export interface Place {
   id: string; name: string; lat: number; lng: number;
   /** Ask "start watching?" when the car stops here. */
@@ -64,6 +86,8 @@ export interface AppState {
   lang: Lang | null;
   cars: Car[];
   selectedPlate: string | null;
+  /** "Vad kör du?" answered before any car was saved; new cars start with it. */
+  vehicleDefault?: VehicleInfo | null;
   operatorId: string | null;
   studded: boolean;
   /** Speak "Dubbdäck förbjudet på Hornsgatan" while driving (needs studded). */

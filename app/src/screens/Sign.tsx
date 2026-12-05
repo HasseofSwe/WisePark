@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { cleanNotes, combineSignAndCity, formatDuration, reservedText, rulesForUser, signRules, signUnsure, stockholmDate, stockholmLocalTime, type SignReading, type SignRule } from "../../../packages/core/src/index.ts";
-import { answerFor } from "../answer";
+import { signUserFor, withBoende, cleanNotes, combineSignAndCity, formatDuration, reservedText, rulesForUser, signRules, signUnsure, stockholmDate, stockholmLocalTime, type SignReading, type SignRule } from "../../../packages/core/src/index.ts";
+import { answerFor, permitNote } from "../answer";
+import { userProfile } from "../store";
 import type { CheckResult } from "../api";
 import { useT, type Key } from "../i18n";
 import { deletePhoto } from "../photos";
@@ -73,7 +74,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
   const shown = shot ? photos[0] : null;
   if (shot && shown) {
     const chk = shot.check;
-    const city = answerFor(chk?.assessment ?? null, lang, t, Date.now(), { unclear: chk?.unclear, reason: chk && chk.match.confidence !== "high" ? chk.match.reason : undefined });
+    const city = answerFor(chk?.assessment ?? null, lang, t, Date.now(), { unclear: chk?.unclear, reason: chk && chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, userProfile(ctl.st).boende, t) });
     const street = shown.street ?? chk?.streetName ?? t("sign.title");
     const ai = shot.ai;
     const reading: SignReading | null = ai?.ok ? ai.data.reading : null;
@@ -90,12 +91,15 @@ export function Sign({ ctl }: { ctl: Ctl }) {
       );
     } else if (reading && reading.readable && !signUnsure(reading)) {
       const now = new Date();
-      const comb = combineSignAndCity(signRules(reading, stockholmDate(now)), chk?.rules ?? null, stockholmLocalTime(now));
-      const ans = answerFor(comb.assessment, lang, t, Date.now());
+      const prof = userProfile(ctl.st);
+      const user = signUserFor(prof);
+      const signR = signRules(reading, stockholmDate(now), null, user);
+      const comb = combineSignAndCity(chk?.boende ? withBoende(signR) : signR, chk?.rules ?? null, stockholmLocalTime(now));
+      const ans = answerFor(comb.assessment, lang, t, Date.now(), { extra: comb.assessment.allowedNow ? permitNote({ boende: chk?.boende, spotFor: reading.spot_for?.length ? reading.spot_for : chk?.spotFor }, prof.boende, t) : null });
       const tone = comb.verdict === "differ" && ans.tone === "ok" ? "warn" : ans.tone;
       const verdict = comb.signBlocks ? [C.red, "!", t("sign.signWins")]
         : { agree: [C.green, "✓", t("sign.agree")], differ: ["#b78a00", "!", t("sign.differ")], sign_only: [C.blue, "i", t("sign.signOnly")] }[comb.verdict];
-      const shownRules = rulesForUser(reading);
+      const shownRules = rulesForUser(reading, user);
       const notes = cleanNotes(reading.notes);
       const parked: CheckResult = {
         match: { confidence: "high", match: { segmentId: street, zoneCode: chk?.zoneCode ?? null, distanceM: 0 } },
