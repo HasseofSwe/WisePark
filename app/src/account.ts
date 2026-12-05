@@ -162,16 +162,30 @@ export type EmailMode = "link" | "login";
 const exists = (e: { code?: string; message?: string }) =>
   e.code === "email_exists" || e.code === "user_already_exists" || /already (been )?registered|already exists/i.test(e.message ?? "");
 
-export async function sendEmailCode(email: string): Promise<EmailMode> {
+/**
+ * The email this phone's user has confirmed on the server, or null.
+ * Catches a link tapped somewhere else (e.g. on a computer): the server confirmed it, but the app never opened.
+ */
+export async function confirmedEmail(): Promise<string | null> {
+  if (!BACKEND) return null;
+  const { data: s } = await supabase!.auth.getSession();
+  if (!s.session) return null;
+  const { data, error } = await supabase!.auth.getUser();
+  if (error || !data.user?.email || data.user.is_anonymous) return null;
+  return data.user.email;
+}
+
+/** lang is saved on the user (user_metadata.lang) so the email templates can pick Swedish or English. */
+export async function sendEmailCode(email: string, lang: "sv" | "en" = "sv"): Promise<EmailMode> {
   if (!BACKEND) throw new Error("no-server");
   await ensureUser();
   const { data } = await supabase!.auth.getUser();
   if (data.user?.is_anonymous) {
-    const { error } = await supabase!.auth.updateUser({ email }, { emailRedirectTo: AUTH_REDIRECT });
+    const { error } = await supabase!.auth.updateUser({ email, data: { lang } }, { emailRedirectTo: AUTH_REDIRECT });
     if (!error) return "link";
     if (!exists(error)) throw error;
   }
-  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: AUTH_REDIRECT } });
+  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: AUTH_REDIRECT, data: { lang } } });
   if (error) throw error;
   return "login";
 }

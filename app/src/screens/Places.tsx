@@ -10,10 +10,11 @@ import { newId, type Place } from "../store";
 import { Map } from "../ui/Map";
 import { AddressSearch } from "../ui/AddressSearch";
 import { AnswerBox, Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, Sheet, T, Toggle, TopBar } from "../ui/kit";
-import { s as inputStyle } from "./styles";
+import { PLACEHOLDER, s as inputStyle } from "./styles";
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
-const EMPTY_RULE: PlaceRule = { days: [5], weeks: "all", start: 0, end: 360 };
+/** No city data: the user picks the day(s) from the sign. Never prefill a made-up day. */
+const EMPTY_RULE: PlaceRule = { days: [], weeks: "all", start: 0, end: 360 };
 
 /** A yellow map pin standing on the map centre. */
 function CenterPin() {
@@ -184,7 +185,7 @@ function Edit({ ctl, initial, isNew, onDone }: { ctl: Ctl; initial: Place; isNew
     <Screen top={<TopBar title={t("pl.editTitle")} onBack={onDone} />}>
       <Card>
         <Text style={st.lbl}>{t("pl.name")}</Text>
-        <TextInput style={[inputStyle.input, { fontWeight: "800" }]} value={p.name} placeholder={t("pl.namePh")} onChangeText={(name) => setP({ ...p, name })} autoFocus={isNew} />
+        <TextInput style={[inputStyle.input, { fontWeight: "800" }]} value={p.name} placeholderTextColor={PLACEHOLDER} placeholder={t("pl.namePh")} onChangeText={(name) => setP({ ...p, name })} autoFocus={isNew} />
         {!!p.address && <Text style={[T.mut, { marginTop: 6 }]}>{p.address}</Text>}
       </Card>
       <Card>
@@ -198,7 +199,7 @@ function Edit({ ctl, initial, isNew, onDone }: { ctl: Ctl; initial: Place; isNew
             <RuleEditor rule={r} onChange={(x) => setRule(i, x)} onRemove={rules.length > 1 ? () => setRule(i, null) : undefined} />
           </View>
         ))}
-        <LinkBtn label={t("pl.addRule")} onPress={() => setP({ ...p, rules: [...rules, { ...EMPTY_RULE, days: [2] }] })} />
+        <LinkBtn label={t("pl.addRule")} onPress={() => setP({ ...p, rules: [...rules, { ...EMPTY_RULE }] })} />
       </Card>
       {ban ? (
         <AnswerBox tone="no" label={t("pl.nextLabel")} big={banTimeText(lang, ban.start)} sub={`${ruleText(lang, ban.rule)}. ${t("pl.nextSub", { week: banWeek(ban.start) })}`} />

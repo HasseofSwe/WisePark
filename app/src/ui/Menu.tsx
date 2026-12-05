@@ -24,7 +24,7 @@ export function Menu({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) {
   const a = ctl.st.active;
   const endAt = a ? a.endAt ?? a.deadlineAt : null;
   const left = endAt ? Math.max(0, Math.round((endAt - Date.now()) / 60_000)) : null;
-  const badge = !a ? null : left !== null ? t("menu.left", { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` }) : t("menu.on");
+  const badge = !a ? null : left !== null ? t("menu.left", { time: left >= 1440 ? `${Math.floor(left / 1440)} d` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` }) : t("menu.on");
   const open = (it: Item) => {
     onClose();
     if (it.tab) ctl.showTab(it.tab);
