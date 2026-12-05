@@ -16,6 +16,8 @@
 import { addDays, signDayType, weekdayOf, type CalDate, type SignDay } from "./calendar.ts";
 import type { Rule, Weekday } from "./rules.ts";
 import { decideMatch, type MatchResult } from "./zone-match.ts";
+import type { SignUser, SignVehicle } from "./sign-read.ts";
+import { fitsUser, spotKinds } from "./vehicle.ts";
 
 export interface LtfFeature {
   id?: string;
@@ -138,6 +140,8 @@ export interface LtfSegment {
   features: LtfFeature[];
   /** Something on the segment we could not interpret: tell the user to read the sign. */
   unclear: boolean;
+  /** The spot is reserved for these (and the user may use it), e.g. ["rorelsehindrad"]. */
+  spotFor?: SignVehicle[];
   /** What we could not read (sign text from the city data), if anything. */
   unclearWhat?: string;
 }
@@ -209,19 +213,34 @@ export interface LtfPick {
   segment: LtfSegment | null;
   /** All usable features with their distance, nearest first. */
   near: { f: LtfFeature; d: number }[];
+  /** Every spot near the user is for other vehicles (e.g. only lorries): who it is for. */
+  reservedOnly?: SignVehicle[];
+}
+
+/** A spot this user may park in. Without a user: ordinary spots only (as before). */
+function usable(f: LtfFeature, user?: SignUser): boolean {
+  const kinds = spotKinds(f);
+  if (kinds === null) return /fordon/i.test(str(f.properties.VEHICLE)) && !NOT_FOR_CARS.test(str(f.properties.VF_PLATS_TYP));
+  return !!user && kinds.length > 0 && fitsUser(kinds, user);
 }
 
 /** Picks the street segment the user is on from a ptillaten/within response. */
-export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accuracyM: number, maxDistanceM = 30): LtfPick {
-  const near = (fc.features ?? [])
-    .filter((f) => /fordon/i.test(str(f.properties.VEHICLE)) && !NOT_FOR_CARS.test(str(f.properties.VF_PLATS_TYP)))
-    .map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) }))
-    .sort((a, b) => a.d - b.d);
+export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accuracyM: number, maxDistanceM = 30, user?: SignUser): LtfPick {
+  const all = (fc.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((a, b) => a.d - b.d);
+  const near = all.filter(({ f }) => usable(f, user));
+  // Only spots for other vehicles within reach (and nothing usable): the user stands on one of them.
+  const reach = Math.max(10, Math.min(accuracyM, 20));
+  const close = all.filter((x) => x.d <= reach);
+  let reservedOnly: SignVehicle[] | undefined;
+  if (user && close.length && !near.some((x) => x.d <= reach + 10)) {
+    const kinds = close.map((x) => spotKinds(x.f));
+    if (kinds.every((k) => k && k.length && !fitsUser(k, user))) reservedOnly = [...new Set(kinds.flatMap((k) => k ?? []))];
+  }
   const match = decideMatch(
     near.map(({ f, d }) => ({ segmentId: str(f.properties.STREET_NAME), zoneCode: parseRate(str(f.properties.PARKING_RATE)).zoneCode, distanceM: d })),
     { gpsAccuracyM: accuracyM, maxDistanceM },
   );
-  if (match.confidence !== "high" || !near[0]) return { match, segment: null, near };
+  if (match.confidence !== "high" || !near[0]) return { match, segment: null, near, reservedOnly };
   const best = near[0];
   const street = str(best.f.properties.STREET_NAME);
   const same = near.filter((x) => str(x.f.properties.STREET_NAME) === street && x.d <= best.d + 3).map((x) => x.f);
@@ -238,6 +257,7 @@ export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accu
     near,
     segment: {
       street, zoneCode: rate.zoneCode, rateText, features: same,
+      spotFor: spotKinds(best.f) ?? undefined,
       unclear: !rate.understood || !same.every(known),
       unclearWhat: rate.unknown[0] ?? (same.filter((f) => !known(f)).map((f) => str(f.properties.OTHER_INFO) || str(f.properties.VF_PLATS_TYP))[0] || undefined),
     },
