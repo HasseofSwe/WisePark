@@ -85,8 +85,9 @@ export function Account({ ctl }: { ctl: Ctl }) {
           <Row first>
             <Badge text={st.email.slice(0, 1).toUpperCase()} tone="yellow" />
             <Text style={[T.body, { flex: 1 }]}>{t("account.loggedIn", { email: st.email })}</Text>
-            <Text style={{ color: C.blue, fontWeight: "700" }} onPress={logout}>{t("account.logout")}</Text>
           </Row>
+          <Text style={[T.small, { marginTop: 6 }]}>{t("account.loggedInHint")}</Text>
+          <Btn label={t("account.logout")} variant="grey" onPress={logout} />
         </Card>
       ) : (
         <Card>

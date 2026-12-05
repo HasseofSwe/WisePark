@@ -6,7 +6,7 @@ import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { addDays, getOperator, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
-import { deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pushAccount, syncKey } from "./src/account";
+import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
@@ -113,6 +113,17 @@ export default function App() {
     if (!loaded || !BACKEND) return;
     ensureUser().then((uid) => (uid ? registerRemotePush() : false)).catch(() => {});
   }, [loaded]);
+  // Email confirmed elsewhere (link tapped on a computer): show it as logged in.
+  useEffect(() => {
+    if (!loaded || !BACKEND) return;
+    const check = () => {
+      if (latest.current.st.email) return;
+      confirmedEmail().then((email) => { if (email) setSt((cur) => (cur.email ? cur : { ...cur, email })); }).catch(() => {});
+    };
+    check();
+    const sub = RNAppState.addEventListener("change", (x) => { if (x === "active") check(); });
+    return () => sub.remove();
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   // The link in the sign-in email opens the app: finish signing in.
   useEffect(() => {
     if (!loaded || !BACKEND) return;
