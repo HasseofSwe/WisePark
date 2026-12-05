@@ -56,8 +56,8 @@ export type DayName = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 export interface PlateTime {
   /** As printed: plain black/white, (in parentheses), or red. */
   format: TimeFormat;
-  /** A weekday written before the time ("Fred 0–6"), else null. */
-  day: DayName | null;
+  /** A weekday written before the time ("Fred 0–6"), else "none" (null accepted too). */
+  day: DayName | "none" | null;
   /** "HH:MM" */
   start: string;
   /** "HH:MM", "24:00" for end of day */
@@ -107,7 +107,7 @@ const TIME_SCHEMA = {
   required: ["format", "day", "start", "end"],
   properties: {
     format: { type: "string", enum: ["plain", "paren", "red"] },
-    day: { type: ["string", "null"], enum: ["mon", "tue", "wed", "thu", "fri", "sat", "sun", null] },
+    day: { type: "string", enum: ["none", "mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
     start: { type: "string" },
     end: { type: "string" },
   },
@@ -205,8 +205,11 @@ export function inPeriod(c: CalDate, from: string | null, to: string | null): bo
 interface Day { date: CalDate; wd: Weekday; cls: ReturnType<typeof signDayType> }
 
 /** Does a printed time apply on this day? */
+const named = (t: PlateTime): DayName | null => (t.day && t.day !== "none" ? t.day : null);
+
 function timeOn(t: PlateTime, d: Day): boolean {
-  if (t.day) return DAY_WD[t.day] === d.wd;
+  const day = named(t);
+  if (day) return DAY_WD[day] === d.wd;
   if (t.format === "plain") return d.cls === "weekday";
   if (t.format === "paren") return d.cls === "day_before_red";
   return d.cls === "red";
@@ -240,7 +243,8 @@ function whenSv(times: PlateTime[]): string {
     .map((t) => {
       const s = plateClock(t.start)!, e = plateClock(t.end)!;
       const span = `${two(s)}–${two(e === 1440 ? 1440 : e)}`;
-      if (t.day) return `${DAY_SV[t.day]} ${span}`;
+      const day = named(t);
+      if (day) return `${DAY_SV[day]} ${span}`;
       return t.format === "plain" ? `vardagar ${span}` : t.format === "paren" ? `dag före helgdag ${span}` : `sön- och helgdagar ${span}`;
     })
     .join(", ");

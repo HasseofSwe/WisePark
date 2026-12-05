@@ -272,7 +272,7 @@ export function combineSignAndCity(sign: Rule[], city: Rule[] | null, now: Local
 // ---------------------------------------------------------------- schema v2 helpers
 
 const TOKEN: Record<PlateTime["format"], SignDayToken> = { plain: "weekday", paren: "day_before_red", red: "red" };
-const timeRule = (t: PlateTime) => ({ days: [t.day ?? TOKEN[t.format]] as SignDayToken[], start: t.start, end: t.end });
+const timeRule = (t: PlateTime) => ({ days: [t.day && t.day !== "none" ? t.day : TOKEN[t.format]] as SignDayToken[], start: t.start, end: t.end });
 const ALWAYS = { days: ["all"] as SignDayToken[], start: "00:00", end: "24:00" };
 
 /** The transcription as the old per-rule list, for the "what the sign says" rows. Display only: answers come from evaluateSign. */

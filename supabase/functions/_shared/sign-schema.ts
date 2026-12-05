@@ -66,7 +66,7 @@ const TIME_SCHEMA = {
   required: ["format", "day", "start", "end"],
   properties: {
     format: { type: "string", enum: ["plain", "paren", "red"] },
-    day: { type: ["string", "null"], enum: ["mon", "tue", "wed", "thu", "fri", "sat", "sun", null] },
+    day: { type: "string", enum: ["none", "mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
     start: { type: "string" },
     end: { type: "string" },
   },

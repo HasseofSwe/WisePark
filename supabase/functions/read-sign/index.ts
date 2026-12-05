@@ -42,7 +42,7 @@ price_per_hour: bara om ett pris i kr/tim är tryckt. "Taxa 3" är inget pris: n
 
 times: varje tidsangivelse på tavlan:
 - format: "plain" för vanlig svart/vit tid, "paren" för tid inom parentes, t.ex. "(11–17)", "red" för röd tid.
-- day: står en veckodag före tiden ("Mån", "Tisd", "Ons", "Tors", "Fred", "Lör", "Sön"): "mon", "tue", "wed", "thu", "fri", "sat", "sun". Annars null.
+- day: står en veckodag före tiden ("Mån", "Tisd", "Ons", "Tors", "Fred", "Lör", "Sön"): "mon", "tue", "wed", "thu", "fri", "sat", "sun". Annars "none".
 - start/end som "HH:MM": "7–19" blir "07:00" och "19:00", "0–6" blir "00:00" och "06:00", "8.30–16" blir "08:30" och "16:00".
 - Ingen tid på tavlan: [].
 
@@ -93,6 +93,8 @@ Deno.serve(async (req) => {
       prompt: "Skriv av alla skyltar och tavlor på stolpen.",
       schema: SIGN_TRANSCRIPTION_SCHEMA as unknown as Record<string, unknown>,
       effort: "medium",
+      // Thinking counts against max_tokens; the plate-by-plate answer is longer than v1's.
+      maxTokens: 16000,
     });
     if (!tr.readable) tr.plates = [];
     // The app's rule engine decides from `transcription`. The old fields are filled so that older
@@ -106,6 +108,9 @@ Deno.serve(async (req) => {
   } catch (e) {
     if (e instanceof AiError && e.message === "not_configured") return fail("not_configured", 503);
     console.error("read-sign failed", e);
-    return fail("ai_failed", 502);
+    // Short reason for the app and the logs (never the key): e.g. "400 invalid_request_error: …", "refused", "too_long".
+    const status = (e as { status?: number }).status;
+    const msg = e instanceof Error ? e.message : String(e);
+    return fail("ai_failed", 502, `${status ? status + " " : ""}${msg}`.slice(0, 300));
   }
 });
