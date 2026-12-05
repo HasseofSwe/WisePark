@@ -190,6 +190,26 @@ export default function App() {
     }
   }, [t]);
 
+  /** "Jag har parkerat här" after a sign photo: park with the sign's answer at the photo's place. */
+  const parkWithCheck = useCallback(async (check: CheckResult, place?: { lat: number; lng: number }) => {
+    setError(null);
+    setMessage(null);
+    if (!latest.current.st.selectedPlate) {
+      setError(t("err.needCar"));
+      setOverlay(null);
+      setTab("account");
+      return;
+    }
+    let f = place ? { ...place, accuracy: 10 } : manualFix.current;
+    if (!f) {
+      const cur = await currentFix(true);
+      if (cur === "denied") return setError(t("err.location"));
+      f = cur;
+    }
+    setParkCheck({ fix: f, check });
+    setOverlay("zone");
+  }, [t]);
+
   const openOperator = useCallback(async (zone: string | null, op: Operator | null = latest.current.operator) => {
     if (!op) return setOverlay("operator");
     try {
@@ -529,7 +549,7 @@ export default function App() {
     return () => sub.remove();
   }, [overlay, parkCheck, menuOpen, tab]);
 
-  const addSignPhoto = useCallback(async (uri: string): Promise<CheckResult | null> => {
+  const addSignPhoto = useCallback(async (uri: string): Promise<{ check: CheckResult | null; place?: { lat: number; lng: number } }> => {
     const a = latest.current.st.active;
     let pos: { lat: number; lng: number; accuracy: number } | undefined = a ? { ...a.parkedAt, accuracy: 10 } : manualFix.current ?? undefined;
     let street = a?.street;
@@ -550,7 +570,7 @@ export default function App() {
     const kept = await keepPhoto(uri, id);
     const place = pos ? { lat: pos.lat, lng: pos.lng } : {};
     setSt((cur) => ({ ...cur, signPhotos: [{ id, uri: kept, at: Date.now(), ...place, street, sessionId: a?.sessionId }, ...cur.signPhotos].slice(0, 50) }));
-    return check;
+    return { check, place: pos ? { lat: pos.lat, lng: pos.lng } : undefined };
   }, []);
 
   const ctl: Ctl = {
@@ -558,7 +578,7 @@ export default function App() {
     extend, setManualPlace, manualPlace: manual,
     update, go: setOverlay, openMenu: () => setMenuOpen(true), showTab: (x) => { setOverlay(null); setTab(x); }, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
     simulateDeparture, stillParked, fixNow, savePlace, setPlace, carPlace, setCarAt, placeHours,
-    askPlaces, answerAsk: async (id) => { setAskPlaces(null); await setCarAt(id); }, startPDisc, deleteAll, addSignPhoto,
+    askPlaces, answerAsk: async (id) => { setAskPlaces(null); await setCarAt(id); }, startPDisc, deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
   };
 
