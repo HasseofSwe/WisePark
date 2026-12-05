@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { combineSignAndCity, formatDuration, signRules, stockholmDate, stockholmLocalTime, type SignReading, type SignRule } from "../../../packages/core/src/index.ts";
-import { answerFor } from "../answer";
+import { signUserFor, withBoende, cleanNotes, combineSignAndCity, formatDuration, reservedText, rulesForUser, signRules, signUnsure, stockholmDate, stockholmLocalTime, type SignReading, type SignRule } from "../../../packages/core/src/index.ts";
+import { answerFor, permitNote } from "../answer";
+import { userProfile } from "../store";
 import type { CheckResult } from "../api";
 import { useT, type Key } from "../i18n";
 import { deletePhoto } from "../photos";
@@ -64,6 +65,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
     const days = (r.days.length ? r.days : ["all"]).map((d) => t(`sign.days.${d}` as Key)).join(", ");
     const allDay = (r.start === r.end) || (hhmm(r.start) === "00" && hhmm(r.end) === "24");
     const time = allDay ? t("sign.allDay") : `${hhmm(r.start)}–${hhmm(r.end)}`;
+    if (r.kind === "reserved") return [allDay ? t("sign.days.all") : `${days} ${time}`, lang === "sv" ? reservedText(r.only_for) : t("sign.kind.reserved")];
     const what = r.kind === "max_duration" ? t("sign.kind.max_duration", { dur: formatDuration(r.max_minutes ?? 0) }) : t(`sign.kind.${r.kind}` as Key);
     const price = r.kind === "paid" && r.price_per_hour ? ` ${r.price_per_hour} kr/tim` : "";
     return [days, `${time} ${what}${price}`];
@@ -72,7 +74,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
   const shown = shot ? photos[0] : null;
   if (shot && shown) {
     const chk = shot.check;
-    const city = answerFor(chk?.assessment ?? null, lang, t, Date.now(), { unclear: chk?.unclear, reason: chk && chk.match.confidence !== "high" ? chk.match.reason : undefined });
+    const city = answerFor(chk?.assessment ?? null, lang, t, Date.now(), { unclear: chk?.unclear, reason: chk && chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, userProfile(ctl.st).boende, t) });
     const street = shown.street ?? chk?.streetName ?? t("sign.title");
     const ai = shot.ai;
     const reading: SignReading | null = ai?.ok ? ai.data.reading : null;
@@ -87,12 +89,18 @@ export function Sign({ ctl }: { ctl: Ctl }) {
           </View>
         </Card>
       );
-    } else if (reading && reading.readable) {
+    } else if (reading && reading.readable && !signUnsure(reading)) {
       const now = new Date();
-      const comb = combineSignAndCity(signRules(reading, stockholmDate(now)), chk?.rules ?? null, stockholmLocalTime(now));
-      const ans = answerFor(comb.assessment, lang, t, Date.now());
+      const prof = userProfile(ctl.st);
+      const user = signUserFor(prof);
+      const signR = signRules(reading, stockholmDate(now), null, user);
+      const comb = combineSignAndCity(chk?.boende ? withBoende(signR) : signR, chk?.rules ?? null, stockholmLocalTime(now));
+      const ans = answerFor(comb.assessment, lang, t, Date.now(), { extra: comb.assessment.allowedNow ? permitNote({ boende: chk?.boende, spotFor: reading.spot_for?.length ? reading.spot_for : chk?.spotFor }, prof.boende, t) : null });
       const tone = comb.verdict === "differ" && ans.tone === "ok" ? "warn" : ans.tone;
-      const verdict = { agree: [C.green, "✓", t("sign.agree")], differ: ["#b78a00", "!", t("sign.differ")], sign_only: [C.blue, "i", t("sign.signOnly")] }[comb.verdict];
+      const verdict = comb.signBlocks ? [C.red, "!", t("sign.signWins")]
+        : { agree: [C.green, "✓", t("sign.agree")], differ: ["#b78a00", "!", t("sign.differ")], sign_only: [C.blue, "i", t("sign.signOnly")] }[comb.verdict];
+      const shownRules = rulesForUser(reading, user);
+      const notes = cleanNotes(reading.notes);
       const parked: CheckResult = {
         match: { confidence: "high", match: { segmentId: street, zoneCode: chk?.zoneCode ?? null, distanceM: 0 } },
         streetName: street, zoneCode: chk?.zoneCode ?? null, assessment: comb.assessment, source: chk?.source ?? "ltf",
@@ -108,10 +116,10 @@ export function Sign({ ctl }: { ctl: Ctl }) {
               <Text style={[T.small, { flex: 1, color: C.navy }]}>{verdict[2]}</Text>
             </View>
           </Card>
-          {(reading.rules.length > 0 || reading.notes.length > 0) && (
+          {(shownRules.length > 0 || notes.length > 0) && (
             <Card>
               <Text style={[T.small, { fontWeight: "700", marginBottom: 4 }]}>{t("sign.onSign")}</Text>
-              {reading.rules.map((r, i) => {
+              {shownRules.map((r, i) => {
                 const [a, b] = ruleRow(r);
                 return (
                   <Row key={i} first={i === 0}>
@@ -120,7 +128,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
                   </Row>
                 );
               })}
-              {reading.notes.map((n, i) => <Text key={`n${i}`} style={[T.small, { marginTop: 6 }]}>{n}</Text>)}
+              {notes.map((n, i) => <Text key={`n${i}`} style={[T.small, { marginTop: 6 }]}>{n}</Text>)}
             </Card>
           )}
           {!ctl.st.active && comb.assessment.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={() => ctl.parkWithCheck(parked, shot.place)} disabled={ctl.busy} />}
@@ -132,15 +140,19 @@ export function Sign({ ctl }: { ctl: Ctl }) {
           )}
         </>
       );
-    } else if (reading && !reading.readable) {
+    } else if (reading) {
+      // Unreadable, or the AI could not tell which vehicles the spot is for: ask for a clearer photo.
+      const sub = !reading.readable ? reading.problem ?? t("sign.unreadableSub") : t("sign.unsureVehicle");
       body = (
         <>
-          <AnswerBox tone="warn" label={t("sign.unreadable")} big={t("sign.unreadableBig")} sub={reading.problem ?? t("sign.unreadableSub")} style={{ marginBottom: 12 }} />
+          <AnswerBox tone="warn" label={t("sign.unreadable")} big={t("sign.unreadableBig")} sub={sub} style={{ marginBottom: 12 }} />
           <Btn label={t("sign.retake")} variant="yellow" onPress={() => take(true)} />
-          <Card style={{ marginTop: 12 }}>
-            <Text style={[T.small, { fontWeight: "700", marginBottom: 6 }]}>{t("sign.cityAnswer")}</Text>
-            <AnswerBox tone={city.tone} label={city.label} big={city.big} sub={city.sub} />
-          </Card>
+          {chk?.assessment && (
+            <Card style={{ marginTop: 12 }}>
+              <Text style={[T.small, { fontWeight: "700", marginBottom: 6 }]}>{t("sign.cityAnswer")}</Text>
+              <AnswerBox tone={city.tone} label={city.label} big={city.big} sub={city.sub} />
+            </Card>
+          )}
         </>
       );
     } else {
@@ -166,7 +178,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
         </View>
         {body}
         {ctl.st.active && <Text style={[T.small, { marginTop: 8, textAlign: "center" }]}>{t("sign.savedActive", { street: ctl.st.active.street })}</Text>}
-        {ai && !(reading && !reading.readable) && <LinkBtn label={t("sign.retake")} onPress={() => take(true)} />}
+        {ai && !(reading && (!reading.readable || signUnsure(reading))) && <LinkBtn label={t("sign.retake")} onPress={() => take(true)} />}
         <Text style={[T.small, { textAlign: "center" }]}>{t("sign.savedProof")}</Text>
       </Screen>
     );

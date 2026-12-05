@@ -17,4 +17,6 @@ export * from "./area.ts";
 export * from "./place-rules.ts";
 export * from "./studded-voice.ts";
 export * from "./sign-read.ts";
+export * from "./sign-engine.ts";
+export * from "./vehicle.ts";
 export * from "./address-suggest.ts";

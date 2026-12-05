@@ -2,7 +2,9 @@ import { useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { signDayType, seasonalWarnings, stockholmDate } from "../../../packages/core/src/index.ts";
-import { answerFor, whenText } from "../answer";
+import { answerFor, permitNote, whenText } from "../answer";
+import { currentCar, userProfile } from "../store";
+import { vehicleSummary } from "../ui/VehicleForm";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
@@ -48,7 +50,18 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const a = ctl.here?.check.assessment ?? null;
   const street = ctl.here?.check.streetName;
   const chk = ctl.here?.check;
-  const ans = chk ? answerFor(a, lang, t, Date.now(), { unclear: chk.unclear, reason: chk.match.confidence !== "high" ? chk.match.reason : undefined }) : null;
+  const prof = userProfile(ctl.st);
+  const ans = chk ? answerFor(a, lang, t, Date.now(), { unclear: chk.unclear, reason: chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, prof.boende, t) }) : null;
+  const myCar = currentCar(ctl.st);
+  const asked = !!(myCar?.vehicle || ctl.st.vehicleDefault?.vehicle);
+  // Quick switch: tap the car line to drive another saved car; one car (or none) opens Konto.
+  const switchCar = () => {
+    const cars = ctl.st.cars;
+    if (cars.length > 1 && asked) {
+      const i = cars.findIndex((c) => c.plate === myCar?.plate);
+      ctl.update({ selectedPlate: cars[(i + 1) % cars.length].plate });
+    } else ctl.showTab("account");
+  };
   const car = act?.parkedAt ?? null;
   const center = car ?? ctl.here?.fix ?? null;
   const points: MapPoint[] = [
@@ -145,10 +158,21 @@ export function Home({ ctl }: { ctl: Ctl }) {
                   {chk?.source === "demo" && <Chip label={t("home.demoRules")} tone="yellow" />}
                 </View>
                 <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />
+                <Pressable onPress={switchCar} accessibilityRole="button" style={[s.carLine, !asked && { backgroundColor: C.yellowSoft }]}>
+                  <Text style={[T.small, { flex: 1 }]} numberOfLines={1}>
+                    {t("veh.youDrive")} <Text style={{ color: C.navy, fontWeight: "800" }}>{vehicleSummary(prof, t)}</Text>{myCar ? ` · ${myCar.plate}` : ""}
+                  </Text>
+                  <Text style={{ color: C.blue, fontWeight: "800", fontSize: 13 }}>{asked && ctl.st.cars.length > 1 ? t("veh.switch") : t("veh.edit")} ›</Text>
+                </Pressable>
               </>
             )}
             {ctl.hereStatus === "error" && !ctl.here && <Text style={T.mut}>{t("home.uncertain")}</Text>}
-            <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+            {chk && !a
+              ? <>
+                  <Btn label={t("home.camera")} variant="yellow" onPress={() => ctl.showTab("sign")} />
+                  <LinkBtn label={t("home.iParked")} onPress={ctl.iParked} />
+                </>
+              : <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />}
             {ctl.manualPlace
               ? <LinkBtn label={t("home.useGps")} onPress={() => ctl.locateHere(true)} />
               : <LinkBtn label={t("home.otherPlace")} onPress={startPicking} />}
@@ -166,5 +190,6 @@ const s = StyleSheet.create({
   pillDot: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   fabs: { alignItems: "flex-end", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
   sheet: { backgroundColor: "#fff", borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 18, shadowColor: C.navy, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
+  carLine: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: "#f2f5f9" },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: "#d5dce6", alignSelf: "center", marginBottom: 10 },
 });

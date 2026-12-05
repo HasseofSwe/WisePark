@@ -8,12 +8,16 @@ import type { Ctl } from "../ctl";
 import { StudVoiceRows } from "../ui/StudVoice";
 import { Badge, Btn, C, Card, Chip, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
 import { s as inputStyle } from "./styles";
+import { VehicleForm, vehicleSummary } from "../ui/VehicleForm";
+import type { Car } from "../store";
 
 export function Account({ ctl }: { ctl: Ctl }) {
   const { t, lang, setLang } = useT();
   const st = ctl.st;
   const [plate, setPlate] = useState("");
   const [addingCar, setAddingCar] = useState(st.cars.length === 0);
+  const [editCar, setEditCar] = useState<string | null>(st.cars.find((c) => c.plate === st.selectedPlate && !c.vehicle)?.plate ?? null);
+  const setCar = (plate: string, patch: Partial<Car>) => ctl.update({ cars: ctl.st.cars.map((c) => (c.plate === plate ? { ...c, ...patch } : c)) });
   const [emailMode, setEmailMode] = useState(false);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -27,8 +31,9 @@ export function Account({ ctl }: { ctl: Ctl }) {
   function addCar() {
     const p = plate.toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (!/^[A-Z0-9]{2,7}$/.test(p)) return setNote(t("err.plate"));
-    const cars = st.cars.some((c) => c.plate === p) ? st.cars : [...st.cars, { plate: p }];
+    const cars = st.cars.some((c) => c.plate === p) ? st.cars : [...st.cars, { plate: p, ...(st.vehicleDefault ?? {}) }];
     ctl.update({ cars, selectedPlate: st.selectedPlate ?? p });
+    setEditCar(p);
     setPlate("");
     setAddingCar(false);
     setNote(null);
@@ -108,13 +113,25 @@ export function Account({ ctl }: { ctl: Ctl }) {
       <Card>
         <Text style={T.h3}>{t("account.cars")}</Text>
         {st.cars.map((c, i) => (
-          <Row key={c.plate} first={i === 0} onPress={() => ctl.update({ selectedPlate: c.plate })}>
-            <Badge text={String(i + 1)} />
-            <Text style={[T.b, { flex: 1, letterSpacing: 1 }]}>{c.plate.replace(/^([A-Z]{3})(.+)$/, "$1 $2")}</Text>
-            {st.selectedPlate === c.plate ? <Chip label={t("account.selected")} tone="green" /> : (
-              <Text style={[T.small, { color: C.red }]} onPress={() => ctl.update({ cars: st.cars.filter((x) => x.plate !== c.plate) })}>{t("places.remove")}</Text>
+          <View key={c.plate}>
+            <Row first={i === 0} onPress={() => ctl.update({ selectedPlate: c.plate })}>
+              <Badge text={String(i + 1)} />
+              <View style={{ flex: 1 }}>
+                <Text style={[T.b, { letterSpacing: 1 }]}>{c.plate.replace(/^([A-Z]{3})(.+)$/, "$1 $2")}</Text>
+                <Text style={T.small}>{vehicleSummary(c, t)}</Text>
+              </View>
+              {st.selectedPlate === c.plate && <Chip label={t("account.selected")} tone="green" />}
+              <Text style={{ color: C.blue, fontWeight: "700" }} onPress={() => setEditCar(editCar === c.plate ? null : c.plate)}>{editCar === c.plate ? t("veh.done") : t("veh.edit")}</Text>
+            </Row>
+            {editCar === c.plate && (
+              <View style={{ paddingBottom: 12 }}>
+                <VehicleForm value={c} onChange={(v) => setCar(c.plate, { ...v, boende: v.boende === "" ? "" : v.boende })} />
+                {st.selectedPlate !== c.plate && (
+                  <Text style={[T.small, { color: C.red, marginTop: 10 }]} onPress={() => { ctl.update({ cars: st.cars.filter((x) => x.plate !== c.plate) }); setEditCar(null); }}>{t("places.remove")}</Text>
+                )}
+              </View>
             )}
-          </Row>
+          </View>
         ))}
         {addingCar ? (
           <>
