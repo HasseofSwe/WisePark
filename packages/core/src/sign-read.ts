@@ -11,6 +11,7 @@
  */
 import { addDays, signDayType, weekdayOf, type CalDate, type SignDay } from "./calendar.ts";
 import { assess, type Assessment, type LocalTime, type Rule, type Weekday } from "./rules.ts";
+import { evaluateSign, groupPlates, type Plate, type PlateTime, type SignTranscription } from "./sign-engine.ts";
 
 export type SignDayToken = SignDay | "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun" | "all";
 export type SignRuleKind = "paid" | "max_duration" | "no_parking" | "no_stopping" | "service" | "reserved";
@@ -65,6 +66,11 @@ export interface SignReading {
   spot_for?: SignVehicle[];
   /** May an ordinary car (personbil, no permit) park here at all, at some time? */
   car_allowed?: "yes" | "no" | "unclear";
+  /**
+   * Schema v2 (2026-12-05): the AI's plate-by-plate transcription. When present, the rule
+   * engine (sign-engine.ts) decides everything and the fields above are derived from it.
+   */
+  transcription?: SignTranscription;
 }
 
 /** JSON schema for structured outputs (kept in sync with SignReading). */
@@ -144,6 +150,10 @@ export function reservedText(onlyFor: SignVehicle[]): string {
 
 /** Rules for the next 7 days from `today` for `user`, honouring red days. Unknown price -> `fallbackPrice` or 0. */
 export function signRules(reading: SignReading, today: CalDate, fallbackPrice: number | null = null, user: SignUser = DEFAULT_SIGN_USER): Rule[] {
+  if (reading.transcription) {
+    const res = evaluateSign(reading.transcription, today, user, fallbackPrice);
+    return res.status === "ok" ? res.rules : [];
+  }
   if (!reading.readable) return [];
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d) => ({ wd: weekdayOf(d) as Weekday, cls: signDayType(d) }));
   const out: Rule[] = [];
@@ -193,6 +203,7 @@ export function signRules(reading: SignReading, today: CalDate, fallbackPrice: n
 
 /** The AI could not tell whether an ordinary car may park here. */
 export function signUnsure(reading: SignReading): boolean {
+  if (reading.transcription) return evaluateSign(reading.transcription, { y: 2026, m: 1, d: 5 }).status === "retake";
   return reading.readable && reading.car_allowed === "unclear";
 }
 
@@ -206,7 +217,8 @@ export function cleanNotes(notes: string[]): string[] {
 
 /** The sign's rules that concern this user (for the "what the sign says" list): reservations for others are kept. */
 export function rulesForUser(reading: SignReading, user: SignUser = DEFAULT_SIGN_USER): SignRule[] {
-  return reading.rules.filter((r) => r.kind === "reserved" ? !concerns(r.only_for, user) : concerns(r.only_for, user));
+  const rules = reading.transcription ? displayRules(reading.transcription) : reading.rules;
+  return rules.filter((r) => r.kind === "reserved" ? !concerns(r.only_for, user) : concerns(r.only_for, user));
 }
 
 export type SignVerdict =
@@ -255,4 +267,61 @@ export function combineSignAndCity(sign: Rule[], city: Rule[] | null, now: Local
   if (sameAnswer(cityA, signP)) return { verdict: "agree", assessment: cityA, sign: signP, signBlocks: false };
   const both = assess([...city, ...signPriced], now, lookahead);
   return { verdict: "differ", assessment: both, sign: signP, signBlocks: !signP.allowedNow && cityA.allowedNow };
+}
+
+// ---------------------------------------------------------------- schema v2 helpers
+
+const TOKEN: Record<PlateTime["format"], SignDayToken> = { plain: "weekday", paren: "day_before_red", red: "red" };
+const timeRule = (t: PlateTime) => ({ days: [t.day ?? TOKEN[t.format]] as SignDayToken[], start: t.start, end: t.end });
+const ALWAYS = { days: ["all"] as SignDayToken[], start: "00:00", end: "24:00" };
+
+/** The transcription as the old per-rule list, for the "what the sign says" rows. Display only: answers come from evaluateSign. */
+export function displayRules(tr: SignTranscription): SignRule[] {
+  const groups = groupPlates(tr.plates);
+  if (groups === "orphan") return [];
+  const out: SignRule[] = [];
+  const base = { price_per_hour: null, max_minutes: null };
+  for (const g of groups) {
+    const vehicles = [...new Set(g.plates.flatMap((p) => p.vehicles.filter((v): v is SignVehicle => v !== "okand")))];
+    const except = g.plates.some((p) => p.vehicles_except && p.vehicles.length);
+    const onlyFor = except ? [] : vehicles;
+    const groupTimes = g.plates.filter((p) => p.times.length && !p.fee && !p.max_minutes && !p.vehicles.length).flatMap((p) => p.times);
+    const timesOf = (p: Plate) => (p.times.length ? p.times : groupTimes).map(timeRule);
+    if (g.main === "parkering") {
+      if (vehicles.length && !except) out.push({ kind: "reserved", ...ALWAYS, ...base, only_for: vehicles, text: g.plates.find((p) => p.vehicles.length)!.text });
+      for (const p of g.plates) {
+        const times = timesOf(p).length ? timesOf(p) : [ALWAYS];
+        if (p.fee) for (const t of times) out.push({ kind: "paid", ...t, ...base, price_per_hour: p.price_per_hour, only_for: onlyFor, text: p.text });
+        if (p.max_minutes) for (const t of times) out.push({ kind: "max_duration", ...t, ...base, max_minutes: p.max_minutes, only_for: onlyFor, text: p.text });
+      }
+      continue;
+    }
+    const kind: SignRuleKind = g.main === "stoppforbud" || g.main === "ban_tavla_s" ? "no_stopping" : g.plates.some((p) => /städ|service|gatusop/i.test(p.text)) ? "service" : "no_parking";
+    const times = g.plates.flatMap((p) => p.times).map(timeRule);
+    const text = g.plates.map((p) => p.text).join(" ");
+    for (const t of times.length ? times : [ALWAYS]) out.push({ kind, ...t, ...base, only_for: onlyFor, text });
+  }
+  return out;
+}
+
+/**
+ * A reading with a v2 transcription, with the old fields filled in from the rule engine, so
+ * every screen works the same: a reading the engine cannot use becomes "not readable" with a
+ * concrete retake instruction (never "osäkert"). Old (v1) readings are returned as they are.
+ */
+export function normalizeReading(reading: SignReading, today: CalDate): SignReading {
+  const tr = reading.transcription;
+  if (!tr) return reading;
+  const res = evaluateSign(tr, today);
+  if (res.status === "retake") return { ...reading, readable: false, problem: res.retake ?? null, rules: [], notes: [], plates: tr.plates.map((p) => p.text) };
+  return {
+    ...reading,
+    readable: true,
+    problem: null,
+    plates: tr.plates.filter((p: Plate) => p.type !== "betalinfo").map((p) => p.text),
+    rules: displayRules(tr),
+    notes: res.notes,
+    spot_for: res.reservedFor ?? [],
+    car_allowed: res.reservedFor ? "no" : "yes",
+  };
 }
