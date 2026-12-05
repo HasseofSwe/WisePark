@@ -6,7 +6,7 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { BACKEND, supabase } from "./api";
-import type { SignReading } from "../../packages/core/src/index.ts";
+import { normalizeReading, stockholmDate, type SignReading } from "../../packages/core/src/index.ts";
 
 const MAX_SIDE = 1600;
 
@@ -59,7 +59,10 @@ export async function readSign(photo: { uri: string; width?: number; height?: nu
   } catch {
     return { ok: false, error: "bad_request" };
   }
-  return callPhotoAi<SignReadResponse>("read-sign", { image, lat: place?.lat, lng: place?.lng, fresh });
+  const res = await callPhotoAi<SignReadResponse>("read-sign", { image, lat: place?.lat, lng: place?.lng, fresh });
+  // The rule engine decides: a transcription it cannot use becomes "take a clearer photo".
+  if (res.ok && res.data.reading) res.data.reading = normalizeReading(res.data.reading, stockholmDate(new Date()));
+  return res;
 }
 
 export interface CarCheckResponse {

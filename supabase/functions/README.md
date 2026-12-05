@@ -2,7 +2,7 @@
 
 | Funktion | Vad den gör |
 |---|---|
-| `read-sign` | Läser ett foto av en parkeringsskylt med Claude (Anthropic) och svarar med reglerna som JSON. |
+| `read-sign` | Skriver av ett foto av en parkeringsskylt med Claude (Anthropic), tavla för tavla (schema v2). Appens regelmotor (`packages/core/src/sign-engine.ts`) räknar fram svaret; AI:n bestämmer aldrig om man får stå. |
 | `car-check` | Tittar på ett foto av den parkerade bilen med Claude och säger om den står för nära övergångsställe, korsning eller hållplats, på trottoaren, framför en infart eller åt fel håll. |
 | `_shared/` | Gemensamt för AI-fotofunktioner: inloggning, anrop till Claude, månadstak och cache per plats. |
 

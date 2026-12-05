@@ -75,7 +75,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     placeAt(lat, lng),
   ]);
   const geo = place.street;
-  const pick = pickLtfSegment(fc, lat, lng, accuracy, 30, signUserFor(profile));
+  const pick = pickLtfSegment(fc, lat, lng, accuracy, 30, signUserFor(profile), stockholmDate(new Date()));
   const seg = pick.segment;
   const now = new Date();
   if (!seg && pick.reservedOnly?.length) {

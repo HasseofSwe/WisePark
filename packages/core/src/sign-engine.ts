@@ -178,7 +178,7 @@ const DAY_WD: Record<DayName, Weekday> = { mon: 1, tue: 2, wed: 3, thu: 4, fri: 
 const DAY_SV: Record<DayName, string> = { mon: "måndag", tue: "tisdag", wed: "onsdag", thu: "torsdag", fri: "fredag", sat: "lördag", sun: "söndag" };
 
 /** "8", "08:00", "8.30", "24" -> minutes after midnight, or null. */
-export function clock(s: string): number | null {
+export function plateClock(s: string): number | null {
   const m = /^\s*(\d{1,2})(?:[:.](\d{2}))?\s*$/.exec(s ?? "");
   if (!m) return null;
   const h = Number(m[1]), min = Number(m[2] ?? 0);
@@ -224,7 +224,7 @@ function windows(times: PlateTime[], week: Day[], period: { from: string | null;
     }
     for (const t of times) {
       if (!timeOn(t, d)) continue;
-      const s = clock(t.start)!, e = clock(t.end)!;
+      const s = plateClock(t.start)!, e = plateClock(t.end)!;
       out.push({ days: [d.wd], start: s === e ? 0 : s, end: s === e || e === 1440 ? 1440 : e });
     }
   }
@@ -238,7 +238,7 @@ const two = (m: number) => {
 function whenSv(times: PlateTime[]): string {
   return times
     .map((t) => {
-      const s = clock(t.start)!, e = clock(t.end)!;
+      const s = plateClock(t.start)!, e = plateClock(t.end)!;
       const span = `${two(s)}–${two(e === 1440 ? 1440 : e)}`;
       if (t.day) return `${DAY_SV[t.day]} ${span}`;
       return t.format === "plain" ? `vardagar ${span}` : t.format === "paren" ? `dag före helgdag ${span}` : `sön- och helgdagar ${span}`;
@@ -258,7 +258,7 @@ export function groupPlates(plates: Plate[]): PlateGroup[] | "orphan" {
     if (MAIN.includes(p.type)) out.push({ main: p.type, plates: [p] });
     else if (p.ban_symbol !== "none") out.push({ main: p.ban_symbol === "stoppforbud" ? "ban_tavla_s" : "ban_tavla_p", plates: [p] });
     else if (!out.length) return "orphan";
-    else out[out.length - 1].plates.push(p);
+    else out[out.length - 1]!.plates.push(p);
   }
   return out;
 }
@@ -279,7 +279,7 @@ export function evaluateSign(tr: SignTranscription, today: CalDate, user: SignUs
   if (!relevant.length) return retake(RETAKE.noRule);
   if (relevant.some((p) => !p.legible)) return retake(RETAKE.unreadable);
   if (relevant.some((p) => p.vehicles.includes("okand"))) return retake(RETAKE.symbol);
-  if (relevant.some((p) => p.times.some((t) => clock(t.start) === null || clock(t.end) === null))) return retake(RETAKE.time);
+  if (relevant.some((p) => p.times.some((t) => plateClock(t.start) === null || plateClock(t.end) === null))) return retake(RETAKE.time);
   if (relevant.some((p) => (p.date_from || p.date_to) && (!monthDay(p.date_from) || !monthDay(p.date_to)))) return retake(RETAKE.time);
   const groups = groupPlates(tr.plates);
   if (groups === "orphan") return retake(RETAKE.partial);

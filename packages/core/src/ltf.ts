@@ -217,6 +217,20 @@ export interface LtfPick {
   reservedOnly?: SignVehicle[];
 }
 
+/**
+ * Seasonal regulations: START_MONTH/START_DAY – END_MONTH/END_DAY say when the
+ * regulation is valid (e.g. a motorcycle spot 1 april–30 september). Outside
+ * that period it does not apply. No period: always.
+ */
+export function ltfInSeason(f: LtfFeature, today: CalDate): boolean {
+  const p = f.properties;
+  const sm = num(p.START_MONTH), em = num(p.END_MONTH);
+  if (sm === null || em === null) return true;
+  const sd = num(p.START_DAY) ?? 1, ed = num(p.END_DAY) ?? 31;
+  const k = today.m * 100 + today.d, a = sm * 100 + sd, b = em * 100 + ed;
+  return a <= b ? k >= a && k <= b : k >= a || k <= b;
+}
+
 /** A spot this user may park in. Without a user: ordinary spots only (as before). */
 function usable(f: LtfFeature, user?: SignUser): boolean {
   const kinds = spotKinds(f);
@@ -225,8 +239,8 @@ function usable(f: LtfFeature, user?: SignUser): boolean {
 }
 
 /** Picks the street segment the user is on from a ptillaten/within response. */
-export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accuracyM: number, maxDistanceM = 30, user?: SignUser): LtfPick {
-  const all = (fc.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((a, b) => a.d - b.d);
+export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accuracyM: number, maxDistanceM = 30, user?: SignUser, today?: CalDate): LtfPick {
+  const all = (fc.features ?? []).filter((f) => !today || ltfInSeason(f, today)).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((a, b) => a.d - b.d);
   const near = all.filter(({ f }) => usable(f, user));
   // Only spots for other vehicles within reach (and nothing usable): the user stands on one of them.
   const reach = Math.max(10, Math.min(accuracyM, 20));

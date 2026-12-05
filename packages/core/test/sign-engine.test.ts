@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { evaluateSign, SIGN_TRANSCRIPTION_SCHEMA, inPeriod } from "../src/sign-engine.ts";
+import { combineSignAndCity, displayRules, normalizeReading, rulesForUser, signRules, signUnsure, type SignReading } from "../src/sign-read.ts";
+import { assess, type LocalTime, type Weekday } from "../src/rules.ts";
+import { weekdayOf, type CalDate } from "../src/calendar.ts";
+import { SIGN_TRANSCRIPTION_SCHEMA as FN_SCHEMA } from "../../../supabase/functions/_shared/sign-schema.ts";
+import { CASES, CAR, LORRY } from "./sign-bank/cases.ts";
+
+function parseAt(at: string): { date: CalDate; now: LocalTime } {
+  const [y, m, day, h, min] = (at.match(/\d+/g) ?? []).map(Number) as [number, number, number, number, number];
+  const date = { y, m, d: day };
+  return { date, now: { weekday: weekdayOf(date) as Weekday, minute: h * 60 + min } };
+}
+
+describe("sign bank (facit)", () => {
+  for (const c of CASES) {
+    describe(`${c.id}: ${c.title}`, () => {
+      if (c.photo) it("has its photo", () => expect(existsSync(fileURLToPath(new URL(`./sign-bank/${c.photo}`, import.meta.url)))).toBe(true));
+      if (c.retake) {
+        it("asks for a new photo, never an answer", () => {
+          const r = evaluateSign(c.transcription, { y: 2026, m: 12, d: 8 });
+          expect(r.status).toBe("retake");
+          expect(r.rules).toEqual([]);
+          expect(r.retake).toMatch(/\S/);
+          expect(r.retake).not.toMatch(/osäker|läs skylten/i);
+        });
+        return;
+      }
+      if (c.notes) it("notes", () => expect(evaluateSign(c.transcription, { y: 2026, m: 12, d: 8 }).notes).toEqual(c.notes));
+      for (const k of c.checks) {
+        const who = k.user ? `${k.user.vehicle}${k.user.permits?.length ? "+" + k.user.permits.join(",") : ""}` : "personbil";
+        it(`${k.at} ${who}`, () => {
+          const { date, now } = parseAt(k.at);
+          const r = evaluateSign(c.transcription, date, k.user ?? CAR);
+          expect(r.status).toBe("ok");
+          const a = assess(r.rules, now, 7 * 24 * 60);
+          if (k.allowed !== undefined) expect(a.allowedNow, "allowed").toBe(k.allowed);
+          if (k.paid !== undefined) expect(a.paidNow, "paid").toBe(k.paid);
+          if (k.deadline !== undefined) expect(a.minutesUntilDeadline, "deadline").toBe(k.deadline);
+          if (k.blockedUntil !== undefined) expect(a.blockedUntil, "blockedUntil").toBe(k.blockedUntil);
+          if (k.paidUntil !== undefined) expect(a.paidUntil, "paidUntil").toBe(k.paidUntil);
+          if (k.reason) expect(a.blockers.join(" | ")).toContain(k.reason);
+        });
+      }
+    });
+  }
+});
+
+describe("never green on doubt", () => {
+  it("every retake case: signRules gives nothing and signUnsure is true", () => {
+    for (const c of CASES.filter((x) => x.retake)) {
+      const reading: SignReading = { readable: true, problem: null, plates: [], rules: [], notes: [], transcription: c.transcription };
+      expect(signRules(reading, { y: 2026, m: 12, d: 8 })).toEqual([]);
+      expect(signUnsure(reading) || !normalizeReading(reading, { y: 2026, m: 12, d: 8 }).readable).toBe(true);
+    }
+  });
+
+  it("the lorry sign with the city saying 'free' still says no for a car (sign wins)", () => {
+    const reading: SignReading = { readable: true, problem: null, plates: [], rules: [], notes: [], transcription: CASES[0]!.transcription };
+    const { date, now } = parseAt("2026-12-05 13:09");
+    const comb = combineSignAndCity(signRules(reading, date, null, CAR), [], now);
+    expect(comb.assessment.allowedNow).toBe(false);
+  });
+});
+
+describe("normalizeReading / displayRules (v2 -> old fields for the screens)", () => {
+  const reading: SignReading = { readable: true, problem: null, plates: [], rules: [], notes: [], spot_for: [], car_allowed: "unclear", transcription: CASES[0]!.transcription };
+  it("lorry sign: readable, reserved for lorries, car not allowed", () => {
+    const n = normalizeReading(reading, { y: 2026, m: 12, d: 5 });
+    expect(n.readable).toBe(true);
+    expect(n.spot_for).toEqual(["lastbil"]);
+    expect(n.car_allowed).toBe("no");
+    expect(n.plates).not.toContain("Betala via Betala P eller i p-automat");
+    expect(signUnsure(n)).toBe(false);
+  });
+  it("rows shown to a car: the reservation and the Friday ban, not the lorry fee", () => {
+    const rows = rulesForUser(reading, CAR);
+    expect(rows.map((r) => r.kind).sort()).toEqual(["no_parking", "reserved"]);
+    expect(rows.find((r) => r.kind === "no_parking")!.days).toEqual(["fri"]);
+  });
+  it("rows shown to a lorry: fee, limit and ban", () => {
+    const kinds = rulesForUser(reading, LORRY).map((r) => r.kind);
+    expect(kinds).toContain("paid");
+    expect(kinds).toContain("max_duration");
+    expect(kinds).toContain("no_parking");
+  });
+  it("displayRules keeps the parenthesis times as day before red day", () => {
+    expect(displayRules(CASES[1]!.transcription).map((r) => r.days[0])).toEqual(["weekday", "day_before_red"]);
+  });
+  it("unusable transcription becomes a concrete retake message", () => {
+    const bad = CASES.find((c) => c.id === "R2-otydlig-tavla")!;
+    const n = normalizeReading({ ...reading, transcription: bad.transcription }, { y: 2026, m: 12, d: 8 });
+    expect(n.readable).toBe(false);
+    expect(n.problem).toMatch(/tydligare bild/);
+  });
+});
+
+describe("helpers", () => {
+  it("inPeriod wraps the new year", () => {
+    expect(inPeriod({ y: 2026, m: 12, d: 9 }, "11-01", "05-15")).toBe(true);
+    expect(inPeriod({ y: 2026, m: 7, d: 1 }, "11-01", "05-15")).toBe(false);
+    expect(inPeriod({ y: 2026, m: 7, d: 1 }, null, null)).toBe(true);
+  });
+  it("Edge Function schema copy matches core", () => expect(FN_SCHEMA).toEqual(SIGN_TRANSCRIPTION_SCHEMA));
+});
