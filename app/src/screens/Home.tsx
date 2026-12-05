@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import * as Location from "expo-location";
 import Svg, { Circle, Path } from "react-native-svg";
 import { signDayType, seasonalWarnings, stockholmDate } from "../../../packages/core/src/index.ts";
 import { answerFor, whenText } from "../answer";
@@ -8,7 +7,7 @@ import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
 import { AnswerBox, Btn, C, Chip, LinkBtn, MenuButton, RoundBtn, T } from "../ui/kit";
-import { s as inputStyle } from "./styles";
+import { AddressSearch } from "../ui/AddressSearch";
 import { SpacingCard } from "../ui/SpacingCard";
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
@@ -36,25 +35,11 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const [picking, setPicking] = useState(false);
   const [pickCenter, setPickCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [pickNow, setPickNow] = useState<{ lat: number; lng: number } | null>(null);
-  const [query, setQuery] = useState("");
-  const [notFound, setNotFound] = useState(false);
   const startPicking = () => {
     const c = ctl.here?.fix ?? STOCKHOLM;
     setPickCenter({ lat: c.lat, lng: c.lng });
     setPickNow({ lat: c.lat, lng: c.lng });
-    setNotFound(false);
     setPicking(true);
-  };
-  const search = async () => {
-    setNotFound(false);
-    try {
-      const [r] = await Location.geocodeAsync(/stockholm/i.test(query) ? query : `${query}, Stockholm`);
-      if (!r) return setNotFound(true);
-      setPickCenter({ lat: r.latitude, lng: r.longitude });
-      setPickNow({ lat: r.latitude, lng: r.longitude });
-    } catch {
-      setNotFound(true);
-    }
   };
   const today = stockholmDate(new Date());
   const day = signDayType(today);
@@ -117,13 +102,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
           <>
             <Text style={T.h1}>{t("pick.title")}</Text>
             <Text style={[T.mut, { marginTop: 2 }]}>{t("pick.hint")}</Text>
-            {Platform.OS !== "web" && (
-              <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
-                <TextInput style={[inputStyle.input, { flex: 1 }]} placeholder={t("pick.placeholder")} value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search" />
-                <Pressable onPress={search} style={s.searchBtn} accessibilityRole="button"><Text style={{ color: C.blue, fontWeight: "800" }}>{t("pick.search")}</Text></Pressable>
-              </View>
-            )}
-            {notFound && <Text style={[T.small, { color: C.red, marginTop: 6 }]}>{t("pick.notFound")}</Text>}
+            <AddressSearch style={{ marginTop: 10 }} near={ctl.here?.fix} onFound={(lat, lng) => { setPickCenter({ lat, lng }); setPickNow({ lat, lng }); }} />
             <Btn label={t("pick.choose")} variant="yellow" onPress={() => { const c = pickNow ?? pickCenter; setPicking(false); if (c) ctl.setManualPlace(c.lat, c.lng); }} />
             <LinkBtn label={t("common.cancel")} onPress={() => setPicking(false)} />
           </>
@@ -187,6 +166,5 @@ const s = StyleSheet.create({
   pillDot: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   fabs: { alignItems: "flex-end", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
   sheet: { backgroundColor: "#fff", borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 18, shadowColor: C.navy, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
-  searchBtn: { paddingHorizontal: 14, justifyContent: "center", borderRadius: 14, borderWidth: 2, borderColor: C.blue },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: "#d5dce6", alignSelf: "center", marginBottom: 10 },
 });

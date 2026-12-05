@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import * as Location from "expo-location";
 import Svg, { Circle, Path } from "react-native-svg";
 import { nextPlaceBan, type PlaceRule, type Weekday } from "../../../packages/core/src/index.ts";
 import { placeInfoAt } from "../api";
@@ -9,6 +8,7 @@ import type { Ctl } from "../ctl";
 import { banTimeText, banWeek, dayShort, hourText, ruleText } from "../place-text";
 import { newId, type Place } from "../store";
 import { Map } from "../ui/Map";
+import { AddressSearch } from "../ui/AddressSearch";
 import { AnswerBox, Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, Sheet, T, Toggle, TopBar } from "../ui/kit";
 import { s as inputStyle } from "./styles";
 
@@ -104,29 +104,10 @@ function Pick({ ctl, onBack, onPick }: { ctl: Ctl; onBack: () => void; onPick: (
   const start = ctl.here?.fix ?? STOCKHOLM;
   const [center, setCenter] = useState({ lat: start.lat, lng: start.lng });
   const [now, setNow] = useState({ lat: start.lat, lng: start.lng });
-  const [query, setQuery] = useState("");
-  const [notFound, setNotFound] = useState(false);
-  const search = async () => {
-    setNotFound(false);
-    try {
-      const [r] = await Location.geocodeAsync(/stockholm/i.test(query) ? query : `${query}, Stockholm`);
-      if (!r) return setNotFound(true);
-      setCenter({ lat: r.latitude, lng: r.longitude });
-      setNow({ lat: r.latitude, lng: r.longitude });
-    } catch {
-      setNotFound(true);
-    }
-  };
   return (
     <View style={{ flex: 1 }}>
       <TopBar title={t("pl.newTitle")} onBack={onBack} />
-      {Platform.OS !== "web" && (
-        <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 18, paddingBottom: 8 }}>
-          <TextInput style={[inputStyle.input, { flex: 1 }]} placeholder={t("pick.placeholder")} value={query} onChangeText={setQuery} onSubmitEditing={search} returnKeyType="search" />
-          <Pressable onPress={search} style={st.searchBtn} accessibilityRole="button"><Text style={{ color: C.blue, fontWeight: "800" }}>{t("pick.search")}</Text></Pressable>
-        </View>
-      )}
-      {notFound && <Text style={[T.small, { color: C.red, paddingHorizontal: 18 }]}>{t("pick.notFound")}</Text>}
+      <AddressSearch style={{ paddingHorizontal: 18, paddingBottom: 8 }} near={ctl.here?.fix} onFound={(lat, lng) => { setCenter({ lat, lng }); setNow({ lat, lng }); }} />
       <View style={{ flex: 1 }}>
         <Map points={[]} center={center} onMove={setNow} />
         <CenterPin />
@@ -269,6 +250,5 @@ const st = StyleSheet.create({
   stepper: { flexDirection: "row", alignItems: "center", borderWidth: 2, borderColor: "#dbe2ec", borderRadius: 12, backgroundColor: "#fff" },
   stepBtn: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
   stepTxt: { fontSize: 22, fontWeight: "800", color: C.blue },
-  searchBtn: { paddingHorizontal: 14, justifyContent: "center", borderRadius: 14, borderWidth: 2, borderColor: C.blue },
   sheet: { backgroundColor: "#fff", borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, paddingTop: 14 },
 });
