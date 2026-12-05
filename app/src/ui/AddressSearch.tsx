@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import * as Location from "expo-location";
-import { parsePhoton, photonUrl, shouldSuggest, SUGGEST_DEBOUNCE_MS, type AddressSuggestion } from "../../../packages/core/src/index.ts";
+import { shouldSuggest, SUGGEST_DEBOUNCE_MS, type AddressSuggestion } from "../../../packages/core/src/index.ts";
+import { suggestAddresses } from "../address-api";
 import { useT } from "../i18n";
 import { C, T } from "./kit";
 import { s as inputStyle } from "../screens/styles";
@@ -20,24 +21,22 @@ export function AddressSearch({ near, onFound, style }: {
   const [list, setList] = useState<AddressSuggestion[]>([]);
   const [busy, setBusy] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
   const picked = useRef<string | null>(null);
   const seq = useRef(0);
 
   useEffect(() => {
     setNotFound(false);
+    setFailed(null);
     if (!shouldSuggest(query) || query === picked.current) { setList([]); setBusy(false); return; }
     const my = ++seq.current;
     setBusy(true);
     const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(photonUrl(query, near ?? undefined));
-        const items = res.ok ? parsePhoton(await res.json(), 4) : [];
-        if (my === seq.current) setList(items);
-      } catch {
-        if (my === seq.current) setList([]);
-      } finally {
-        if (my === seq.current) setBusy(false);
-      }
+      const r = await suggestAddresses(query, near ?? undefined);
+      if (my !== seq.current) return;
+      setList(r.items);
+      setFailed(r.items.length ? null : r.error ?? "none");
+      setBusy(false);
     }, SUGGEST_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [query]);
@@ -97,6 +96,11 @@ export function AddressSearch({ near, onFound, style }: {
             </Pressable>
           ))}
         </View>
+      )}
+      {!busy && failed && !notFound && (
+        <Text style={[T.small, { marginTop: 6 }]}>
+          {failed === "none" ? t("pick.noSuggest") : `${t("pick.suggestFailed")} (${failed})`}
+        </Text>
       )}
       {notFound && <Text style={[T.small, { color: C.red, marginTop: 6 }]}>{t("pick.notFound")}</Text>}
     </View>

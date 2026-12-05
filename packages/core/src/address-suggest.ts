@@ -27,7 +27,7 @@ export function shouldSuggest(query: string): boolean {
 }
 
 export function photonUrl(query: string, near?: { lat: number; lng: number }, limit = 5): string {
-  const p = new URLSearchParams({ q: query.trim(), limit: String(limit * 2), bbox: STOCKHOLM_BBOX, lang: "default" });
+  const p = new URLSearchParams({ q: query.trim(), limit: String(limit * 2), bbox: STOCKHOLM_BBOX });
   const c = near ?? { lat: 59.3293, lng: 18.0686 };
   p.set("lat", c.lat.toFixed(5));
   p.set("lon", c.lng.toFixed(5));
