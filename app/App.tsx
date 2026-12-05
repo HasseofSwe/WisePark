@@ -30,6 +30,10 @@ import { OperatorPicker } from "./src/screens/Operator";
 import { Sign } from "./src/screens/Sign";
 import { Onboarding } from "./src/screens/Onboarding";
 import { keepPhoto } from "./src/photos";
+import { checkSpacing } from "./src/spacing";
+import { Spacing } from "./src/screens/Spacing";
+import { Measure } from "./src/screens/Measure";
+import type { HazardKind } from "../packages/core/src/index.ts";
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = (Math.random() * 16) | 0;
@@ -61,7 +65,25 @@ export default function App() {
   const [here, setHere] = useState<Ctl["here"]>(null);
   const [hereStatus, setHereStatus] = useState<Ctl["hereStatus"]>("idle");
   const [parkCheck, setParkCheck] = useState<Ctl["parkCheck"]>(null);
+  const parkCheckRef = useRef<Ctl["parkCheck"]>(null);
+  parkCheckRef.current = parkCheck;
   const [bgRunning, setBgRunning] = useState(false);
+  const [spacing, setSpacing] = useState<Ctl["spacing"]>({ status: "idle", check: null });
+  const [measureKind, setMeasureKind] = useState<HazardKind>("crossing");
+  const spacingFor = useRef("");
+  /** Distance to crossings etc. Runs beside the rule check, never blocks it. */
+  const runSpacing = useCallback(async (lat: number, lng: number, force = false) => {
+    const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    if (!force && spacingFor.current === key) return;
+    spacingFor.current = key;
+    setSpacing({ status: "checking", check: null });
+    try {
+      const check = await checkSpacing(lat, lng);
+      if (spacingFor.current === key) setSpacing({ status: "done", check });
+    } catch {
+      if (spacingFor.current === key) setSpacing({ status: "error", check: null });
+    }
+  }, []);
   /** After picking an operator from the zone screen, continue to pay. */
   const payAfterPick = useRef(false);
 
@@ -174,6 +196,7 @@ export default function App() {
     try {
       const f = manualFix.current ?? (await currentFix(true));
       if (f === "denied") throw new Error(t("err.location"));
+      runSpacing(f.lat, f.lng);
       const check = await checkLocation(f.lat, f.lng, f.accuracy);
       setParkCheck({ fix: f, check });
       setHere({ fix: f, check });
@@ -184,7 +207,21 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [t]);
+  }, [t, runSpacing]);
+
+  // During parking: keep the distance check for where the car stands (also after a restart).
+  useEffect(() => {
+    const p = st.active?.parkedAt;
+    if (loaded && p) runSpacing(p.lat, p.lng);
+  }, [loaded, st.active?.parkedAt?.lat, st.active?.parkedAt?.lng, runSpacing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const recheckSpacing = useCallback(async () => {
+    const p = latest.current.st.active?.parkedAt ?? parkCheckRef.current?.fix ?? manualFix.current ?? null;
+    if (p) return runSpacing(p.lat, p.lng, true);
+    const f = await currentFix(true).catch(() => "denied" as const);
+    if (f === "denied") return setSpacing({ status: "error", check: null });
+    await runSpacing(f.lat, f.lng, true);
+  }, [runSpacing]);
 
   const openOperator = useCallback(async (zone: string | null, op: Operator | null = latest.current.operator) => {
     if (!op) return setOverlay("operator");
@@ -453,7 +490,7 @@ export default function App() {
         return true;
       }
       if (overlay) {
-        setOverlay(parkCheck && overlay === "operator" ? "zone" : null);
+        setOverlay(parkCheck && overlay === "operator" ? "zone" : overlay === "measure" ? "spacing" : null);
         return true;
       }
       if (tab !== "home") {
@@ -491,6 +528,7 @@ export default function App() {
 
   const ctl: Ctl = {
     st, operator, busy, error, message, here, hereStatus, parkCheck, bgRunning,
+    spacing, recheckSpacing, measureKind, setMeasureKind,
     extend, setManualPlace, manualPlace: manual,
     update, go: setOverlay, openMenu: () => setMenuOpen(true), showTab: (x) => { setOverlay(null); setTab(x); }, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
     simulateDeparture, stillParked, addPlaceHere, setPlace, startPDisc, deleteAll, addSignPhoto,
@@ -519,6 +557,8 @@ export default function App() {
     : overlay === "pdisc" ? <PDisc ctl={ctl} />
     : overlay === "season" ? <Seasonal ctl={ctl} />
     : overlay === "operator" ? <OperatorPicker ctl={ctl} />
+    : overlay === "spacing" ? <Spacing ctl={ctl} />
+    : overlay === "measure" ? <Measure ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
     : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />

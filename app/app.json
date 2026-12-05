@@ -20,7 +20,8 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "WisePark använder din plats i bakgrunden för att påminna dig om att stoppa parkeringen när du kör iväg och för att känna av när du har parkerat.",
         "UIBackgroundModes": [
           "location"
-        ]
+        ],
+        "NSCameraUsageDescription": "WisePark använder kameran för att fota parkeringsskyltar och mäta avståndet från bilen till övergångsställen och korsningar."
       }
     },
     "android": {
@@ -36,7 +37,8 @@
         "ACCESS_BACKGROUND_LOCATION",
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_LOCATION",
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "CAMERA"
       ]
     },
     "plugins": [
@@ -51,7 +53,22 @@
       ],
       "expo-notifications",
       "expo-localization",
-      "expo-task-manager"
+      "expo-task-manager",
+      [
+        "@reactvision/react-viro",
+        {
+          "provider": "none",
+          "telemetry": false,
+          "android": {
+            "xRMode": [
+              "AR"
+            ]
+          },
+          "ios": {
+            "cameraUsagePermission": "WisePark använder kameran för att mäta avståndet från bilen till övergångsställen och korsningar."
+          }
+        }
+      ]
     ],
     "web": {
       "output": "single",

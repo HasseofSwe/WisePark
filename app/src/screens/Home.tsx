@@ -9,6 +9,7 @@ import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
 import { AnswerBox, Btn, C, Chip, LinkBtn, MenuButton, RoundBtn, T } from "../ui/kit";
 import { s as inputStyle } from "./styles";
+import { SpacingCard } from "../ui/SpacingCard";
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
 
@@ -138,6 +139,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
             ) : (
               <AnswerBox tone="ok" label={t("status.watching")} big={t("ans.noLimit")} sub={t("home.watching")} style={{ marginTop: 8 }} />
             )}
+            {!act.departed && <SpacingCard ctl={ctl} compact />}
             <Btn label={t("home.showActive")} variant="yellow" onPress={() => ctl.showTab("active")} />
           </>
         ) : (

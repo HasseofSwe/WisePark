@@ -1,9 +1,10 @@
-import type { Operator } from "../../packages/core/src/index.ts";
+import type { HazardKind, Operator } from "../../packages/core/src/index.ts";
+import type { SpacingCheck } from "./spacing";
 import type { CheckResult } from "./api";
 import type { AppState, Place } from "./store";
 
 export type Fix = { lat: number; lng: number; accuracy: number };
-export type Overlay = "zone" | "pdisc" | "season" | "operator" | null;
+export type Overlay = "zone" | "pdisc" | "season" | "operator" | "spacing" | "measure" | null;
 
 /** What screens can read and do. Implemented in App.tsx. */
 export interface Ctl {
@@ -18,6 +19,12 @@ export interface Ctl {
   /** Check shown on the zone screen (after "Jag har parkerat"). */
   parkCheck: { fix: Fix; check: CheckResult } | null;
   bgRunning: boolean;
+  /** Distance to crossings, junctions and bus stops where the car is. */
+  spacing: { status: "idle" | "checking" | "done" | "error"; check: SpacingCheck | null };
+  recheckSpacing: () => Promise<void>;
+  /** What the camera measures to. */
+  measureKind: HazardKind;
+  setMeasureKind: (k: HazardKind) => void;
   update: (patch: Partial<AppState>) => void;
   go: (o: Overlay) => void;
   openMenu: () => void;

@@ -8,6 +8,7 @@ const MAIN: Item[] = [
   { icon: "clock", label: "menu.active", tab: "active" },
   { icon: "camera", label: "menu.sign", tab: "sign" },
   { icon: "bookmark", label: "menu.places", tab: "places" },
+  { icon: "ruler", label: "menu.spacing", overlay: "spacing" },
   { icon: "disc", label: "menu.pdisc", overlay: "pdisc" },
   { icon: "season", label: "menu.season", overlay: "season" },
 ];
