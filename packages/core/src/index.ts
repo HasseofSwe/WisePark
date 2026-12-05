@@ -13,3 +13,4 @@ export * from "./park-detect.ts";
 export * from "./ltf.ts";
 export * from "./account-sync.ts";
 export * from "./area.ts";
+export * from "./sign-read.ts";
