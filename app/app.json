@@ -82,6 +82,12 @@
     },
     "experiments": {
       "baseUrl": "/app"
+    },
+    "owner": "wisepark",
+    "extra": {
+      "eas": {
+        "projectId": "5838456b-b6f9-4bc3-b105-acbfad4321c6"
+      }
     }
   }
 }
