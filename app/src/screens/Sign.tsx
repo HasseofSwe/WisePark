@@ -156,13 +156,24 @@ export function Sign({ ctl }: { ctl: Ctl }) {
         </>
       );
     } else {
-      // Sign reading not available (no key yet, offline, monthly cap): the city's answer as before.
+      // The photo was taken but could not be read (offline, server error, monthly cap). Never "Fota skylten" here:
+      // say why and offer "Försök igen". The city's answer is shown only when it is a real answer.
+      const err = ai.ok ? "ai_failed" : ai.error;
+      const why = err === "quota" ? t("sign.failQuota") : err === "offline" ? t("sign.failOffline") : t("sign.failServer");
+      const detail = !ai.ok && ai.detail ? ai.detail : null;
       body = (
-        <Card>
-          <Text style={[T.small, { marginBottom: 8 }]}>{ai.ok ? "" : ai.error === "quota" ? t("sign.quota") : t("sign.failed")}</Text>
-          <AnswerBox tone={city.tone} label={city.label} big={city.big} sub={city.sub} />
-          {!ctl.st.active && chk?.assessment?.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />}
-        </Card>
+        <>
+          <AnswerBox tone="warn" label={t("sign.failLabel")} big={err === "quota" ? t("sign.failQuotaBig") : t("sign.failBig")} sub={why} style={{ marginBottom: 12 }} />
+          {err !== "quota" && <Btn label={t("sign.tryAgain")} variant="yellow" onPress={() => read(shot, true)} />}
+          {detail && <Text style={[T.small, { textAlign: "center", marginTop: 8 }]}>{t("sign.failCode", { code: detail.slice(0, 80) })}</Text>}
+          {chk?.assessment && (
+            <Card style={{ marginTop: 12 }}>
+              <Text style={[T.small, { fontWeight: "700", marginBottom: 6 }]}>{t("sign.cityAnswer")}</Text>
+              <AnswerBox tone={city.tone} label={city.label} big={city.big} sub={city.sub} />
+              {!ctl.st.active && chk.assessment.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />}
+            </Card>
+          )}
+        </>
       );
     }
 

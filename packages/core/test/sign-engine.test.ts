@@ -104,4 +104,25 @@ describe("helpers", () => {
     expect(inPeriod({ y: 2026, m: 7, d: 1 }, null, null)).toBe(true);
   });
   it("Edge Function schema copy matches core", () => expect(FN_SCHEMA).toEqual(SIGN_TRANSCRIPTION_SCHEMA));
+  it("schema keeps to what structured outputs accept: no null inside enum, no nullable enum", () => {
+    const walk = (n: unknown): void => {
+      if (!n || typeof n !== "object") return;
+      const o = n as Record<string, unknown>;
+      if (Array.isArray(o.enum)) {
+        expect(o.enum.includes(null)).toBe(false);
+        expect(Array.isArray(o.type)).toBe(false);
+      }
+      if (o.type === "object") expect(o.additionalProperties).toBe(false);
+      Object.values(o).forEach(walk);
+    };
+    walk(SIGN_TRANSCRIPTION_SCHEMA);
+  });
+  it('day "none" means no named weekday', () => {
+    const tr = { readable: true, problem: null, complete: true, plates: [
+      { type: "parkeringsforbud", ban_symbol: "none", vehicles: [], vehicles_except: false, max_minutes: null, fee: false, price_per_hour: null, times: [{ format: "plain", day: "none", start: "08:00", end: "18:00" }], date_from: null, date_to: null, boende_area: null, legible: true, text: "8–18" },
+    ] } as const;
+    const r = evaluateSign(tr as never, { y: 2026, m: 12, d: 8 });
+    expect(assess(r.rules, { weekday: 2, minute: 600 }).allowedNow).toBe(false);
+    expect(assess(r.rules, { weekday: 7, minute: 600 }).allowedNow).toBe(true);
+  });
 });
