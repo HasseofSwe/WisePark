@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Platform, Text, View } from "react-native";
-import { reminderPlan } from "../../../packages/core/src/index.ts";
+import { minutesUntilClock, reminderPlan, stockholmLocalTime } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote, priceText, whenText } from "../answer";
 import { userProfile } from "../store";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Screen, Segmented, Sheet, SumRow, T, TopBar } from "../ui/kit";
 import { SpacingCard } from "../ui/SpacingCard";
+import { TimeField } from "../ui/TimeField";
+import { HelpButton } from "../ui/Help";
 
 const PAYMENTS_ENABLED = Platform.OS !== "web";
 
@@ -15,6 +17,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const [confirming, setConfirming] = useState<null | "pay" | "watch" | "demo">(null);
   const [dur, setDur] = useState<string>("max");
+  const [until, setUntil] = useState<number | null>(null);
   const pc = ctl.parkCheck;
   const a = pc?.check.assessment ?? null;
   const street = pc?.check.streetName ?? "";
@@ -26,7 +29,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
   const demoRules = pc.check.source === "demo";
   if (!a)
     return (
-      <Screen top={<TopBar title={street || t("ans.unsure")} onBack={back} />}>
+      <Screen top={<TopBar title={street || t("ans.unsure")} onBack={back} right={<HelpButton topic="zone" />} />}>
         <Card>
           <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
           <Text style={[T.mut, { marginTop: 10 }]}>{t("zone.uncertainBody")}</Text>
@@ -43,12 +46,17 @@ export function Zone({ ctl }: { ctl: Ctl }) {
   const open = (m: "pay" | "watch" | "demo") => { setDur(a.paidNow && durOptions.includes(60) ? "60" : "max"); setConfirming(m); };
   const pay = () => (op ? open("pay") : ctl.go("operator"));
   const watch = () => open("watch");
-  const endPreview = dur === "max" ? (a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null) : now + Number(dur) * 60_000;
+  const nowLocal = stockholmLocalTime(new Date(now)).minute;
+  const customRaw = until === null ? null : minutesUntilClock(nowLocal, until);
+  const customOver = customRaw !== null && a.minutesUntilDeadline !== null && customRaw > a.minutesUntilDeadline;
+  const customMin = customRaw === null ? null : customOver ? a.minutesUntilDeadline : customRaw;
+  const minutesChosen = dur === "max" ? null : dur === "custom" ? customMin : Number(dur);
+  const endPreview = dur === "custom" ? (customMin !== null ? now + customMin * 60_000 : null) : dur === "max" ? (a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null) : now + Number(dur) * 60_000;
   const plate = ctl.st.selectedPlate ?? "";
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen top={<TopBar title={street} onBack={back} />}>
+      <Screen top={<TopBar title={street} onBack={back} right={<HelpButton topic="zone" />} />}>
         <Card>
           <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
             {a.zoneCode && <Chip label={a.zoneCode} />}
@@ -85,10 +93,17 @@ export function Zone({ ctl }: { ctl: Ctl }) {
           <Text style={[T.h1, { marginBottom: 6 }]}>{t("conf.title")}</Text>
           <SumRow first label={t("conf.car")} value={plate.replace(/^([A-Z]{3})(.+)$/, "$1 $2")} />
           <SumRow label={t("conf.place")} value={`${street}${a.zoneCode ? ` · ${a.zoneCode}` : ""}`} />
-          {durOptions.length > 0 && (
+          {(durOptions.length > 0 || a.minutesUntilDeadline === null || a.minutesUntilDeadline > 15) && (
             <View style={{ paddingVertical: 10, gap: 6, borderTopWidth: 1, borderTopColor: C.line }}>
               <Text style={T.mut}>{t("conf.howLong")}</Text>
-              <Segmented options={[...durOptions.map((m) => ({ id: String(m), label: `${m / 60} ${lang === "sv" ? "tim" : "h"}` })), { id: "max", label: t("conf.max") }]} value={dur} onChange={setDur} />
+              <Segmented options={[...durOptions.map((m) => ({ id: String(m), label: `${m / 60} ${lang === "sv" ? "tim" : "h"}` })), { id: "max", label: t("conf.max") }, { id: "custom", label: t("conf.custom") }]} value={dur} onChange={setDur} />
+              {dur === "custom" && (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 }}>
+                  <Text style={T.body}>{t("conf.untilLabel")}</Text>
+                  <TimeField value={until} onChange={setUntil} />
+                  {customOver && <Text style={[T.small, { color: C.red, flexShrink: 1 }]}>{t("conf.customCapped")}</Text>}
+                </View>
+              )}
             </View>
           )}
           <SumRow label={dur === "max" ? t("conf.moveBy") : t("conf.parkedUntil")} value={endPreview !== null ? whenText(lang, t, endPreview, now) : t("conf.noLimit")} red={dur === "max" && endPreview !== null} />
@@ -99,11 +114,11 @@ export function Zone({ ctl }: { ctl: Ctl }) {
           <Btn
             label={confirming === "pay" && op ? t("conf.startPay", { app: op.name }) : t("conf.startWatch")}
             variant="yellow"
-            disabled={ctl.busy}
+            disabled={ctl.busy || (dur === "custom" && customMin === null)}
             onPress={() => {
               const mode = confirming;
               setConfirming(null);
-              ctl.confirm({ pay: mode === "demo", openOperator: mode === "pay", minutes: dur === "max" ? null : Number(dur) });
+              ctl.confirm({ pay: mode === "demo", openOperator: mode === "pay", minutes: minutesChosen });
             }}
           />
           <LinkBtn label={t("conf.change")} onPress={() => setConfirming(null)} />

@@ -4,6 +4,7 @@ import { clock, pDisc } from "../../../packages/core/src/index.ts";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Btn, C, Card, Screen, Segmented, T, TopBar } from "../ui/kit";
+import { HelpButton } from "../ui/Help";
 
 const OPTIONS = [30, 60, 120, 180, 240];
 
@@ -17,7 +18,7 @@ export function PDisc({ ctl }: { ctl: Ctl }) {
   const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
   return (
-    <Screen top={<TopBar title={t("pdisc.title")} onBack={() => ctl.go(null)} />}>
+    <Screen top={<TopBar title={t("pdisc.title")} onBack={() => ctl.go(null)} right={<HelpButton topic="pdisc" />} />}>
       <Card>
         <Text style={T.h3}>{t("pdisc.max")}</Text>
         <Segmented options={OPTIONS.map((m) => ({ id: String(m), label: label(m) }))} value={String(max)} onChange={(v) => setMax(Number(v))} />

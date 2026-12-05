@@ -3,6 +3,7 @@ import { useT, type Key } from "../i18n";
 import type { Ctl } from "../ctl";
 import { StudVoiceRows } from "../ui/StudVoice";
 import { Card, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
+import { HelpButton } from "../ui/Help";
 
 const ROWS: ["parked" | "soon" | "move" | "departure" | "pdisc" | "seasonal", Key, Key][] = [
   ["parked", "notif.parked", "notif.parkedSub"],
@@ -18,7 +19,7 @@ export function Notif({ ctl }: { ctl: Ctl }) {
   const { t } = useT();
   const n = ctl.st.notif;
   return (
-    <Screen top={<TopBar title={t("notif.title")} onBack={() => ctl.showTab("home")} />}>
+    <Screen top={<TopBar title={t("notif.title")} onBack={() => ctl.showTab("home")} right={<HelpButton topic="notif" />} />}>
       <Card>
         {ROWS.map(([key, title, sub], i) => (
           <View key={key}>

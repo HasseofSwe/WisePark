@@ -10,6 +10,7 @@ import { Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, T, Toggle, 
 import { PLACEHOLDER, s as inputStyle } from "./styles";
 import { VehicleForm, vehicleSummary } from "../ui/VehicleForm";
 import type { Car } from "../store";
+import { HelpButton } from "../ui/Help";
 
 export function Account({ ctl }: { ctl: Ctl }) {
   const { t, lang, setLang } = useT();
@@ -84,7 +85,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
   }
 
   return (
-    <Screen top={<TopBar title={t("account.title")} onBack={() => ctl.showTab("home")} />}>
+    <Screen top={<TopBar title={t("account.title")} onBack={() => ctl.showTab("home")} right={<HelpButton topic="account" />} />}>
       {!BACKEND ? null : st.email ? (
         <Card>
           <Row first>

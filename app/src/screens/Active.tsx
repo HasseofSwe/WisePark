@@ -6,6 +6,7 @@ import { duration, reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Ring, Screen, Segmented, Sheet, T, TopBar } from "../ui/kit";
 import { SpacingCard } from "../ui/SpacingCard";
+import { HelpButton } from "../ui/Help";
 
 /** Countdown: "2:05:09", or "5 d 3 tim" when more than a day is left. */
 function hms(ms: number, lang: "sv" | "en" = "sv") {
@@ -33,7 +34,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
   const loc = lang === "sv" ? "sv-SE" : "en-GB";
   const hm = (ms: number) => new Date(ms).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
   const home = () => ctl.showTab("home");
-  const top = <TopBar title={t("active.title")} onBack={home} />;
+  const top = <TopBar title={t("active.title")} onBack={home} right={<HelpButton topic="active" />} />;
   const stopAndHome = async () => { setEnding(false); await ctl.stop(); home(); };
   const end_ = () => (a && !a.paid && op ? setEnding(true) : stopAndHome());
 

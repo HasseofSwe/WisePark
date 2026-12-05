@@ -5,12 +5,14 @@ import { nextPlaceBan, type PlaceRule, type Weekday } from "../../../packages/co
 import { placeInfoAt } from "../api";
 import { useT, type Key } from "../i18n";
 import type { Ctl } from "../ctl";
-import { banTimeText, banWeek, dayShort, hourText, ruleText } from "../place-text";
+import { banTimeText, banWeek, dayShort, ruleText } from "../place-text";
 import { newId, type Place } from "../store";
 import { Map } from "../ui/Map";
 import { AddressSearch } from "../ui/AddressSearch";
+import { TimeField } from "../ui/TimeField";
 import { AnswerBox, Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, Sheet, T, Toggle, TopBar } from "../ui/kit";
 import { PLACEHOLDER, s as inputStyle } from "./styles";
+import { HelpButton } from "../ui/Help";
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
 /** No city data: the user picks the day(s) from the sign. Never prefill a made-up day. */
@@ -65,7 +67,7 @@ function List({ ctl, onAdd, onHere, onOpen }: { ctl: Ctl; onAdd: () => void; onH
     .map((p) => ({ p, ban: p.rules?.length ? nextPlaceBan(p.rules, now) : null }))
     .sort((a, b) => (a.ban?.start ?? Infinity) - (b.ban?.start ?? Infinity));
   return (
-    <Screen top={<TopBar title={t("places.title")} onBack={() => ctl.showTab("home")} />}>
+    <Screen top={<TopBar title={t("places.title")} onBack={() => ctl.showTab("home")} right={<HelpButton topic="places" />} />}>
       <Text style={[T.mut, { marginBottom: 10 }]}>{t("pl.intro")}</Text>
       {rows.length === 0 && <Card><Text style={T.mut}>{t("places.empty")}</Text></Card>}
       {rows.map(({ p, ban }) => {
@@ -107,7 +109,7 @@ function Pick({ ctl, onBack, onPick }: { ctl: Ctl; onBack: () => void; onPick: (
   const [now, setNow] = useState({ lat: start.lat, lng: start.lng });
   return (
     <View style={{ flex: 1 }}>
-      <TopBar title={t("pl.newTitle")} onBack={onBack} />
+      <TopBar title={t("pl.newTitle")} onBack={onBack} right={<HelpButton topic="places" />} />
       <AddressSearch style={{ paddingHorizontal: 18, paddingBottom: 8 }} near={ctl.here?.fix} onFound={(lat, lng) => { setCenter({ lat, lng }); setNow({ lat, lng }); }} />
       <View style={{ flex: 1 }}>
         <Map points={[]} center={center} onMove={setNow} />
@@ -132,10 +134,19 @@ function RuleEditor({ rule, onChange, onRemove }: { rule: PlaceRule; onChange: (
     }
     onChange(next);
   };
+  const set = (k: "start" | "end", min: number) => {
+    const v = k === "start" ? Math.min(min, 1439) : Math.max(min === 0 ? 1440 : min, 1);
+    const next = { ...rule, [k]: v };
+    if (next.end <= next.start) {
+      if (k === "start") next.end = Math.min(1440, next.start + 60);
+      else next.start = Math.max(0, next.end - 60);
+    }
+    onChange(next);
+  };
   const Stepper = ({ k }: { k: "start" | "end" }) => (
     <View style={st.stepper}>
       <Pressable onPress={() => step(k, -60)} style={st.stepBtn} accessibilityRole="button" accessibilityLabel="-1 h"><Text style={st.stepTxt}>−</Text></Pressable>
-      <Text style={{ fontSize: 17, fontWeight: "800", color: C.navy, minWidth: 50, textAlign: "center" }}>{hourText(rule[k] === 1440 ? 0 : rule[k])}</Text>
+      <TimeField value={rule[k]} allow24={k === "end"} onChange={(m) => set(k, m)} />
       <Pressable onPress={() => step(k, 60)} style={st.stepBtn} accessibilityRole="button" accessibilityLabel="+1 h"><Text style={st.stepTxt}>+</Text></Pressable>
     </View>
   );
@@ -182,7 +193,7 @@ function Edit({ ctl, initial, isNew, onDone }: { ctl: Ctl; initial: Place; isNew
     return out;
   };
   return (
-    <Screen top={<TopBar title={t("pl.editTitle")} onBack={onDone} />}>
+    <Screen top={<TopBar title={t("pl.editTitle")} onBack={onDone} right={<HelpButton topic="places" />} />}>
       <Card>
         <Text style={st.lbl}>{t("pl.name")}</Text>
         <TextInput style={[inputStyle.input, { fontWeight: "800" }]} value={p.name} placeholderTextColor={PLACEHOLDER} placeholder={t("pl.namePh")} onChangeText={(name) => setP({ ...p, name })} autoFocus={isNew} />
