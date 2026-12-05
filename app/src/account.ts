@@ -9,7 +9,7 @@
 import { AppState as RNAppState, Platform } from "react-native";
 import { fromRows, mergeAccount, toRows, type AccountData, type HistoryRow, type PlaceRow, type ProfileRow, type VehicleRow } from "../../packages/core/src/index.ts";
 import { BACKEND, supabase } from "./api";
-import type { AppState, Place } from "./store";
+import type { AppState, Car, Place } from "./store";
 
 // Keep the session fresh only while the app is in front (Supabase's advice for React Native).
 if (BACKEND && Platform.OS !== "web") {
@@ -43,7 +43,7 @@ export function ensureUser(): Promise<string | null> {
 
 export function accountData(st: AppState): AccountData {
   return {
-    cars: st.cars,
+    cars: st.cars.map((c) => (c.note ? { plate: c.plate, note: c.note } : { plate: c.plate })),
     places: st.places,
     history: st.history,
     settings: {
@@ -51,9 +51,17 @@ export function accountData(st: AppState): AccountData {
       studded: st.studded, detectParking: st.detectParking,
       // Kept in the settings blob so no database change is needed:
       // the voice setting and each place's own rules and address.
-      notif: { ...st.notif, studVoice: st.studVoice, placeExtra: placeExtra(st.places) },
+      notif: { ...st.notif, studVoice: st.studVoice, placeExtra: placeExtra(st.places), carExtra: carExtra(st.cars) },
     },
   };
+}
+
+type CarExtra = Record<string, Pick<Car, "vehicle" | "prh" | "boende">>;
+/** Vehicle type and permits per car (kept in the settings blob, no database change). */
+function carExtra(cars: Car[]): CarExtra {
+  const out: CarExtra = {};
+  for (const c of cars) if (c.vehicle || c.prh || c.boende) out[c.plate] = { vehicle: c.vehicle, prh: c.prh, boende: c.boende };
+  return out;
 }
 
 type PlaceExtra = Record<string, Pick<Place, "address" | "rules" | "fromCity">>;
@@ -126,10 +134,11 @@ export async function pullAccount(): Promise<AccountData | null> {
 export function mergedState(st: AppState, remote: AccountData): Partial<AppState> {
   const m = mergeAccount(accountData(st), remote);
   const s = m.settings!;
-  const { studVoice, placeExtra: extra, ...notif } = s.notif as Partial<AppState["notif"]> & { studVoice?: boolean; placeExtra?: PlaceExtra };
+  const { studVoice, placeExtra: extra, carExtra: cextra, ...notif } = s.notif as Partial<AppState["notif"]> & { studVoice?: boolean; placeExtra?: PlaceExtra; carExtra?: CarExtra };
+  const localCars = new Map(st.cars.map((c) => [c.plate, c]));
   const local = new Map(st.places.map((p) => [p.id, p]));
   return {
-    cars: m.cars,
+    cars: m.cars.map((c) => ({ ...localCars.get(c.plate), ...c, ...(cextra?.[c.plate] ?? {}) })),
     places: m.places.map((p) => ({ ...local.get(p.id), ...p, ...(extra?.[p.id] ?? {}) })),
     ...(typeof studVoice === "boolean" ? { studVoice } : {}),
     history: m.history,

@@ -7,6 +7,8 @@ import type { Ctl } from "../ctl";
 import { ensureNotificationPermission } from "../reminders";
 import { Logo } from "../ui/Logo";
 import { Badge, Btn, C, Card, Screen, Segmented, T } from "../ui/kit";
+import { VehicleForm } from "../ui/VehicleForm";
+import type { VehicleInfo } from "../store";
 import { s as inputStyle } from "./styles";
 
 export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
@@ -14,10 +16,11 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
   const [step, setStep] = useState(0);
   const [plate, setPlate] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [veh, setVeh] = useState<VehicleInfo>({ vehicle: "personbil", prh: false, boende: null });
 
   const dots = (
     <View style={{ flexDirection: "row", gap: 6, justifyContent: "center", marginBottom: 14 }}>
-      {[0, 1, 2, 3].map((i) => (
+      {[0, 1, 2, 3, 4].map((i) => (
         <View key={i} style={{ width: i === step ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i === step ? C.blue : "#cdd5e0" }} />
       ))}
     </View>
@@ -78,6 +81,26 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
   if (step === 2)
     return (
       <Screen>
+        <Text style={[T.big, { marginTop: 40 }]}>{t("veh.title")}</Text>
+        <Text style={[T.mut, { marginTop: 6, marginBottom: 16 }]}>{t("veh.sub")}</Text>
+        <VehicleForm value={veh} onChange={setVeh} />
+        <View style={{ height: 14 }} />
+        {dots}
+        <Btn
+          label={t("onb.next")}
+          onPress={() => {
+            const info = { ...veh, boende: veh.boende || null };
+            const st = ctl.st;
+            ctl.update({ vehicleDefault: info, cars: st.cars.map((c) => (c.plate === st.selectedPlate ? { ...c, ...info } : c)) });
+            setStep(3);
+          }}
+        />
+      </Screen>
+    );
+
+  if (step === 3)
+    return (
+      <Screen>
         <Text style={[T.big, { marginTop: 40 }]}>{t("op.title")}</Text>
         <Text style={[T.mut, { marginTop: 6, marginBottom: 16 }]}>{t("op.body")}</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
@@ -97,8 +120,8 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
           })}
         </View>
         {dots}
-        <Btn label={t("onb.next")} onPress={() => setStep(3)} />
-        <Btn label={t("onb.noApp")} variant="grey" onPress={() => setStep(3)} />
+        <Btn label={t("onb.next")} onPress={() => setStep(4)} />
+        <Btn label={t("onb.noApp")} variant="grey" onPress={() => setStep(4)} />
       </Screen>
     );
 

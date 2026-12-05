@@ -13,7 +13,24 @@ import { addDays, signDayType, weekdayOf, type CalDate, type SignDay } from "./c
 import { assess, type Assessment, type LocalTime, type Rule, type Weekday } from "./rules.ts";
 
 export type SignDayToken = SignDay | "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun" | "all";
-export type SignRuleKind = "paid" | "max_duration" | "no_parking" | "no_stopping" | "service";
+export type SignRuleKind = "paid" | "max_duration" | "no_parking" | "no_stopping" | "service" | "reserved";
+
+/** Vehicle / user groups a sign can reserve a spot for (symbol or text on the plate). */
+export type SignVehicle = "personbil" | "lastbil" | "buss" | "motorcykel" | "moped" | "husbil" | "taxi" | "laddande_elbil" | "rorelsehindrad" | "lastplats";
+export const SIGN_VEHICLES: SignVehicle[] = ["personbil", "lastbil", "buss", "motorcykel", "moped", "husbil", "taxi", "laddande_elbil", "rorelsehindrad", "lastplats"];
+
+/** Swedish plural for "Bara för …". */
+const VEHICLE_SV: Record<SignVehicle, string> = {
+  personbil: "personbilar", lastbil: "lastbilar", buss: "bussar", motorcykel: "motorcyklar", moped: "mopeder",
+  husbil: "husbilar", taxi: "taxi", laddande_elbil: "elbilar som laddar", rorelsehindrad: "rörelsehindrade med tillstånd", lastplats: "lastning och lossning",
+};
+
+/** Who is parking: vehicle type plus permits (e.g. "rorelsehindrad"). Default: an ordinary car. */
+export interface SignUser {
+  vehicle: SignVehicle;
+  permits?: SignVehicle[];
+}
+export const DEFAULT_SIGN_USER: SignUser = { vehicle: "personbil" };
 
 /** One rule as read from the sign (the JSON the read-sign function returns). */
 export interface SignRule {
@@ -25,6 +42,11 @@ export interface SignRule {
   end: string;
   price_per_hour: number | null;
   max_minutes: number | null;
+  /**
+   * Empty: the rule applies to everyone. Otherwise only to these vehicles.
+   * For kind "reserved": the spot is ONLY for these, everyone else may not park.
+   */
+  only_for: SignVehicle[];
   /** The plate text this rule comes from, e.g. "Avgift 8–18 (11–17)". */
   text: string;
 }
@@ -39,15 +61,21 @@ export interface SignReading {
   rules: SignRule[];
   /** Things that matter but are not times: "Boende Kungsholmen", "Datumparkering". */
   notes: string[];
+  /** Vehicles the spot is only for (symbol under the P sign). Empty: all vehicles. */
+  spot_for?: SignVehicle[];
+  /** May an ordinary car (personbil, no permit) park here at all, at some time? */
+  car_allowed?: "yes" | "no" | "unclear";
 }
 
 /** JSON schema for structured outputs (kept in sync with SignReading). */
 export const SIGN_READING_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["readable", "problem", "plates", "rules", "notes"],
+  required: ["readable", "problem", "car_allowed", "spot_for", "plates", "rules", "notes"],
   properties: {
     readable: { type: "boolean" },
+    car_allowed: { type: "string", enum: ["yes", "no", "unclear"] },
+    spot_for: { type: "array", items: { type: "string", enum: ["personbil", "lastbil", "buss", "motorcykel", "moped", "husbil", "taxi", "laddande_elbil", "rorelsehindrad", "lastplats"] } },
     problem: { type: ["string", "null"] },
     plates: { type: "array", items: { type: "string" } },
     rules: {
@@ -55,14 +83,15 @@ export const SIGN_READING_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["kind", "days", "start", "end", "price_per_hour", "max_minutes", "text"],
+        required: ["kind", "days", "start", "end", "price_per_hour", "max_minutes", "only_for", "text"],
         properties: {
-          kind: { type: "string", enum: ["paid", "max_duration", "no_parking", "no_stopping", "service"] },
+          kind: { type: "string", enum: ["paid", "max_duration", "no_parking", "no_stopping", "service", "reserved"] },
           days: { type: "array", items: { type: "string", enum: ["weekday", "day_before_red", "red", "mon", "tue", "wed", "thu", "fri", "sat", "sun", "all"] } },
           start: { type: "string" },
           end: { type: "string" },
           price_per_hour: { type: ["number", "null"] },
           max_minutes: { type: ["integer", "null"] },
+          only_for: { type: "array", items: { type: "string", enum: ["personbil", "lastbil", "buss", "motorcykel", "moped", "husbil", "taxi", "laddande_elbil", "rorelsehindrad", "lastplats"] } },
           text: { type: "string" },
         },
       },
@@ -87,11 +116,43 @@ function dayMatches(tokens: SignDayToken[], cls: SignDay, wd: Weekday): boolean 
   return tokens.some((t) => t === cls || WD[t] === wd);
 }
 
-/** Rules for the next 7 days from `today`, honouring red days. Unknown price -> `fallbackPrice` or 0. */
-export function signRules(reading: SignReading, today: CalDate, fallbackPrice: number | null = null): Rule[] {
+const DAY_SV: Record<string, string> = {
+  weekday: "vardagar", day_before_red: "dag före röd dag", red: "sön- och helgdagar", all: "",
+  mon: "måndag", tue: "tisdag", wed: "onsdag", thu: "torsdag", fri: "fredag", sat: "lördag", sun: "söndag",
+};
+const two = (m: number) => {
+  const h = String(Math.floor(m / 60)).padStart(2, "0");
+  return m % 60 ? `${h}:${String(m % 60).padStart(2, "0")}` : h;
+};
+/** "fredag 00–06", "vardagar 07–19", "" for all days and all day. */
+function whenSv(days: SignDayToken[], start: number, end: number): string {
+  const d = days.map((x) => DAY_SV[x] ?? "").filter(Boolean).join(", ");
+  const t = start === 0 && end === 1440 ? "" : `${two(start)}–${two(end)}`;
+  return [d, t].filter(Boolean).join(" ");
+}
+
+/** Does a rule limited to `only_for` concern this user? */
+function concerns(onlyFor: SignVehicle[] | undefined, user: SignUser): boolean {
+  if (!onlyFor || onlyFor.length === 0) return true;
+  return onlyFor.includes(user.vehicle) || (user.permits ?? []).some((p) => onlyFor.includes(p));
+}
+
+/** "Bara för lastbilar" */
+export function reservedText(onlyFor: SignVehicle[]): string {
+  return `Bara för ${onlyFor.map((v) => VEHICLE_SV[v] ?? v).join(" och ")}`;
+}
+
+/** Rules for the next 7 days from `today` for `user`, honouring red days. Unknown price -> `fallbackPrice` or 0. */
+export function signRules(reading: SignReading, today: CalDate, fallbackPrice: number | null = null, user: SignUser = DEFAULT_SIGN_USER): Rule[] {
   if (!reading.readable) return [];
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d) => ({ wd: weekdayOf(d) as Weekday, cls: signDayType(d) }));
   const out: Rule[] = [];
+  // The whole spot is for other vehicles (or the AI says an ordinary car may never park): a ban, always.
+  const spotFor = reading.spot_for ?? [];
+  const allWeek = { days: week.map((d) => d.wd), start: 0, end: 1440 };
+  if (spotFor.length && !concerns(spotFor, user)) out.push({ kind: "no_parking", note: reservedText(spotFor), window: allWeek });
+  else if (!spotFor.length && reading.car_allowed === "no" && user.vehicle === "personbil")
+    out.push({ kind: "no_parking", note: "Skylten tillåter inte parkering för personbilar", window: allWeek });
   for (const r of reading.rules) {
     const s = signClock(r.start), e = signClock(r.end);
     if (s === null || e === null) continue;
@@ -99,9 +160,16 @@ export function signRules(reading: SignReading, today: CalDate, fallbackPrice: n
     const start = allDay ? 0 : s, end = allDay || e === 1440 ? 1440 : e;
     const days = week.filter((d) => dayMatches(r.days, d.cls, d.wd)).map((d) => d.wd);
     if (!days.length) continue;
-    // Overnight windows (22–6) start on the matching day and run into the next.
-    const window = { days, start, end: end === 1440 && start === 0 ? 1440 : end };
-    const note = r.text || undefined;
+    const window = { days, start, end };
+    const when = whenSv(r.days, start, end);
+    const onlyFor = r.only_for ?? [];
+    if (r.kind === "reserved") {
+      // Spot reserved for others: a ban for this user. Reserved for this user: nothing extra.
+      const whole = start === 0 && end === 1440 && r.days.includes("all");
+      if (onlyFor.length && !concerns(onlyFor, user) && !(whole && spotFor.length)) out.push({ kind: "no_parking", note: reservedText(onlyFor) + (when ? ` ${when}` : ""), window });
+      continue;
+    }
+    if (!concerns(onlyFor, user)) continue;
     switch (r.kind) {
       case "paid":
         out.push({ kind: "paid", zoneCode: "Avgift", pricePerHourSek: r.price_per_hour ?? fallbackPrice ?? 0, window });
@@ -110,15 +178,35 @@ export function signRules(reading: SignReading, today: CalDate, fallbackPrice: n
         if (r.max_minutes && r.max_minutes > 0) out.push({ kind: "max_duration", minutes: r.max_minutes, window });
         break;
       case "no_parking":
+        out.push({ kind: "no_parking", note: `Parkeringsförbud${when ? ` ${when}` : ""}`, window });
+        break;
       case "no_stopping":
-        out.push({ kind: "no_parking", note, window });
+        out.push({ kind: "no_parking", note: `Stoppförbud${when ? ` ${when}` : ""}`, window });
         break;
       case "service":
-        out.push({ kind: "service_day", note, window });
+        out.push({ kind: "service_day", note: `Städning${when ? ` ${when}` : ""}`, window });
         break;
     }
   }
   return out;
+}
+
+/** The AI could not tell whether an ordinary car may park here. */
+export function signUnsure(reading: SignReading): boolean {
+  return reading.readable && reading.car_allowed === "unclear";
+}
+
+/** At most two short notes, never payment info (Betala P, phone numbers, web addresses). */
+export function cleanNotes(notes: string[]): string[] {
+  return notes
+    .map((n) => n.trim())
+    .filter((n) => n && n.length <= 60 && !/betala|p-automat|\d{3}\s?\d{3}\s?\d{3}|www\.|\.se\b|taxa\s*\d/i.test(n))
+    .slice(0, 2);
+}
+
+/** The sign's rules that concern this user (for the "what the sign says" list): reservations for others are kept. */
+export function rulesForUser(reading: SignReading, user: SignUser = DEFAULT_SIGN_USER): SignRule[] {
+  return reading.rules.filter((r) => r.kind === "reserved" ? !concerns(r.only_for, user) : concerns(r.only_for, user));
 }
 
 export type SignVerdict =
@@ -134,6 +222,8 @@ export interface SignCombined {
   assessment: Assessment;
   /** What the sign alone says. */
   sign: Assessment;
+  /** The sign alone says no (e.g. reserved for lorries) while the city data says yes: the sign wins. */
+  signBlocks: boolean;
 }
 
 const near = (a: number | null | undefined, b: number | null | undefined, tol = 10) =>
@@ -156,13 +246,13 @@ export function sameAnswer(a: Assessment, b: Assessment): boolean {
  */
 export function combineSignAndCity(sign: Rule[], city: Rule[] | null, now: LocalTime, lookahead = 7 * 24 * 60): SignCombined {
   const signA = assess(sign, now, lookahead);
-  if (!city || city.length === 0) return { verdict: "sign_only", assessment: signA, sign: signA };
+  if (!city || city.length === 0) return { verdict: "sign_only", assessment: signA, sign: signA, signBlocks: false };
   // Fee amount: the city knows it, signs rarely show it.
   const cityPrice = city.find((r) => r.kind === "paid")?.pricePerHourSek ?? null;
   const signPriced = cityPrice ? sign.map((r) => (r.kind === "paid" && !r.pricePerHourSek ? { ...r, pricePerHourSek: cityPrice } : r)) : sign;
   const cityA = assess(city, now, lookahead);
   const signP = assess(signPriced, now, lookahead);
-  if (sameAnswer(cityA, signP)) return { verdict: "agree", assessment: cityA, sign: signP };
+  if (sameAnswer(cityA, signP)) return { verdict: "agree", assessment: cityA, sign: signP, signBlocks: false };
   const both = assess([...city, ...signPriced], now, lookahead);
-  return { verdict: "differ", assessment: both, sign: signP };
+  return { verdict: "differ", assessment: both, sign: signP, signBlocks: !signP.allowedNow && cityA.allowedNow };
 }

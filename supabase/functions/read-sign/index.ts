@@ -17,32 +17,40 @@ const FEATURE = "read-sign";
 const CACHE_METRES = 12;
 const CACHE_DAYS = 14;
 
-const SYSTEM = `Du läser svenska parkeringsskyltar på foton åt parkeringsappen WisePark. Bilisten ska få veta exakt när hen får stå där, så var noggrann och gissa aldrig.
+const SYSTEM = `Du läser svenska parkeringsskyltar på foton åt parkeringsappen WisePark. Bilisten ska få veta exakt om och när hen får stå där, så var noggrann och gissa aldrig.
 
-Läs alla vägmärken och tilläggstavlor i bilden som hör ihop, uppifrån och ned. Allt som står på samma stolpe gäller samtidigt. Ta bara med regler för vanliga personbilar.
+Läs alla vägmärken och tilläggstavlor på samma stolpe, uppifrån och ned. Allt på stolpen gäller samtidigt.
 
-Tider på tilläggstavlor:
-- Tid utan parentes (svart eller vit text), t.ex. "8–18": gäller vardagar utom dag före sön- och helgdag. days = ["weekday"].
-- Tid inom parentes, t.ex. "(11–17)": gäller dag före sön- och helgdag, oftast lördag. days = ["day_before_red"].
-- Röd tid: gäller sön- och helgdagar. days = ["red"].
-- Angiven veckodag, t.ex. "Torsd 8–16" eller "tis 0–6": bara den dagen. days = ["thu"] osv.
-- Ingen tid alls: gäller alltid. days = ["all"], start "00:00", end "24:00".
-- Skriv tider som "HH:MM". "8–18" blir start "08:00", end "18:00". "0–6" blir "00:00" och "06:00".
+FORDONSSLAG (viktigast, missa aldrig detta):
+- En symbol eller text för ett fordonsslag på tilläggstavlan under P-skylten betyder att platsen BARA är för det fordonsslaget. Exempel: lastbilssymbol, busssymbol, motorcykel, moped, husbil, rullstolssymbol (rörelsehindrade med tillstånd), laddstolpe/elbil som laddas, texten "Taxi" eller "Lastplats".
+- Lägg då till en regel med kind "reserved", only_for = fordonsslaget (t.ex. ["lastbil"]), och de tider som står på tavlan (utan tider: days ["all"], start "00:00", end "24:00").
+- Övriga regler på samma tavla (tidsgräns, avgift) gäller bara det fordonsslaget: sätt samma only_for på dem.
+- Regler som gäller alla fordon har only_for = []. En gul förbudstavla (t.ex. "Fred 0–6") gäller alla fordon, även om den sitter under en lastbilstavla.
+- spot_for: vilka fordon hela platsen är till för enligt P-skyltens tavla, t.ex. ["lastbil"]. Tom om platsen är för alla.
+- car_allowed: får en vanlig personbil utan särskilt tillstånd parkera här någon gång? "yes", "no" (t.ex. platsen är bara för lastbilar, eller bara förbud), eller "unclear" om du inte säkert ser symbolen. Svara aldrig "yes" om en fordonssymbol utesluter personbilar.
 
-Vilken sorts regel:
-- P-skylt med tavla "Avgift" och tider: kind "paid" under de tiderna. Priset står sällan på skylten: price_per_hour = null om det inte står ett pris i kr/tim.
-- Tavla med tidsgräns, t.ex. "2 tim": kind "max_duration", max_minutes = 120, under angivna tider (alltid om tid saknas).
-- P-skylt med bara tider (ingen avgift, ingen tidsgräns): parkering tillåten då, ingen regel behövs.
-- Parkering förbjuden (rund blå skylt med röd kant och ett snedstreck) med gul tavla och tider: kind "no_parking" under tiderna, utan tider alltid.
-- Stopp förbjudet (rund blå skylt med röd kant och kryss): kind "no_stopping".
-- Städning, servicetid eller gatusopning: kind "service".
-- Platsen är reserverad för andra (rörelsehindrade med tillstånd, laddplats, taxi, buss, lastbil, motorcykel, lastplats): kind "no_parking" med de tider som gäller för reservationen, och förklara i text.
-- Boende-tavla (t.ex. "Boende Kungsholmen"), datumparkering, pilar och annat som inte är tider: skriv det i notes.
+TIDER på tilläggstavlor:
+- Tid utan parentes, t.ex. "8–18": vardagar utom dag före sön- och helgdag. days = ["weekday"].
+- Tid inom parentes, t.ex. "(11–17)": dag före sön- och helgdag, oftast lördag. days = ["day_before_red"].
+- Röd tid: sön- och helgdagar. days = ["red"].
+- Angiven veckodag, t.ex. "Fred 0–6", "Torsd 8–16", "tis 0–6": bara den dagen. days = ["fri"], ["thu"], ["tue"] osv.
+- Ingen tid alls: alltid. days = ["all"], start "00:00", end "24:00".
+- Skriv tider som "HH:MM": "7–19" blir "07:00" och "19:00", "0–6" blir "00:00" och "06:00".
 
-Fält:
-- plates: varje skylt och tavla som den står, en rad per tavla, t.ex. "P", "Avgift", "8–18", "(11–17)".
-- rules[].text: texten på tavlan som regeln kommer från, kort, t.ex. "Avgift 8–18".
-- readable = false om bilden inte visar en parkeringsskylt, eller om text eller tider inte går att läsa säkert (suddig, mörk, avskuren, för långt bort). Skriv då problem på enkel svenska till bilisten, t.ex. "Bilden är suddig. Gå närmare och se till att hela skylten syns." och lämna rules tom.`;
+VILKEN SORTS REGEL:
+- "Avgift" med tider: kind "paid". price_per_hour = null om inget kr/tim-pris står (en "Taxa 3"-rad är inget pris).
+- Tidsgräns, t.ex. "30 min" eller "2 tim": kind "max_duration", max_minutes (30, 120 …), under angivna tider (alltid om tid saknas).
+- P-skylt med bara tider: parkering tillåten då, ingen regel.
+- Gul tavla med rund blå skylt med röd kant och ett snedstreck (parkering förbjuden): kind "no_parking" under tiderna. Står städning, servicetid eller gatusopning: kind "service".
+- Rund blå skylt med röd kant och kryss (stopp förbjudet): kind "no_stopping".
+
+IGNORERA: tavlor om hur man betalar (Betala P, p-automat, appar, telefonnummer, webbadresser), "Taxa N"-rader, och reklam. De ska inte stå i plates, rules eller notes.
+
+FÄLT:
+- plates: korta rader, en per tavla, t.ex. "P", "Lastbil 30 min Avgift 7–19 (11–17)", "Parkering förbjuden Fred 0–6".
+- rules[].text: kort, t.ex. "Avgift 7–19".
+- notes: högst två korta ord eller fraser (under 40 tecken) som påverkar parkeringen men inte är tider, t.ex. "Boende Södermalm" eller "Datumparkering". Aldrig förklaringar, aldrig betalinformation. Oftast tom.
+- readable = false om bilden inte visar en parkeringsskylt eller om text, symboler eller tider inte går att läsa säkert. Skriv då problem som en kort mening till bilisten, t.ex. "Bilden är suddig. Gå närmare så att hela skylten syns." och lämna rules tom.`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -68,7 +76,8 @@ Deno.serve(async (req) => {
 
   if (!body.fresh && lat !== undefined && lng !== undefined) {
     const hit = await nearbyResult<SignReading>(who.db, FEATURE, lat, lng, CACHE_METRES, CACHE_DAYS);
-    if (hit) {
+    // Only re-use readings made with the current schema (car_allowed was added 2026-12-05).
+    if (hit && hit.car_allowed) {
       await logRead(who.db, { userId: who.userId, feature: FEATURE, lat, lng, result: hit, cached: true, usable: true });
       return json({ reading: hit, cached: true, left: Math.max(0, cap - used) });
     }

@@ -34,9 +34,9 @@ function feeText(t: TFn, price: number | null): string {
   return price && price > 0 ? t("ans.feeAmount", { price }) : t("ans.fee");
 }
 
-export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.now(), opts: { unclear?: boolean | { what?: string; general?: boolean }; reason?: string } = {}): Answer {
+export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.now(), opts: { unclear?: boolean | { what?: string; general?: boolean }; reason?: string; extra?: string | null } = {}): Answer {
   if (!a)
-    return { tone: "warn", label: t("ans.unsure"), big: t("ans.unsureBig"), sub: opts.reason ? `${opts.reason}.` : t("ans.unsureSub"), map: { tone: "no", label: "?" } };
+    return { tone: "warn", label: opts.reason ?? t("ans.unsure"), big: t("ans.unsureBig"), sub: t("ans.unsureSub"), map: { tone: "no", label: "?" } };
   const at = (min: number) => whenText(lang, t, now + min * 60_000, now);
   if (!a.allowedNow)
     return {
@@ -66,7 +66,7 @@ export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.n
     : typeof u === "object" && u.what ? ` ${t("ans.unclearWhat", { what: u.what })}`
     : ` ${t("ans.unclear")}`;
   const showCleaning = cleaning && cleaning.minutesUntil !== a.minutesUntilDeadline;
-  const sub = price + (showCleaning ? ` ${t("ans.cleaning", { time: at(cleaning.minutesUntil) })}` : "") + caveat;
+  const sub = (opts.extra ? `${opts.extra} ` : "") + price + (showCleaning ? ` ${t("ans.cleaning", { time: at(cleaning.minutesUntil) })}` : "") + caveat;
   const soon = a.minutesUntilDeadline !== null && a.minutesUntilDeadline < 60;
   const big = a.minutesUntilDeadline !== null ? t("ans.until", { time: at(a.minutesUntilDeadline) })
     : a.paidNow ? (paidUntil != null ? t("ans.feeUntilBig", { time: at(paidUntil) }) : t("ans.noLimit"))
@@ -81,6 +81,15 @@ export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.n
       ? { tone: "paid", label: a.pricePerHourSek ? t("map.price", { price: a.pricePerHourSek }) : t("ans.fee") }
       : { tone: "free", label: t("ans.free") },
   };
+}
+
+/** "Boendeparkering Södermalm: ingen timavgift för dig." etc., from the user's car and permits. */
+export function permitNote(chk: { boende?: boolean; spotFor?: string[] } | null | undefined, boendeArea: string | null | undefined, t: TFn): string | null {
+  if (!chk) return null;
+  if (chk.spotFor?.includes("rorelsehindrad")) return t("veh.prhNote");
+  if (chk.spotFor?.includes("laddande_elbil")) return t("veh.chargeNote");
+  if (chk.boende) return t("veh.boendeNote", { area: boendeArea ?? "" });
+  return null;
 }
 
 /** Price line for the confirmation sheet. */

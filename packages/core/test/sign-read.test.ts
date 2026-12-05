@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { signClock, combineSignAndCity, signRules, type SignReading } from "../src/sign-read.ts";
+import { signClock, cleanNotes, combineSignAndCity, rulesForUser, signRules, type SignReading } from "../src/sign-read.ts";
 import type { Rule } from "../src/rules.ts";
 
 const h = (x: number) => x * 60;
@@ -9,8 +9,8 @@ const TUE: { y: number; m: number; d: number } = { y: 2026, m: 12, d: 8 };
 const avgift: SignReading = {
   readable: true, problem: null, plates: ["P", "Avgift", "8–18", "(11–17)"], notes: [],
   rules: [
-    { kind: "paid", days: ["weekday"], start: "08:00", end: "18:00", price_per_hour: null, max_minutes: null, text: "Avgift 8–18" },
-    { kind: "paid", days: ["day_before_red"], start: "11:00", end: "17:00", price_per_hour: null, max_minutes: null, text: "Avgift (11–17)" },
+    { kind: "paid", days: ["weekday"], start: "08:00", end: "18:00", price_per_hour: null, max_minutes: null, only_for: [], text: "Avgift 8–18" },
+    { kind: "paid", days: ["day_before_red"], start: "11:00", end: "17:00", price_per_hour: null, max_minutes: null, only_for: [], text: "Avgift (11–17)" },
   ],
 };
 const city: Rule[] = [
@@ -45,8 +45,8 @@ describe("signRules", () => {
   });
 
   it("named weekday ban (städning torsdagar 8–16)", () => {
-    const r = signRules({ readable: true, problem: null, plates: [], notes: [], rules: [{ kind: "service", days: ["thu"], start: "8", end: "16", price_per_hour: null, max_minutes: null, text: "Torsd 8–16" }] }, TUE);
-    expect(r).toEqual([{ kind: "service_day", note: "Torsd 8–16", window: { days: [4], start: h(8), end: h(16) } }]);
+    const r = signRules({ readable: true, problem: null, plates: [], notes: [], rules: [{ kind: "service", days: ["thu"], start: "8", end: "16", price_per_hour: null, max_minutes: null, only_for: [], text: "Torsd 8–16" }] }, TUE);
+    expect(r).toEqual([{ kind: "service_day", note: "Städning torsdag 08–16", window: { days: [4], start: h(8), end: h(16) } }]);
   });
 
   it("unreadable gives no rules", () => {
@@ -72,7 +72,7 @@ describe("combineSignAndCity", () => {
   });
 
   it("differ: sign has a cleaning night the city lacks, strictest wins", () => {
-    const withClean: SignReading = { ...avgift, rules: [...avgift.rules, { kind: "service", days: ["tue"], start: "0", end: "6", price_per_hour: null, max_minutes: null, text: "Tis 0–6" }] };
+    const withClean: SignReading = { ...avgift, rules: [...avgift.rules, { kind: "service", days: ["tue"], start: "0", end: "6", price_per_hour: null, max_minutes: null, only_for: [], text: "Tis 0–6" }] };
     const c = combineSignAndCity(signRules(withClean, TUE), city, { weekday: 1, minute: h(21) + 5 });
     expect(c.verdict).toBe("differ");
     expect(c.assessment.minutesUntilDeadline).toBe(h(2) + 55);
@@ -85,7 +85,7 @@ describe("combineSignAndCity", () => {
   });
 
   it("ban now: blocked until it ends", () => {
-    const ban: SignReading = { readable: true, problem: null, plates: [], notes: [], rules: [{ kind: "no_parking", days: ["thu"], start: "8", end: "16", price_per_hour: null, max_minutes: null, text: "Torsd 8–16" }] };
+    const ban: SignReading = { readable: true, problem: null, plates: [], notes: [], rules: [{ kind: "no_parking", days: ["thu"], start: "8", end: "16", price_per_hour: null, max_minutes: null, only_for: [], text: "Torsd 8–16" }] };
     const c = combineSignAndCity(signRules(ban, TUE), null, { weekday: 4, minute: h(9) + 12 });
     expect(c.assessment.allowedNow).toBe(false);
     expect(c.assessment.blockedUntil).toBe(h(6) + 48);
@@ -96,4 +96,78 @@ import { SIGN_READING_SCHEMA } from "../src/sign-read.ts";
 import { SIGN_READING_SCHEMA as FN_SCHEMA } from "../../../supabase/functions/_shared/sign-schema.ts";
 describe("read-sign schema", () => {
   it("Edge Function copy matches core", () => expect(FN_SCHEMA).toEqual(SIGN_READING_SCHEMA));
+});
+
+// Hassan's first real test, 2026-12-05: P + lorry symbol "30 min Avgift 7–19 (11–17) Taxa 3",
+// yellow "Fred 0–6" ban, "Betala P" payment plate (ignored).
+const lorrySign: SignReading = {
+  readable: true, problem: null, notes: [],
+  plates: ["P", "Lastbil 30 min Avgift 7–19 (11–17) Taxa 3", "Parkering förbjuden Fred 0–6"],
+  rules: [
+    { kind: "reserved", days: ["all"], start: "00:00", end: "24:00", price_per_hour: null, max_minutes: null, only_for: ["lastbil"], text: "Lastbil" },
+    { kind: "max_duration", days: ["all"], start: "00:00", end: "24:00", price_per_hour: null, max_minutes: 30, only_for: ["lastbil"], text: "30 min" },
+    { kind: "paid", days: ["weekday"], start: "07:00", end: "19:00", price_per_hour: null, max_minutes: null, only_for: ["lastbil"], text: "Avgift 7–19" },
+    { kind: "paid", days: ["day_before_red"], start: "11:00", end: "17:00", price_per_hour: null, max_minutes: null, only_for: ["lastbil"], text: "Avgift (11–17)" },
+    { kind: "no_parking", days: ["fri"], start: "00:00", end: "06:00", price_per_hour: null, max_minutes: null, only_for: [], text: "Fred 0–6" },
+  ],
+};
+
+describe("vehicle restrictions (lorry-only P sign)", () => {
+  const sat1200 = { weekday: 6 as const, minute: h(12) };
+  it("ordinary car may not park, ever: 'Bara för lastbilar'", () => {
+    const rules = signRules(lorrySign, { y: 2026, m: 12, d: 5 });
+    const c = combineSignAndCity(rules, city, sat1200);
+    expect(c.assessment.allowedNow).toBe(false);
+    expect(c.assessment.blockers[0]).toBe("Bara för lastbilar");
+    expect(c.assessment.blockedUntil).toBeNull();
+    expect(c.signBlocks).toBe(true);
+  });
+
+  it("no city data: still not allowed", () => {
+    const c = combineSignAndCity(signRules(lorrySign, { y: 2026, m: 12, d: 5 }), null, sat1200);
+    expect(c.assessment.allowedNow).toBe(false);
+  });
+
+  it("a lorry may park: 30 min, fee", () => {
+    const r = signRules(lorrySign, { y: 2026, m: 12, d: 5 }, 26, { vehicle: "lastbil" });
+    const a = combineSignAndCity(r, null, sat1200).assessment;
+    expect(a.allowedNow).toBe(true);
+    expect(a.paidNow).toBe(true);
+    expect(a.minutesUntilDeadline).toBe(30);
+  });
+
+  it("the list shows the reservation and the ban, not the lorry fee", () => {
+    expect(rulesForUser(lorrySign).map((r) => r.kind)).toEqual(["reserved", "no_parking"]);
+  });
+
+  it("disability permit holder may use a PRH spot", () => {
+    const prh: SignReading = { ...lorrySign, rules: [{ ...lorrySign.rules[0]!, only_for: ["rorelsehindrad"] }] };
+    expect(signRules(prh, { y: 2026, m: 12, d: 5 })).toHaveLength(1);
+    expect(signRules(prh, { y: 2026, m: 12, d: 5 }, null, { vehicle: "personbil", permits: ["rorelsehindrad"] })).toHaveLength(0);
+  });
+});
+
+describe("guards from the first real test", () => {
+  const sat1200 = { weekday: 6 as const, minute: h(12) };
+  it("AI dropped every rule but says the spot is for lorries: still red", () => {
+    const r: SignReading = { readable: true, problem: null, plates: [], rules: [], notes: [], spot_for: ["lastbil"], car_allowed: "no" };
+    const c = combineSignAndCity(signRules(r, { y: 2026, m: 12, d: 5 }), null, sat1200);
+    expect(c.assessment.allowedNow).toBe(false);
+    expect(c.assessment.blockers).toEqual(["Bara för lastbilar"]);
+  });
+  it("car_allowed no without vehicle: red", () => {
+    const r: SignReading = { readable: true, problem: null, plates: [], rules: [], notes: [], spot_for: [], car_allowed: "no" };
+    expect(combineSignAndCity(signRules(r, { y: 2026, m: 12, d: 5 }), null, sat1200).assessment.allowedNow).toBe(false);
+  });
+  it("spot_for and reserved rule together give one reason, not two", () => {
+    const r = signRules({ ...lorrySign, spot_for: ["lastbil"], car_allowed: "no" }, { y: 2026, m: 12, d: 5 });
+    expect(combineSignAndCity(r, null, sat1200).assessment.blockers).toEqual(["Bara för lastbilar"]);
+  });
+  it("notes: payment plates and long explanations are dropped", () => {
+    expect(cleanNotes([
+      "Betala via Betala P eller i p-automat, tel 0770 991 991, stockholm.se/betalap.",
+      "Den blå tavlan med lastbilssymbol gäller bara lastbilar och är därför inte med som regel.",
+      "Boende Södermalm", "Datumparkering", "Tredje",
+    ])).toEqual(["Boende Södermalm", "Datumparkering"]);
+  });
 });
