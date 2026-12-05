@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState as RNAppState, BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
-import { addDays, getOperator, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
+import { addDays, getOperator, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
@@ -30,6 +30,10 @@ import { OperatorPicker } from "./src/screens/Operator";
 import { Sign } from "./src/screens/Sign";
 import { Onboarding } from "./src/screens/Onboarding";
 import { keepPhoto } from "./src/photos";
+import { armCarPlace, readCarPlace, type CarPlace } from "./src/place-alerts";
+import { banTimeText } from "./src/place-text";
+import { watchStudded } from "./src/stud-voice";
+import { PlaceAsk } from "./src/screens/Places";
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = (Math.random() * 16) | 0;
@@ -118,8 +122,8 @@ export default function App() {
   const setActive = useCallback((fn: (a: AppState["active"]) => AppState["active"]) => setSt((cur) => ({ ...cur, active: fn(cur.active) })), []);
 
   // Latest values for listeners registered once.
-  const latest = useRef({ st, operator, t });
-  latest.current = { st, operator, t };
+  const latest = useRef({ st, operator, t, carPlaceId: null as string | null });
+  latest.current = { st, operator, t, carPlaceId: latest.current.carPlaceId };
 
   const notice = useCallback((street: string, op: Operator | null): DepartureNotice => ({
     title: t("active.departedTitle"),
@@ -344,7 +348,9 @@ export default function App() {
   }, [setActive]);
 
   // Background task (installed app): keep its config in sync.
-  const bgKey = JSON.stringify([st.active?.startedAt, st.active?.departed, st.active?.street, st.detectParking, st.places, lang, st.operatorId, st.notif.parked, st.notif.departure]);
+  const placeHours = useMemo(() => [st.notif.place24 && 24, st.notif.place12 && 12, st.notif.place2 && 2].filter((h): h is number => !!h), [st.notif.place24, st.notif.place12, st.notif.place2]);
+  const studVoiceOn = st.studded && st.studVoice && inStuddedSeason(stockholmDate(new Date()));
+  const bgKey = JSON.stringify([st.active?.startedAt, st.active?.departed, st.active?.street, st.detectParking, st.places, lang, st.operatorId, st.notif.parked, st.notif.departure, placeHours, studVoiceOn]);
   useEffect(() => {
     if (!loaded || Platform.OS === "web") return;
     const a = st.active;
@@ -352,7 +358,10 @@ export default function App() {
     syncBackground({
       parking: a && !a.departed && n && st.notif.departure ? { parkedAt: a.parkedAt, since: a.watchSince, title: n.title, body: n.body, actionLabel: n.actionLabel } : null,
       detect: { enabled: st.detectParking && st.notif.parked, title: t("push.parkedTitle"), body: t("push.parkedBody") },
-      places: st.places.filter(() => st.notif.parked).map((p) => ({ ...p, title: t("push.placeTitle", { place: p.name }), body: t("push.placeBody") })),
+      places: st.places.map((p) => ({ ...p, auto: p.auto && st.notif.parked, title: t("push.placeTitle", { place: p.name }), body: t("push.placeBody") })),
+      lang,
+      placeHours,
+      studVoice: studVoiceOn,
     }).then(setBgRunning, () => setBgRunning(false));
   }, [bgKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -375,6 +384,47 @@ export default function App() {
     };
   }, [st.active?.sessionId, st.active?.departed, st.active?.watchSince, bgRunning, st.notif.departure]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Studded tyres: speak the warning while the app is open (when there is no background task).
+  useEffect(() => {
+    if (!loaded || !studVoiceOn || bgRunning) return;
+    let stop = () => {};
+    let cancelled = false;
+    watchStudded(lang).then((s) => (cancelled ? s() : (stop = s)));
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [loaded, studVoiceOn, bgRunning, lang]);
+
+  // ---- Mina platser: where the car stands, reminders before the ban there ----
+  const [carPlace, setCarPlace] = useState<CarPlace>({ placeId: null, banStart: null, banEnd: null, ids: [] });
+  const [askPlaces, setAskPlaces] = useState<[string, string] | null>(null);
+  latest.current.carPlaceId = carPlace.placeId;
+  useEffect(() => {
+    if (!loaded) return;
+    readCarPlace().then(setCarPlace);
+    const sub = RNAppState.addEventListener("change", (x) => { if (x === "active") readCarPlace().then(setCarPlace); });
+    return () => sub.remove();
+  }, [loaded]);
+  const setCarAt = useCallback(async (placeId: string | null, given?: Place) => {
+    const place = given ?? (placeId ? latest.current.st.places.find((p) => p.id === placeId) ?? null : null);
+    if (place && placeHours.length && Platform.OS !== "web") await ensureNotificationPermission();
+    const r = await armCarPlace(place, placeHours, lang);
+    setCarPlace(r);
+    if (place && r.banStart) setMessage(t("pl.armed", { place: place.name, time: banTimeText(lang, r.banStart) }));
+  }, [placeHours, lang, t]);
+  // Rules or reminder settings changed for the place the car stands at: plan again.
+  const carRulesKey = JSON.stringify([carPlace.placeId, st.places.find((p) => p.id === carPlace.placeId)?.rules, placeHours]);
+  const armedKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!loaded || !carPlace.placeId) return;
+    if (armedKey.current === null) { armedKey.current = carRulesKey; return; }
+    if (armedKey.current === carRulesKey) return;
+    armedKey.current = carRulesKey;
+    const place = latest.current.st.places.find((p) => p.id === carPlace.placeId) ?? null;
+    armCarPlace(place, placeHours, lang).then(setCarPlace);
+  }, [carRulesKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Pushes: departure → open parking app; "Har du parkerat?" / saved place → check rules.
   useEffect(() => {
     if (Platform.OS === "web") return;
@@ -394,6 +444,15 @@ export default function App() {
       if (kind === "parked" || kind === "place") {
         setTab("home");
         iParked();
+      } else if (kind === "place-ask") {
+        const d = r.notification.request.content.data as { a?: string; b?: string };
+        if (d.a && d.b) setAskPlaces([d.a, d.b]);
+        setOverlay(null);
+        setTab("places");
+      } else if (kind === "place-armed" || kind === "place-reminder") {
+        readCarPlace().then(setCarPlace);
+        setOverlay(null);
+        setTab("places");
       }
     });
     return () => {
@@ -427,22 +486,27 @@ export default function App() {
   }, [loaded, st.notif.seasonal, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- places ----
-  const addPlaceHere = useCallback(async (name: string) => {
-    setBusy(true);
+  const fixNow = useCallback(async () => {
     try {
       const f = await currentFix(true);
-      if (f === "denied") throw new Error(t("err.location"));
-      setSt((cur) => ({ ...cur, places: [...cur.places, { id: newId(), name, lat: f.lat, lng: f.lng, auto: true }] }));
+      if (f === "denied") {
+        setError(t("err.location"));
+        return null;
+      }
+      return f;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
+      return null;
     }
   }, [t]);
+  const savePlace = useCallback((p: Place) => {
+    setSt((cur) => ({ ...cur, places: cur.places.some((x) => x.id === p.id) ? cur.places.map((x) => (x.id === p.id ? p : x)) : [...cur.places, p] }));
+  }, []);
 
   const setPlace = useCallback((id: string, patch: Partial<Place> | null) => {
+    if (patch === null && latest.current.carPlaceId === id) armCarPlace(null, [], lang).then(setCarPlace);
     setSt((cur) => ({ ...cur, places: patch === null ? cur.places.filter((p) => p.id !== id) : cur.places.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
-  }, []);
+  }, [lang]);
 
   const startPDisc = useCallback(async (leaveBy: number, remindAt: number) => {
     const hm = new Date(leaveBy).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -513,7 +577,8 @@ export default function App() {
     st, operator, busy, error, message, here, hereStatus, parkCheck, bgRunning,
     extend, setManualPlace, manualPlace: manual,
     update, go: setOverlay, openMenu: () => setMenuOpen(true), showTab: (x) => { setOverlay(null); setTab(x); }, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
-    simulateDeparture, stillParked, addPlaceHere, setPlace, startPDisc, deleteAll, addSignPhoto, parkWithCheck,
+    simulateDeparture, stillParked, fixNow, savePlace, setPlace, carPlace, setCarAt, placeHours,
+    askPlaces, answerAsk: async (id) => { setAskPlaces(null); await setCarAt(id); }, startPDisc, deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
   };
 
@@ -561,6 +626,7 @@ export default function App() {
             )}
             {busy && <ActivityIndicator style={s.busy} color={C.blue} />}
             {menuOpen && <Menu ctl={ctl} onClose={() => setMenuOpen(false)} />}
+            {askPlaces && <PlaceAsk ctl={ctl} />}
           </View>
         </SafeAreaView>
       </SafeAreaProvider>

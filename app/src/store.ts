@@ -3,11 +3,21 @@
  * this is what gets synced to the account.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { LatLng, SessionStatus } from "../../packages/core/src/index.ts";
+import type { LatLng, PlaceRule, SessionStatus } from "../../packages/core/src/index.ts";
 import type { Lang } from "./i18n";
 
 export interface Car { plate: string; note?: string }
-export interface Place { id: string; name: string; lat: number; lng: number; auto: boolean }
+export interface Place {
+  id: string; name: string; lat: number; lng: number;
+  /** Ask "start watching?" when the car stops here. */
+  auto: boolean;
+  /** "Dalagatan 34" */
+  address?: string;
+  /** The user's own no-parking times here (street cleaning etc). */
+  rules?: PlaceRule[];
+  /** Rules were prefilled from Stockholm's data. */
+  fromCity?: boolean;
+}
 export interface SignPhoto { id: string; uri: string; at: number; lat?: number; lng?: number; street?: string; sessionId?: string }
 export interface NotifSettings {
   /** "Har du parkerat?" and saved places */
@@ -22,8 +32,12 @@ export interface NotifSettings {
   /** Day before a holiday */
   seasonal: boolean;
   soonMinutes: 5 | 15 | 30;
+  /** Mina platser: remind 24 / 12 / 2 hours before the ban where the car stands. */
+  place24: boolean;
+  place12: boolean;
+  place2: boolean;
 }
-export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15 };
+export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15, place24: true, place12: true, place2: false };
 export interface HistoryItem { street: string; zone: string | null; start: number; end: number; costSek?: number; lat?: number; lng?: number }
 export interface ActiveParking {
   sessionId: string;
@@ -52,6 +66,8 @@ export interface AppState {
   selectedPlate: string | null;
   operatorId: string | null;
   studded: boolean;
+  /** Speak "Dubbdäck förbjudet på Hornsgatan" while driving (needs studded). */
+  studVoice: boolean;
   detectParking: boolean;
   places: Place[];
   history: HistoryItem[];
@@ -69,6 +85,7 @@ export const initialState: AppState = {
   selectedPlate: null,
   operatorId: null,
   studded: false,
+  studVoice: true,
   detectParking: false,
   places: [],
   history: [],

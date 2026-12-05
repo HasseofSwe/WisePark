@@ -5,6 +5,7 @@ import { mergedState, pullAccount, pushAccount, sendEmailCode, signOut, verifyEm
 import { registerRemotePush, resetRemotePush } from "../reminders";
 import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
+import { StudVoiceRows } from "../ui/StudVoice";
 import { Badge, Btn, C, Card, Chip, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
 import { s as inputStyle } from "./styles";
 
@@ -153,6 +154,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
           </View>
           <Toggle value={st.studded} onChange={(v) => ctl.update({ studded: v })} label={t("account.studded")} />
         </Row>
+        <StudVoiceRows ctl={ctl} />
         {Platform.OS !== "web" && (
           <Row>
             <View style={{ flex: 1 }}>

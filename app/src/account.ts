@@ -9,7 +9,7 @@
 import { AppState as RNAppState, Platform } from "react-native";
 import { fromRows, mergeAccount, toRows, type AccountData, type HistoryRow, type PlaceRow, type ProfileRow, type VehicleRow } from "../../packages/core/src/index.ts";
 import { BACKEND, supabase } from "./api";
-import type { AppState } from "./store";
+import type { AppState, Place } from "./store";
 
 // Keep the session fresh only while the app is in front (Supabase's advice for React Native).
 if (BACKEND && Platform.OS !== "web") {
@@ -48,9 +48,19 @@ export function accountData(st: AppState): AccountData {
     history: st.history,
     settings: {
       lang: st.lang, operatorId: st.operatorId, selectedPlate: st.selectedPlate,
-      studded: st.studded, detectParking: st.detectParking, notif: { ...st.notif },
+      studded: st.studded, detectParking: st.detectParking,
+      // Kept in the settings blob so no database change is needed:
+      // the voice setting and each place's own rules and address.
+      notif: { ...st.notif, studVoice: st.studVoice, placeExtra: placeExtra(st.places) },
     },
   };
+}
+
+type PlaceExtra = Record<string, Pick<Place, "address" | "rules" | "fromCity">>;
+function placeExtra(places: Place[]): PlaceExtra {
+  const out: PlaceExtra = {};
+  for (const p of places) if (p.rules?.length || p.address) out[p.id] = { address: p.address, rules: p.rules, fromCity: p.fromCity };
+  return out;
 }
 
 /** The part of the app state that is synced; changes to it trigger a push. */
@@ -116,15 +126,18 @@ export async function pullAccount(): Promise<AccountData | null> {
 export function mergedState(st: AppState, remote: AccountData): Partial<AppState> {
   const m = mergeAccount(accountData(st), remote);
   const s = m.settings!;
+  const { studVoice, placeExtra: extra, ...notif } = s.notif as Partial<AppState["notif"]> & { studVoice?: boolean; placeExtra?: PlaceExtra };
+  const local = new Map(st.places.map((p) => [p.id, p]));
   return {
     cars: m.cars,
-    places: m.places,
+    places: m.places.map((p) => ({ ...local.get(p.id), ...p, ...(extra?.[p.id] ?? {}) })),
+    ...(typeof studVoice === "boolean" ? { studVoice } : {}),
     history: m.history,
     selectedPlate: s.selectedPlate,
     operatorId: s.operatorId,
     studded: s.studded,
     detectParking: s.detectParking,
-    notif: { ...st.notif, ...(s.notif as Partial<AppState["notif"]>) },
+    notif: { ...st.notif, ...notif },
     ...(s.lang === "sv" || s.lang === "en" ? { lang: s.lang } : {}),
   };
 }

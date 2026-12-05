@@ -1,6 +1,7 @@
 import type { Operator } from "../../packages/core/src/index.ts";
 import type { CheckResult } from "./api";
 import type { AppState, Place } from "./store";
+import type { CarPlace } from "./place-alerts";
 
 export type Fix = { lat: number; lng: number; accuracy: number };
 export type Overlay = "zone" | "pdisc" | "season" | "operator" | null;
@@ -34,8 +35,20 @@ export interface Ctl {
   pickOperator: (op: Operator) => void;
   simulateDeparture: () => Promise<void>;
   stillParked: () => void;
-  addPlaceHere: (name: string) => Promise<void>;
+  /** GPS position now (asks for permission), or null. */
+  fixNow: () => Promise<Fix | null>;
+  /** Add (new id) or replace a saved place. */
+  savePlace: (p: Place) => void;
   setPlace: (id: string, patch: Partial<Place> | null) => void;
+  /** Which saved place the car stands at, and the next ban there. */
+  carPlace: CarPlace;
+  /** The car stands at this place (null = none): reminders before the ban there. */
+  setCarAt: (placeId: string | null, place?: Place) => Promise<void>;
+  /** Two places very close: ask which one. */
+  askPlaces: [string, string] | null;
+  answerAsk: (placeId: string | null) => Promise<void>;
+  /** Hours before a ban to remind (from Notiser). */
+  placeHours: number[];
   startPDisc: (leaveBy: number, remindAt: number) => Promise<void>;
   deleteAll: () => Promise<void>;
   /** Saves the photo and returns the rules where it was taken. */
