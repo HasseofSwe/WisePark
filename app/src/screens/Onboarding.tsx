@@ -53,7 +53,9 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
       <Screen>
         <Text style={[T.big, { marginTop: 40 }]}>{t("onb.carTitle")}</Text>
         <Text style={[T.mut, { marginTop: 6, marginBottom: 16 }]}>{t("onb.carSub")}</Text>
+        <Text style={[T.small, { fontWeight: "700", marginBottom: 6 }]}>{t("account.plateLabel")}</Text>
         <TextInput
+          accessibilityLabel={t("account.plateLabel")}
           style={[inputStyle.input, { fontSize: 24, letterSpacing: 3, textAlign: "center", fontWeight: "800" }]}
           placeholderTextColor={PLACEHOLDER} placeholder="ABC 123"
           autoCapitalize="characters"
@@ -121,7 +123,7 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
         </View>
         {dots}
         <Btn label={t("onb.next")} onPress={() => setStep(4)} />
-        <Btn label={t("onb.noApp")} variant="grey" onPress={() => setStep(4)} />
+        <Btn label={t("onb.noApp")} variant="grey" onPress={() => { ctl.update({ operatorId: null }); setStep(4); }} />
       </Screen>
     );
 

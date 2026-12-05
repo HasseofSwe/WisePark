@@ -53,7 +53,7 @@ export function Spacing({ ctl }: { ctl: Ctl }) {
         {sp.status !== "checking" && <Text style={[T.small, { marginTop: 10 }]}>{t("sp.gpsNote")}</Text>}
         <Btn label={t("sp.measure")} variant="yellow" onPress={() => measure(worst?.kind ?? "crossing")} />
         {BACKEND && <Btn label={t("car.open")} variant="outline" onPress={() => ctl.go("carphoto")} />}
-        {sp.status !== "checking" && <LinkBtn label={t("zone.retry")} onPress={ctl.recheckSpacing} />}
+        {sp.status !== "checking" && <LinkBtn label={t(sp.status === "error" ? "zone.retry" : "sp.recheck")} onPress={ctl.recheckSpacing} />}
       </Card>
 
       <Card>

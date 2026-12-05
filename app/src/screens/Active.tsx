@@ -1,14 +1,19 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
-import { DEMO } from "../api";
+import { DEMO, TEST_TOOLS } from "../api";
 import { whenText } from "../answer";
 import { duration, reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Ring, Screen, Segmented, Sheet, T, TopBar } from "../ui/kit";
 import { SpacingCard } from "../ui/SpacingCard";
 
-function hms(ms: number) {
+/** Countdown: "2:05:09", or "5 d 3 tim" when more than a day is left. */
+function hms(ms: number, lang: "sv" | "en" = "sv") {
   const s = Math.max(0, Math.floor(ms / 1000));
+  if (s >= 86_400) {
+    const d = Math.floor(s / 86_400), h = Math.floor((s % 86_400) / 3600);
+    return lang === "sv" ? `${d} d ${h} tim` : `${d} d ${h} h`;
+  }
   return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
@@ -84,8 +89,8 @@ export function Active({ ctl }: { ctl: Ctl }) {
           <Text style={T.mut}>{a.street}{a.zoneCode ? ` · ${a.zoneCode}` : ""}</Text>
           {left !== null ? (
             <Ring fraction={left / total} warn={left < ctl.st.notif.soonMinutes * 60_000}>
-              <Text style={{ fontSize: 34, fontWeight: "900", color: C.navy, fontVariant: ["tabular-nums"] }}>{hms(left)}</Text>
-              <Text style={T.mut}>{t("active.left", { time: hm(end!) })}</Text>
+              <Text style={{ fontSize: left >= 86_400_000 ? 30 : 34, fontWeight: "900", color: C.navy, fontVariant: ["tabular-nums"] }}>{hms(left, lang)}</Text>
+              <Text style={T.mut}>{t("active.left", { time: left >= 12 * 3_600_000 ? whenText(lang, t, end!, now) : hm(end!) })}</Text>
             </Ring>
           ) : (
             <Ring fraction={1}>
@@ -113,7 +118,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
         <Btn label={t("active.end")} variant="yellow" onPress={end_} disabled={ctl.busy} />
         <LinkBtn label={t("extend.link")} onPress={() => setExtending(true)} />
         <Text style={[T.small, { textAlign: "center", marginTop: 10 }]}>{t("active.bgHint")}</Text>
-        {DEMO && <LinkBtn label={t("active.simulate")} color={C.mut} onPress={ctl.simulateDeparture} />}
+        {TEST_TOOLS && <LinkBtn label={t("active.simulate")} color={C.mut} onPress={ctl.simulateDeparture} />}
       </Screen>
       {endSheet}
       {extending && (

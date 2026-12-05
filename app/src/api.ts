@@ -20,6 +20,8 @@ export const BACKEND = !!url && !!anon;
 const SERVER_RULES = BACKEND && process.env.EXPO_PUBLIC_SERVER_RULES === "1";
 /** Parking is handled on the phone (no server-side parking or real payment). */
 export const DEMO = !SERVER_RULES;
+/** Test buttons (e.g. "simulera att du kör iväg"): only in test builds (eas.json preview), never in the store app. */
+export const TEST_TOOLS = process.env.EXPO_PUBLIC_TEST_TOOLS === "1";
 
 export const supabase = !BACKEND
   ? null

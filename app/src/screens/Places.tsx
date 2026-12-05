@@ -13,7 +13,8 @@ import { AnswerBox, Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, 
 import { PLACEHOLDER, s as inputStyle } from "./styles";
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
-const EMPTY_RULE: PlaceRule = { days: [5], weeks: "all", start: 0, end: 360 };
+/** No city data: the user picks the day(s) from the sign. Never prefill a made-up day. */
+const EMPTY_RULE: PlaceRule = { days: [], weeks: "all", start: 0, end: 360 };
 
 /** A yellow map pin standing on the map centre. */
 function CenterPin() {
@@ -198,7 +199,7 @@ function Edit({ ctl, initial, isNew, onDone }: { ctl: Ctl; initial: Place; isNew
             <RuleEditor rule={r} onChange={(x) => setRule(i, x)} onRemove={rules.length > 1 ? () => setRule(i, null) : undefined} />
           </View>
         ))}
-        <LinkBtn label={t("pl.addRule")} onPress={() => setP({ ...p, rules: [...rules, { ...EMPTY_RULE, days: [2] }] })} />
+        <LinkBtn label={t("pl.addRule")} onPress={() => setP({ ...p, rules: [...rules, { ...EMPTY_RULE }] })} />
       </Card>
       {ban ? (
         <AnswerBox tone="no" label={t("pl.nextLabel")} big={banTimeText(lang, ban.start)} sub={`${ruleText(lang, ban.rule)}. ${t("pl.nextSub", { week: banWeek(ban.start) })}`} />

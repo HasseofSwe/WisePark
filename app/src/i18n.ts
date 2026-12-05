@@ -79,7 +79,7 @@ const sv = {
   "home.refresh": "Uppdatera",
   "home.atPlace": "Du är vid {place}",
   "home.dayRed": "Idag gäller röda tider (söndag/helgdag).",
-  "home.dayBeforeRed": "Idag gäller tider inom parentes (dag före helgdag).",
+  "home.dayBeforeRed": "Idag gäller tider inom parentes (lördag eller dag före helgdag).",
 
   "zone.mayPark": "Du får stå här",
   "zone.mayNotPark": "Du får inte stå här nu",
@@ -167,6 +167,7 @@ const sv = {
   "sp.what.bus_stop": "hållplatsen",
   "sp.what.level_crossing": "järnvägskorsningen",
   "sp.measure": "Mät exakt med kameran",
+  "sp.recheck": "Kolla igen",
   "sp.rules": "Vilka avstånd gäller?",
   "sp.nearby": "I närheten",
   "sp.row": "{what}: ca {m} m (minst {limit} m)",
@@ -237,7 +238,7 @@ const sv = {
   "places.auto": "Starta automatiskt",
   "places.manual": "Bara på begäran",
   "places.remove": "Ta bort",
-  "places.bgNote": "Automatisk start när appen är stängd fungerar i den installerade appen, inte i Expo Go.",
+  "places.bgNote": "För att det ska fungera när appen är stängd: tillåt plats \"Hela tiden\" för WisePark i telefonens inställningar.",
 
   "account.title": "Konto",
   "account.loginTitle": "Logga in",
@@ -245,6 +246,9 @@ const sv = {
   "account.email": "Logga in med e-post",
   "account.emailHint": "Du får ett mejl med en kod. Inget lösenord.",
   "account.emailPlaceholder": "din@epost.se",
+  "account.emailLabel": "E-postadress",
+  "account.resend": "Skicka en ny kod",
+  "account.codeResent": "Ny kod skickad. Använd koden i det senaste mejlet.",
   "account.codePlaceholder": "Kod från mejlet",
   "account.sendCode": "Skicka kod",
   "account.verify": "Logga in",
@@ -527,7 +531,7 @@ const sv = {
   "pl.weekAll": "alla veckor",
   "pl.weekEven": "jämna veckor",
   "pl.weekOdd": "udda veckor",
-  "pl.bgNote": "I Expo Go känner appen bara av platsen när den är öppen. I den installerade appen fungerar det i bakgrunden.",
+  "pl.bgNote": "Just nu känner appen bara av platsen när den är öppen. Tillåt plats \"Hela tiden\" för WisePark i telefonens inställningar så fungerar det även när appen är stängd.",
   "rem.placeTitle": "Flytta bilen senast {time}",
   "rem.placeBody": "{place}: {rule}. {left} kvar.",
   "push.placeAskTitle": "Står du på {a} eller {b}?",
@@ -545,7 +549,7 @@ const sv = {
   "stud.test": "Lyssna på varningen",
   "stud.streets": "Gator med förbud: {streets}.",
   "stud.offSeason": "Varnar bara under dubbdäckssäsongen, 1 oktober till 15 april.",
-  "stud.bgNote": "I Expo Go hörs varningen bara när appen är öppen. I den installerade appen fungerar den även med släckt skärm.",
+  "stud.bgNote": "Just nu hörs varningen bara när appen är öppen. Tillåt plats \"Hela tiden\" för WisePark i telefonens inställningar så fungerar den även med släckt skärm.",
 };
 
 type Dict = typeof sv;
@@ -619,7 +623,7 @@ const en: Dict = {
   "home.refresh": "Refresh",
   "home.atPlace": "You are at {place}",
   "home.dayRed": "Today the red times apply (Sunday/holiday).",
-  "home.dayBeforeRed": "Today the times in brackets apply (day before a holiday).",
+  "home.dayBeforeRed": "Today the times in brackets apply (Saturday or day before a holiday).",
 
   "zone.mayPark": "You may park here",
   "zone.mayNotPark": "You may not park here now",
@@ -707,6 +711,7 @@ const en: Dict = {
   "sp.what.bus_stop": "the bus stop",
   "sp.what.level_crossing": "the level crossing",
   "sp.measure": "Measure exactly with the camera",
+  "sp.recheck": "Check again",
   "sp.rules": "Which distances apply?",
   "sp.nearby": "Nearby",
   "sp.row": "{what}: about {m} m (min {limit} m)",
@@ -777,7 +782,7 @@ const en: Dict = {
   "places.auto": "Start automatically",
   "places.manual": "Only when I ask",
   "places.remove": "Remove",
-  "places.bgNote": "Automatic start while the app is closed works in the installed app, not in Expo Go.",
+  "places.bgNote": "To make this work while the app is closed, allow location \"All the time\" for WisePark in the phone settings.",
 
   "account.title": "Account",
   "account.loginTitle": "Sign in",
@@ -785,6 +790,9 @@ const en: Dict = {
   "account.email": "Sign in with email",
   "account.emailHint": "You get an email with a code. No password.",
   "account.emailPlaceholder": "you@email.com",
+  "account.emailLabel": "Email address",
+  "account.resend": "Send a new code",
+  "account.codeResent": "New code sent. Use the code in the latest email.",
   "account.codePlaceholder": "Code from the email",
   "account.sendCode": "Send code",
   "account.verify": "Sign in",
@@ -1067,7 +1075,7 @@ const en: Dict = {
   "pl.weekAll": "every week",
   "pl.weekEven": "even weeks",
   "pl.weekOdd": "odd weeks",
-  "pl.bgNote": "In Expo Go the app only notices the place while it is open. The installed app does it in the background.",
+  "pl.bgNote": "Right now the app only notices the place while it is open. Allow location \"All the time\" for WisePark in the phone settings to make it work when the app is closed.",
   "rem.placeTitle": "Move the car by {time}",
   "rem.placeBody": "{place}: {rule}. {left} left.",
   "push.placeAskTitle": "Are you at {a} or {b}?",
@@ -1085,7 +1093,7 @@ const en: Dict = {
   "stud.test": "Hear the warning",
   "stud.streets": "Streets with a ban: {streets}.",
   "stud.offSeason": "Only warns in the studded tyre season, 1 October to 15 April.",
-  "stud.bgNote": "In Expo Go the warning only plays while the app is open. In the installed app it also works with the screen off.",
+  "stud.bgNote": "Right now the warning only plays while the app is open. Allow location \"All the time\" for WisePark in the phone settings to make it work with the screen off.",
 };
 
 const DICTS: Record<Lang, Dict> = { sv, en };
