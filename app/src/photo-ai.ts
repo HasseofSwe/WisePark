@@ -61,3 +61,20 @@ export async function readSign(photo: { uri: string; width?: number; height?: nu
   }
   return callPhotoAi<SignReadResponse>("read-sign", { image, lat: place?.lat, lng: place?.lng, fresh });
 }
+
+export interface CarCheckResponse {
+  check: import("../../packages/core/src/index.ts").CarCheck;
+  /** Checks left this month. */
+  left: number;
+}
+
+/** "Fota bilen": the map's nearby hazards go along as a hint. */
+export async function checkCar(photo: { uri: string; width?: number; height?: number }, place?: { lat: number; lng: number }, nearby: { kind: string; distanceM: number }[] = [], lang: "sv" | "en" = "sv"): Promise<PhotoAiResult<CarCheckResponse>> {
+  let image: string;
+  try {
+    image = await prepPhoto(photo.uri, photo.width, photo.height);
+  } catch {
+    return { ok: false, error: "bad_request" };
+  }
+  return callPhotoAi<CarCheckResponse>("car-check", { image, lat: place?.lat, lng: place?.lng, nearby: nearby.map((n) => ({ kind: n.kind, distance_m: n.distanceM })), lang });
+}

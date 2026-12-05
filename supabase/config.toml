@@ -3,3 +3,6 @@ project_id = "wisepark"
 
 [functions.read-sign]
 verify_jwt = true
+
+[functions.car-check]
+verify_jwt = true

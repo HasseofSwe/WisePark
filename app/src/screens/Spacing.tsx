@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { SPACING_RULES, type HazardKind } from "../../../packages/core/src/index.ts";
 import { useT, type Key } from "../i18n";
+import { BACKEND } from "../api";
 import type { Ctl } from "../ctl";
 import { hazardWhat, spacingAnswer } from "../ui/SpacingCard";
 import { AnswerBox, Btn, C, Card, LinkBtn, Row, Screen, T, TopBar } from "../ui/kit";
@@ -51,6 +52,7 @@ export function Spacing({ ctl }: { ctl: Ctl }) {
         )}
         {sp.status !== "checking" && <Text style={[T.small, { marginTop: 10 }]}>{t("sp.gpsNote")}</Text>}
         <Btn label={t("sp.measure")} variant="yellow" onPress={() => measure(worst?.kind ?? "crossing")} />
+        {BACKEND && <Btn label={t("car.open")} variant="outline" onPress={() => ctl.go("carphoto")} />}
         {sp.status !== "checking" && <LinkBtn label={t("zone.retry")} onPress={ctl.recheckSpacing} />}
       </Card>
 
