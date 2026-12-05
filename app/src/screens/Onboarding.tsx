@@ -9,7 +9,7 @@ import { Logo } from "../ui/Logo";
 import { Badge, Btn, C, Card, Screen, Segmented, T } from "../ui/kit";
 import { VehicleForm } from "../ui/VehicleForm";
 import type { VehicleInfo } from "../store";
-import { s as inputStyle } from "./styles";
+import { PLACEHOLDER, s as inputStyle } from "./styles";
 
 export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
   const { t, lang, setLang } = useT();
@@ -55,7 +55,7 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
         <Text style={[T.mut, { marginTop: 6, marginBottom: 16 }]}>{t("onb.carSub")}</Text>
         <TextInput
           style={[inputStyle.input, { fontSize: 24, letterSpacing: 3, textAlign: "center", fontWeight: "800" }]}
-          placeholder="ABC 123"
+          placeholderTextColor={PLACEHOLDER} placeholder="ABC 123"
           autoCapitalize="characters"
           autoFocus
           value={plate.toUpperCase()}

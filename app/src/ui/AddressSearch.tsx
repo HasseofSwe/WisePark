@@ -4,7 +4,7 @@ import * as Location from "expo-location";
 import { parsePhoton, photonUrl, shouldSuggest, SUGGEST_DEBOUNCE_MS, type AddressSuggestion } from "../../../packages/core/src/index.ts";
 import { useT } from "../i18n";
 import { C, T } from "./kit";
-import { s as inputStyle } from "../screens/styles";
+import { PLACEHOLDER, s as inputStyle } from "../screens/styles";
 
 /**
  * Address field with suggestions while typing. Tap a suggestion to jump the map there.
@@ -68,7 +68,7 @@ export function AddressSearch({ near, onFound, style }: {
       <View style={{ flexDirection: "row", gap: 8 }}>
         <TextInput
           style={[inputStyle.input, { flex: 1 }]}
-          placeholder={t("pick.placeholder")}
+          placeholderTextColor={PLACEHOLDER} placeholder={t("pick.placeholder")}
           value={query}
           onChangeText={(q) => { picked.current = null; setQuery(q); }}
           onSubmitEditing={search}

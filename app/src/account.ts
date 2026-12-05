@@ -162,16 +162,17 @@ export type EmailMode = "link" | "login";
 const exists = (e: { code?: string; message?: string }) =>
   e.code === "email_exists" || e.code === "user_already_exists" || /already (been )?registered|already exists/i.test(e.message ?? "");
 
-export async function sendEmailCode(email: string): Promise<EmailMode> {
+/** lang is saved on the user (user_metadata.lang) so the email templates can pick Swedish or English. */
+export async function sendEmailCode(email: string, lang: "sv" | "en" = "sv"): Promise<EmailMode> {
   if (!BACKEND) throw new Error("no-server");
   await ensureUser();
   const { data } = await supabase!.auth.getUser();
   if (data.user?.is_anonymous) {
-    const { error } = await supabase!.auth.updateUser({ email }, { emailRedirectTo: AUTH_REDIRECT });
+    const { error } = await supabase!.auth.updateUser({ email, data: { lang } }, { emailRedirectTo: AUTH_REDIRECT });
     if (!error) return "link";
     if (!exists(error)) throw error;
   }
-  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: AUTH_REDIRECT } });
+  const { error } = await supabase!.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: AUTH_REDIRECT, data: { lang } } });
   if (error) throw error;
   return "login";
 }

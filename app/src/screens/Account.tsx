@@ -7,7 +7,7 @@ import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
 import { StudVoiceRows } from "../ui/StudVoice";
 import { Badge, Btn, C, Card, Chip, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
-import { s as inputStyle } from "./styles";
+import { PLACEHOLDER, s as inputStyle } from "./styles";
 import { VehicleForm, vehicleSummary } from "../ui/VehicleForm";
 import type { Car } from "../store";
 
@@ -46,7 +46,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
     setWorking(true);
     try {
       if (!codeSent) {
-        setMode(await sendEmailCode(addr));
+        setMode(await sendEmailCode(addr, lang));
         setCodeSent(true);
       } else {
         const e = await verifyEmailCode(addr, code.replace(/\s/g, ""), mode);
@@ -94,8 +94,9 @@ export function Account({ ctl }: { ctl: Ctl }) {
           <Text style={T.mut}>{t("account.loginBody")}</Text>
           {emailMode ? (
             <>
-              <TextInput style={[inputStyle.input, { marginTop: 10 }]} placeholder={t("account.emailPlaceholder")} keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} editable={!codeSent} />
-              {codeSent && <TextInput style={[inputStyle.input, { marginTop: 8 }]} placeholder={t("account.codePlaceholder")} keyboardType="number-pad" value={code} onChangeText={setCode} />}
+              <TextInput style={[inputStyle.input, { marginTop: 10 }]} placeholderTextColor={PLACEHOLDER} placeholder={t("account.emailPlaceholder")} keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} editable={!codeSent} />
+              {codeSent && <Text style={[T.small, { marginTop: 12 }]}>{t("account.codePlaceholder")}</Text>}
+              {codeSent && <TextInput style={[inputStyle.input, { marginTop: 4, fontSize: 22, letterSpacing: 6, textAlign: "center" }]} placeholderTextColor={PLACEHOLDER} placeholder="123456" keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" autoFocus value={code} onChangeText={setCode} />}
               {codeSent && <Text style={[T.small, { marginTop: 6 }]}>{t("account.codeSent", { email: email.trim() })}</Text>}
               <Btn label={codeSent ? t("account.verify") : t("account.sendCode")} onPress={emailStep} disabled={working} />
               <Btn label={t("common.cancel")} variant="grey" onPress={() => { setEmailMode(false); setCodeSent(false); }} />
@@ -135,7 +136,8 @@ export function Account({ ctl }: { ctl: Ctl }) {
         ))}
         {addingCar ? (
           <>
-            <TextInput style={[inputStyle.input, { marginTop: 8, letterSpacing: 2 }]} placeholder={t("account.platePlaceholder")} autoCapitalize="characters" value={plate} onChangeText={setPlate} />
+            <Text style={[T.small, { marginTop: 8 }]}>{t("account.plateLabel")}</Text>
+            <TextInput style={[inputStyle.input, { marginTop: 4, letterSpacing: 2 }]} placeholderTextColor={PLACEHOLDER} placeholder={t("account.platePlaceholder")} autoCapitalize="characters" value={plate} onChangeText={setPlate} />
             <Btn label={t("common.save")} onPress={addCar} />
           </>
         ) : (
