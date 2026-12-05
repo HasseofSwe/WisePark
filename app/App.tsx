@@ -37,6 +37,7 @@ import { PlaceAsk } from "./src/screens/Places";
 import { checkSpacing } from "./src/spacing";
 import { Spacing } from "./src/screens/Spacing";
 import { Measure } from "./src/screens/Measure";
+import { CarPhoto } from "./src/screens/CarPhoto";
 import type { HazardKind } from "../packages/core/src/index.ts";
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
@@ -574,7 +575,7 @@ export default function App() {
         return true;
       }
       if (overlay) {
-        setOverlay(parkCheck && overlay === "operator" ? "zone" : overlay === "measure" ? "spacing" : null);
+        setOverlay(parkCheck && overlay === "operator" ? "zone" : overlay === "measure" || overlay === "carphoto" ? "spacing" : null);
         return true;
       }
       if (tab !== "home") {
@@ -644,6 +645,7 @@ export default function App() {
     : overlay === "operator" ? <OperatorPicker ctl={ctl} />
     : overlay === "spacing" ? <Spacing ctl={ctl} />
     : overlay === "measure" ? <Measure ctl={ctl} />
+    : overlay === "carphoto" ? <CarPhoto ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
     : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />

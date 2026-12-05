@@ -3,6 +3,7 @@
 | Funktion | Vad den gör |
 |---|---|
 | `read-sign` | Läser ett foto av en parkeringsskylt med Claude (Anthropic) och svarar med reglerna som JSON. |
+| `car-check` | Tittar på ett foto av den parkerade bilen med Claude och säger om den står för nära övergångsställe, korsning eller hållplats, på trottoaren, framför en infart eller åt fel håll. |
 | `_shared/` | Gemensamt för AI-fotofunktioner: inloggning, anrop till Claude, månadstak och cache per plats. |
 
 ## Engångssteg (Windows PowerShell, från `$HOME\wisepark`)
@@ -14,9 +15,11 @@
    ```
    npx.cmd supabase login
    npx.cmd supabase functions deploy read-sign --project-ref mmeoqqcbhtilpopodttz
+   npx.cmd supabase functions deploy car-check --project-ref mmeoqqcbhtilpopodttz
    ```
 
-Valfria hemligheter: `READ_SIGN_PER_MONTH` (antal nya skyltläsningar per användare och månad, standard 30)
+Valfria hemligheter: `READ_SIGN_PER_MONTH` (antal nya skyltläsningar per användare och månad, standard 30),
+`CAR_CHECK_PER_MONTH` (antal bilkollar per användare och månad, standard 20)
 och `WISEPARK_AI_MODEL` (standard `claude-sonnet-5-5`).
 
 Utan nyckel svarar funktionen `not_configured` och appen visar stadens regler som förut.
