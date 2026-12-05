@@ -5,6 +5,7 @@ import { answerFor, priceText, whenText } from "../answer";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Screen, Segmented, Sheet, SumRow, T, TopBar } from "../ui/kit";
+import { SpacingCard } from "../ui/SpacingCard";
 
 const PAYMENTS_ENABLED = Platform.OS !== "web";
 
@@ -73,6 +74,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
           {a.allowedNow && PAYMENTS_ENABLED && demoRules && a.paidNow && <LinkBtn label={t("zone.demoPay")} color={C.mut} onPress={() => open("demo")} />}
           {op && a.allowedNow && <LinkBtn label={`${t("zone.changeApp")} (${op.name})`} color={C.mut} onPress={() => ctl.go("operator")} />}
         </Card>
+        {a.allowedNow && <Card style={{ paddingTop: 4 }}><SpacingCard ctl={ctl} /></Card>}
 
         <Text style={[T.small, { textAlign: "center" }]}>{pc.check.source === "ltf" ? `${t("zone.sourceLtf")} ` : ""}{t("common.checkSigns")}</Text>
       </Screen>

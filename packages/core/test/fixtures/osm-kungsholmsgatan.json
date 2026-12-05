@@ -1,0 +1,12 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API (made-up test data around Kungsholmsgatan/Scheelegatan)",
+  "elements": [
+    { "type": "node", "id": 100, "lat": 59.3326, "lon": 18.0349, "tags": { "highway": "crossing", "crossing": "uncontrolled", "crossing_ref": "zebra" } },
+    { "type": "node", "id": 101, "lat": 59.3326, "lon": 18.0320, "tags": { "highway": "crossing", "crossing": "unmarked" } },
+    { "type": "node", "id": 102, "lat": 59.33265, "lon": 18.0330, "tags": { "highway": "bus_stop", "name": "Kungsholmsgatan" } },
+    { "type": "way", "id": 1, "nodes": [1, 2, 3], "geometry": [{ "lat": 59.3326, "lon": 18.0300 }, { "lat": 59.3326, "lon": 18.0350 }, { "lat": 59.3326, "lon": 18.0400 }], "tags": { "highway": "tertiary", "name": "Kungsholmsgatan" } },
+    { "type": "way", "id": 2, "nodes": [10, 2, 11], "geometry": [{ "lat": 59.3316, "lon": 18.0350 }, { "lat": 59.3326, "lon": 18.0350 }, { "lat": 59.3336, "lon": 18.0350 }], "tags": { "highway": "residential", "name": "Scheelegatan" } },
+    { "type": "way", "id": 3, "nodes": [20, 1], "geometry": [{ "lat": 59.3316, "lon": 18.0300 }, { "lat": 59.3326, "lon": 18.0300 }], "tags": { "highway": "service" } }
+  ]
+}

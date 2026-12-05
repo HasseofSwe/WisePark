@@ -5,6 +5,7 @@ import { whenText } from "../answer";
 import { duration, reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Ring, Screen, Segmented, Sheet, T, TopBar } from "../ui/kit";
+import { SpacingCard } from "../ui/SpacingCard";
 
 function hms(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -106,6 +107,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
           <View style={{ marginTop: 10 }}>
             <Chip label={a.paid ? (DEMO ? t("active.paidDemo") : t("active.paidIn", { app: op?.name ?? "" })) : t("active.watching")} tone="green" />
           </View>
+          <View style={{ alignSelf: "stretch" }}><SpacingCard ctl={ctl} compact /></View>
         </Card>
 
         <Btn label={t("active.end")} variant="yellow" onPress={end_} disabled={ctl.busy} />
