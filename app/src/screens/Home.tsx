@@ -169,7 +169,12 @@ export function Home({ ctl }: { ctl: Ctl }) {
               </>
             )}
             {ctl.hereStatus === "error" && !ctl.here && <Text style={T.mut}>{t("home.uncertain")}</Text>}
-            <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+            {chk && !a
+              ? <>
+                  <Btn label={t("home.camera")} variant="yellow" onPress={() => ctl.showTab("sign")} />
+                  <LinkBtn label={t("home.iParked")} onPress={ctl.iParked} />
+                </>
+              : <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />}
             {ctl.manualPlace
               ? <LinkBtn label={t("home.useGps")} onPress={() => ctl.locateHere(true)} />
               : <LinkBtn label={t("home.otherPlace")} onPress={startPicking} />}
