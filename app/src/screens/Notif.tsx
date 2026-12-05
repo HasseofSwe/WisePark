@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
 import { useT, type Key } from "../i18n";
 import type { Ctl } from "../ctl";
+import { StudVoiceRows } from "../ui/StudVoice";
 import { Card, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
 
 const ROWS: ["parked" | "soon" | "move" | "departure" | "pdisc" | "seasonal", Key, Key][] = [
@@ -41,6 +42,24 @@ export function Notif({ ctl }: { ctl: Ctl }) {
           </View>
         ))}
       </Card>
+      <Card>
+        <Text style={T.h3}>{t("notif.places")}</Text>
+        <Text style={T.mut}>{t("notif.placesSub")}</Text>
+        {(["place24", "place12", "place2"] as const).map((key) => {
+          const label = t(key === "place24" ? "notif.h24" : key === "place12" ? "notif.h12" : "notif.h2");
+          return (
+            <Row key={key}>
+              <View style={{ flex: 1 }}><Text style={T.b}>{label}</Text></View>
+              <Toggle value={n[key]} onChange={(v) => ctl.update({ notif: { ...n, [key]: v } })} label={label} />
+            </Row>
+          );
+        })}
+      </Card>
+      {ctl.st.studded && (
+        <Card>
+          <StudVoiceRows ctl={ctl} first />
+        </Card>
+      )}
     </Screen>
   );
 }
