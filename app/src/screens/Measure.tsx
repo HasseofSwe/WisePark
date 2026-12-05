@@ -6,6 +6,7 @@ import { arDrop, arReset, arSupported, ArView, useAr } from "../ar";
 import { useT, type Key } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, LinkBtn, Screen, Segmented, T, TopBar } from "../ui/kit";
+import { HelpButton } from "../ui/Help";
 
 const KINDS: HazardKind[] = ["crossing", "junction", "bus_stop"];
 
@@ -36,7 +37,7 @@ export function Measure({ ctl }: { ctl: Ctl }) {
 
   if (ok !== true)
     return (
-      <Screen top={<TopBar title={t("ar.title")} onBack={back} />}>
+      <Screen top={<TopBar title={t("ar.title")} onBack={back} right={<HelpButton topic="ar" />} />}>
         <Card>
           {ok === null ? <ActivityIndicator color={C.blue} /> : <Text style={T.body}>{noCam ? t("ar.noCamera") : t("ar.unsupported")}</Text>}
           {ok === false && <LinkBtn label={t("sp.rules")} onPress={back} />}
@@ -51,7 +52,7 @@ export function Measure({ ctl }: { ctl: Ctl }) {
     <View style={{ flex: 1, backgroundColor: "#000" }}>
       <ArView style={StyleSheet.absoluteFill} />
       <View style={s.top} pointerEvents="box-none">
-        <TopBar title={<Text style={{ fontSize: 18, fontWeight: "800", color: C.navy }}>{t("ar.title")}</Text>} onBack={back} />
+        <TopBar title={<Text style={{ fontSize: 18, fontWeight: "800", color: C.navy }}>{t("ar.title")}</Text>} onBack={back} right={<HelpButton topic="ar" />} />
         <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
           <Segmented<HazardKind> options={KINDS.map((k) => ({ id: k, label: t(`sp.what.${k}` as Key).replace(/^(the |)/, "").replace(/^./, (c) => c.toUpperCase()) }))} value={kind} onChange={(k) => { ctl.setMeasureKind(k); arReset(); }} />
         </View>

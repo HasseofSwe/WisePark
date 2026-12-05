@@ -10,6 +10,7 @@ import { deletePhoto } from "../photos";
 import { readSign, type PhotoAiResult, type SignReadResponse } from "../photo-ai";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Row, Screen, T, TopBar } from "../ui/kit";
+import { HelpButton } from "../ui/Help";
 
 interface Shot {
   check: CheckResult | null;
@@ -178,7 +179,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
     }
 
     return (
-      <Screen top={<TopBar title={street} onBack={() => setShot(null)} />}>
+      <Screen top={<TopBar title={street} onBack={() => setShot(null)} right={<HelpButton topic="sign" />} />}>
         <View style={{ marginBottom: 12 }}>
           <Image source={{ uri: shown.uri }} style={{ width: "100%", height: 260, borderRadius: 18, backgroundColor: C.grey }} resizeMode="cover" />
           {reading?.readable && (
@@ -196,7 +197,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
   }
 
   return (
-    <Screen top={<TopBar title={t("sign.title")} onBack={home} />}>
+    <Screen top={<TopBar title={t("sign.title")} onBack={home} right={<HelpButton topic="sign" />} />}>
       <Card style={{ backgroundColor: C.navy }}>
         <Text style={{ color: "#fff", fontSize: 15, lineHeight: 21 }}>{t("sign.intro")}</Text>
         <Btn label={t("sign.take")} variant="yellow" onPress={() => take(true)} disabled={busy} />

@@ -4,6 +4,7 @@ import { useT, type Lang, type T as TFn } from "../i18n";
 import type { Ctl } from "../ctl";
 import { StudVoiceRows } from "../ui/StudVoice";
 import { C, Card, Chip, Row, Screen, T, Toggle, TopBar } from "../ui/kit";
+import { HelpButton } from "../ui/Help";
 
 export function warningText(w: SeasonalWarning, t: TFn, lang: Lang): { title: string; body: string; chip: string; tone: "red" | "yellow" | "blue" } {
   switch (w.kind) {
@@ -29,7 +30,7 @@ export function Seasonal({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const list = seasonalWarnings(stockholmDate(new Date()), { studdedTyres: ctl.st.studded });
   return (
-    <Screen top={<TopBar title={t("season.title")} onBack={() => ctl.go(null)} />}>
+    <Screen top={<TopBar title={t("season.title")} onBack={() => ctl.go(null)} right={<HelpButton topic="season" />} />}>
       {list.map((w, i) => {
         const x = warningText(w, t, lang);
         return (

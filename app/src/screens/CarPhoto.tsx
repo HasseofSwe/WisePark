@@ -6,6 +6,7 @@ import { checkCar, type CarCheckResponse, type PhotoAiResult } from "../photo-ai
 import { useT, type Key } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, LinkBtn, Screen, T, TopBar } from "../ui/kit";
+import { HelpButton } from "../ui/Help";
 
 interface Shot { uri: string; ai: PhotoAiResult<CarCheckResponse> | null }
 
@@ -36,7 +37,7 @@ export function CarPhoto({ ctl }: { ctl: Ctl }) {
 
   if (!shot)
     return (
-      <Screen top={<TopBar title={t("car.title")} onBack={back} />}>
+      <Screen top={<TopBar title={t("car.title")} onBack={back} right={<HelpButton topic="car" />} />}>
         <Card style={{ backgroundColor: C.navy }}>
           <Text style={{ color: "#fff", fontSize: 15, lineHeight: 21 }}>{t("car.intro")}</Text>
           <Btn label={t("car.take")} variant="yellow" onPress={() => take(true)} />
@@ -55,7 +56,7 @@ export function CarPhoto({ ctl }: { ctl: Ctl }) {
     ctl.go("measure");
   };
   return (
-    <Screen top={<TopBar title={t("car.title")} onBack={back} />}>
+    <Screen top={<TopBar title={t("car.title")} onBack={back} right={<HelpButton topic="car" />} />}>
       <Image source={{ uri: shot.uri }} style={{ width: "100%", height: 260, borderRadius: 18, backgroundColor: C.grey, marginBottom: 12 }} resizeMode="cover" />
       <Card>
         {!ai && (

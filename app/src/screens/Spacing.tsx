@@ -6,6 +6,7 @@ import { BACKEND } from "../api";
 import type { Ctl } from "../ctl";
 import { hazardWhat, spacingAnswer } from "../ui/SpacingCard";
 import { AnswerBox, Btn, C, Card, LinkBtn, Row, Screen, T, TopBar } from "../ui/kit";
+import { HelpButton } from "../ui/Help";
 
 const RULES: { n: string; title: Key; sub: Key; tone: "red" | "yellow" | "blue" }[] = [
   { n: String(SPACING_RULES.crossing.limitM), title: "sp.r.crossing", sub: "sp.r.crossingSub", tone: "red" },
@@ -30,7 +31,7 @@ export function Spacing({ ctl }: { ctl: Ctl }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const measure = (k: HazardKind) => { ctl.setMeasureKind(k); ctl.go("measure"); };
   return (
-    <Screen top={<TopBar title={t("sp.title")} onBack={() => ctl.go(null)} />}>
+    <Screen top={<TopBar title={t("sp.title")} onBack={() => ctl.go(null)} right={<HelpButton topic="spacing" />} />}>
       <Card>
         {sp.status === "checking" && (
           <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>

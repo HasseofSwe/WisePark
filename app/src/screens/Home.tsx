@@ -10,6 +10,7 @@ import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
 import { AnswerBox, Btn, C, Chip, LinkBtn, MenuButton, RoundBtn, T } from "../ui/kit";
 import { AddressSearch } from "../ui/AddressSearch";
+import { HelpButton } from "../ui/Help";
 import { SpacingCard } from "../ui/SpacingCard";
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
@@ -90,6 +91,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
 
       <View style={s.top}>
         <View style={{ flex: 1 }}><Logo height={26} /></View>
+        <View style={{ marginRight: 10 }}><HelpButton topic="home" /></View>
         <MenuButton onPress={ctl.openMenu} dot={!!act} label={t("menu.open")} />
       </View>
       {pill && !picking && (

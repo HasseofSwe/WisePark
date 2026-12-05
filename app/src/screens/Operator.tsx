@@ -3,11 +3,12 @@ import { OPERATORS } from "../../../packages/core/src/index.ts";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { C, Card, Screen, T, TopBar } from "../ui/kit";
+import { HelpButton } from "../ui/Help";
 
 export function OperatorPicker({ ctl }: { ctl: Ctl }) {
   const { t } = useT();
   return (
-    <Screen top={<TopBar title={t("account.operator")} onBack={() => ctl.go(null)} />}>
+    <Screen top={<TopBar title={t("account.operator")} onBack={() => ctl.go(null)} right={<HelpButton topic="operator" />} />}>
       <Card>
         <Text style={T.h3}>{t("op.title")}</Text>
         <Text style={[T.mut, { marginBottom: 12 }]}>{t("op.body")}</Text>
