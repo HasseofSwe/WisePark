@@ -1,22 +1,44 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { combineSignAndCity, formatDuration, signRules, stockholmDate, stockholmLocalTime, type SignReading, type SignRule } from "../../../packages/core/src/index.ts";
 import { answerFor } from "../answer";
 import type { CheckResult } from "../api";
-import { useT } from "../i18n";
+import { useT, type Key } from "../i18n";
 import { deletePhoto } from "../photos";
+import { readSign, type PhotoAiResult, type SignReadResponse } from "../photo-ai";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Row, Screen, T, TopBar } from "../ui/kit";
 
-/** Photograph the sign. After the photo, only that sign and what applies there are shown. */
+interface Shot {
+  check: CheckResult | null;
+  place?: { lat: number; lng: number };
+  photo: { uri: string; width?: number; height?: number };
+  /** null while the AI reads the sign */
+  ai: PhotoAiResult<SignReadResponse> | null;
+}
+
+const hhmm = (s: string) => {
+  const m = /^(\d{1,2})(?::(\d{2}))?/.exec(s.trim());
+  if (!m) return s;
+  return m[2] && m[2] !== "00" ? `${m[1].padStart(2, "0")}:${m[2]}` : m[1].padStart(2, "0");
+};
+
+/** Photograph the sign. The AI reads it and the answer is compared with the city's rules. */
 export function Sign({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const loc = lang === "sv" ? "sv-SE" : "en-GB";
   const photos = ctl.st.signPhotos;
   const [noCam, setNoCam] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ id: string; check: CheckResult | null } | null>(null);
+  const [shot, setShot] = useState<Shot | null>(null);
   const home = () => ctl.showTab("home");
+
+  async function read(s: Omit<Shot, "ai">, fresh = false) {
+    setShot({ ...s, ai: null });
+    const ai = await readSign(s.photo, s.place, fresh);
+    setShot((cur) => (cur && cur.photo.uri === s.photo.uri ? { ...cur, ai } : cur));
+  }
 
   async function take(fromCamera: boolean) {
     if (fromCamera) {
@@ -25,43 +47,127 @@ export function Sign({ ctl }: { ctl: Ctl }) {
       if (!perm.granted) return;
     }
     const res = fromCamera
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.6 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.6 });
-    if (res.canceled || !res.assets[0]) return;
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+    const asset = res.canceled ? null : res.assets[0];
+    if (!asset) return;
     setBusy(true);
     try {
-      const check = await ctl.addSignPhoto(res.assets[0].uri);
-      setResult({ id: "latest", check });
+      const { check, place } = await ctl.addSignPhoto(asset.uri);
+      await read({ check, place, photo: { uri: asset.uri, width: asset.width, height: asset.height } });
     } finally {
       setBusy(false);
     }
   }
 
-  const shown = result ? photos[0] : null;
-  if (shown && result) {
-    const chk = result.check;
-    const a = chk?.assessment ?? null;
-    const ans = answerFor(a, lang, t, Date.now(), { unclear: chk?.unclear, reason: chk && chk.match.confidence !== "high" ? chk.match.reason : undefined });
+  const ruleRow = (r: SignRule): [string, string] => {
+    const days = (r.days.length ? r.days : ["all"]).map((d) => t(`sign.days.${d}` as Key)).join(", ");
+    const allDay = (r.start === r.end) || (hhmm(r.start) === "00" && hhmm(r.end) === "24");
+    const time = allDay ? t("sign.allDay") : `${hhmm(r.start)}–${hhmm(r.end)}`;
+    const what = r.kind === "max_duration" ? t("sign.kind.max_duration", { dur: formatDuration(r.max_minutes ?? 0) }) : t(`sign.kind.${r.kind}` as Key);
+    const price = r.kind === "paid" && r.price_per_hour ? ` ${r.price_per_hour} kr/tim` : "";
+    return [days, `${time} ${what}${price}`];
+  };
+
+  const shown = shot ? photos[0] : null;
+  if (shot && shown) {
+    const chk = shot.check;
+    const city = answerFor(chk?.assessment ?? null, lang, t, Date.now(), { unclear: chk?.unclear, reason: chk && chk.match.confidence !== "high" ? chk.match.reason : undefined });
     const street = shown.street ?? chk?.streetName ?? t("sign.title");
-    return (
-      <Screen top={<TopBar title={street} onBack={() => setResult(null)} />}>
-        <Image source={{ uri: shown.uri }} style={{ width: "100%", height: 340, borderRadius: 18, backgroundColor: C.grey, marginBottom: 12 }} resizeMode="cover" />
+    const ai = shot.ai;
+    const reading: SignReading | null = ai?.ok ? ai.data.reading : null;
+
+    let body: ReactNode;
+    if (!ai) {
+      body = (
         <Card>
-          <Text style={[T.h3, { marginBottom: 8 }]}>{t("sign.result")}</Text>
-          {(a?.zoneCode || chk?.source === "demo") && (
-            <View style={{ flexDirection: "row", gap: 6, marginBottom: 8 }}>
-              {a?.zoneCode && <Chip label={a.zoneCode} />}
-              {chk?.source === "demo" && <Chip label={t("home.demoRules")} tone="yellow" />}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}>
+            <ActivityIndicator color={C.blue} />
+            <Text style={T.b}>{t("sign.reading")}</Text>
+          </View>
+        </Card>
+      );
+    } else if (reading && reading.readable) {
+      const now = new Date();
+      const comb = combineSignAndCity(signRules(reading, stockholmDate(now)), chk?.rules ?? null, stockholmLocalTime(now));
+      const ans = answerFor(comb.assessment, lang, t, Date.now());
+      const tone = comb.verdict === "differ" && ans.tone === "ok" ? "warn" : ans.tone;
+      const verdict = { agree: [C.green, "✓", t("sign.agree")], differ: ["#b78a00", "!", t("sign.differ")], sign_only: [C.blue, "i", t("sign.signOnly")] }[comb.verdict];
+      const parked: CheckResult = {
+        match: { confidence: "high", match: { segmentId: street, zoneCode: chk?.zoneCode ?? null, distanceM: 0 } },
+        streetName: street, zoneCode: chk?.zoneCode ?? null, assessment: comb.assessment, source: chk?.source ?? "ltf",
+      };
+      body = (
+        <>
+          <AnswerBox tone={tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginBottom: 12 }} />
+          <Card>
+            <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+              <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: verdict[0], alignItems: "center", justifyContent: "center", marginTop: 1 }}>
+                <Text style={{ color: "#fff", fontWeight: "900", fontSize: 12 }}>{verdict[1]}</Text>
+              </View>
+              <Text style={[T.small, { flex: 1, color: C.navy }]}>{verdict[2]}</Text>
+            </View>
+          </Card>
+          {(reading.rules.length > 0 || reading.notes.length > 0) && (
+            <Card>
+              <Text style={[T.small, { fontWeight: "700", marginBottom: 4 }]}>{t("sign.onSign")}</Text>
+              {reading.rules.map((r, i) => {
+                const [a, b] = ruleRow(r);
+                return (
+                  <Row key={i} first={i === 0}>
+                    <Text style={[T.small, { flex: 1, color: C.navy }]}>{a}</Text>
+                    <Text style={[T.b, { fontSize: 14, textAlign: "right", flexShrink: 1 }]}>{b}</Text>
+                  </Row>
+                );
+              })}
+              {reading.notes.map((n, i) => <Text key={`n${i}`} style={[T.small, { marginTop: 6 }]}>{n}</Text>)}
+            </Card>
+          )}
+          {!ctl.st.active && comb.assessment.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={() => ctl.parkWithCheck(parked, shot.place)} disabled={ctl.busy} />}
+          {ai.ok && ai.data.cached && (
+            <>
+              <Text style={[T.small, { textAlign: "center", marginTop: 10 }]}>{t("sign.cached")}</Text>
+              <LinkBtn label={t("sign.readAgain")} onPress={() => read(shot, true)} />
+            </>
+          )}
+        </>
+      );
+    } else if (reading && !reading.readable) {
+      body = (
+        <>
+          <AnswerBox tone="warn" label={t("sign.unreadable")} big={t("sign.unreadableBig")} sub={reading.problem ?? t("sign.unreadableSub")} style={{ marginBottom: 12 }} />
+          <Btn label={t("sign.retake")} variant="yellow" onPress={() => take(true)} />
+          <Card style={{ marginTop: 12 }}>
+            <Text style={[T.small, { fontWeight: "700", marginBottom: 6 }]}>{t("sign.cityAnswer")}</Text>
+            <AnswerBox tone={city.tone} label={city.label} big={city.big} sub={city.sub} />
+          </Card>
+        </>
+      );
+    } else {
+      // Sign reading not available (no key yet, offline, monthly cap): the city's answer as before.
+      body = (
+        <Card>
+          <Text style={[T.small, { marginBottom: 8 }]}>{ai.ok ? "" : ai.error === "quota" ? t("sign.quota") : t("sign.failed")}</Text>
+          <AnswerBox tone={city.tone} label={city.label} big={city.big} sub={city.sub} />
+          {!ctl.st.active && chk?.assessment?.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />}
+        </Card>
+      );
+    }
+
+    return (
+      <Screen top={<TopBar title={street} onBack={() => setShot(null)} />}>
+        <View style={{ marginBottom: 12 }}>
+          <Image source={{ uri: shown.uri }} style={{ width: "100%", height: 260, borderRadius: 18, backgroundColor: C.grey }} resizeMode="cover" />
+          {reading?.readable && (
+            <View style={{ position: "absolute", right: 10, bottom: 10 }}>
+              <Chip label={t("sign.readByAi")} />
             </View>
           )}
-          <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
-          {!ctl.st.active && a?.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />}
-          {ctl.st.active && <Text style={[T.small, { marginTop: 8 }]}>{t("sign.savedActive", { street: ctl.st.active.street })}</Text>}
-          <LinkBtn label={t("sign.retake")} onPress={() => take(true)} />
-        </Card>
-        <Text style={[T.small, { textAlign: "center" }]}>
-          {t("sign.savedProof")} {chk?.source === "ltf" ? t("zone.sourceLtf") : ""}
-        </Text>
+        </View>
+        {body}
+        {ctl.st.active && <Text style={[T.small, { marginTop: 8, textAlign: "center" }]}>{t("sign.savedActive", { street: ctl.st.active.street })}</Text>}
+        {ai && !(reading && !reading.readable) && <LinkBtn label={t("sign.retake")} onPress={() => take(true)} />}
+        <Text style={[T.small, { textAlign: "center" }]}>{t("sign.savedProof")}</Text>
       </Screen>
     );
   }

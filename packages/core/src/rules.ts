@@ -41,6 +41,12 @@ export interface Assessment {
   deadlineReason: string | null;
   /** Minutes until a rule starts applying (e.g. service day, paid hours). */
   upcoming: { minutesUntil: number; rule: Rule }[];
+  /** Paid now: minutes until the fee stops (back-to-back paid windows count as one). */
+  paidUntil?: number | null;
+  /** Free now: minutes until the fee starts. Paid now: minutes until it starts again after paidUntil. */
+  nextPaidStart?: number | null;
+  /** Not allowed now: minutes until parking is allowed again. */
+  blockedUntil?: number | null;
 }
 
 const WEEK = 7 * 24 * 60;
@@ -145,7 +151,16 @@ export function assess(rules: Rule[], now: LocalTime, lookaheadMinutes = 24 * 60
   }
 
   upcoming.sort((a, b) => a.minutesUntil - b.minutesUntil);
+  const horizon = Math.max(lookaheadMinutes, 24 * 60);
+  const isPaid = (t: LocalTime) => rules.some((r) => r.kind === "paid" && inWindow(r.window, t));
+  const isBlocked = (t: LocalTime) => rules.some((r) => (r.kind === "no_parking" || r.kind === "service_day") && inWindow(r.window, t));
+  const paidUntil = paidNow ? firstChange(rules, now, horizon, 0, (t) => !isPaid(t)) : null;
+  const nextPaidStart = firstChange(rules, now, horizon, paidUntil ?? 0, isPaid);
+  const blockedUntil = blockers.length ? firstChange(rules, now, horizon, 0, (t) => !isBlocked(t)) : null;
   return {
+    paidUntil,
+    nextPaidStart,
+    blockedUntil,
     allowedNow: blockers.length === 0,
     blockers,
     paidNow,
@@ -155,6 +170,29 @@ export function assess(rules: Rule[], now: LocalTime, lookaheadMinutes = 24 * 60
     deadlineReason,
     upcoming,
   };
+}
+
+function shift(now: LocalTime, minutes: number): LocalTime {
+  const m = (toWeekMinute(now) + minutes) % WEEK;
+  return { weekday: (Math.floor(m / 1440) + 1) as Weekday, minute: m % 1440 };
+}
+
+/**
+ * First offset (minutes from now, > `after`) where `pred` holds, looking only at
+ * the moments where some rule starts or ends. Null if not within `horizon`.
+ */
+function firstChange(rules: Rule[], now: LocalTime, horizon: number, after: number, pred: (t: LocalTime) => boolean): number | null {
+  const m = toWeekMinute(now);
+  const offs = new Set<number>();
+  for (const r of rules)
+    for (const [s, e] of intervals(r.window))
+      for (const x of [s, e]) {
+        const o = (((x - m) % WEEK) + WEEK) % WEEK;
+        offs.add(o === 0 ? WEEK : o);
+      }
+  const sorted = [...offs].filter((o) => o > after && o <= horizon).sort((a, b) => a - b);
+  for (const o of sorted) if (pred(shift(now, o))) return o;
+  return null;
 }
 
 export function formatDuration(minutes: number): string {

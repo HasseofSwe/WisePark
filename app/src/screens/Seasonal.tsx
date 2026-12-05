@@ -2,6 +2,7 @@ import { Text, View } from "react-native";
 import { seasonalWarnings, stockholmDate, type SeasonalWarning } from "../../../packages/core/src/index.ts";
 import { useT, type Lang, type T as TFn } from "../i18n";
 import type { Ctl } from "../ctl";
+import { StudVoiceRows } from "../ui/StudVoice";
 import { C, Card, Chip, Row, Screen, T, Toggle, TopBar } from "../ui/kit";
 
 export function warningText(w: SeasonalWarning, t: TFn, lang: Lang): { title: string; body: string; chip: string; tone: "red" | "yellow" | "blue" } {
@@ -47,6 +48,7 @@ export function Seasonal({ ctl }: { ctl: Ctl }) {
           </View>
           <Toggle value={ctl.st.studded} onChange={(v) => ctl.update({ studded: v })} label={t("account.studded")} />
         </Row>
+        <StudVoiceRows ctl={ctl} />
       </Card>
     </Screen>
   );

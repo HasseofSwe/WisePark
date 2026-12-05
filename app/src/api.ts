@@ -9,7 +9,7 @@ import "./polyfill";
 import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
-import { assess, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type Rule } from "../../packages/core/src/index.ts";
+import { assess, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, placeRulesFromService, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type PlaceRule, type Rule } from "../../packages/core/src/index.ts";
 import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -35,6 +35,8 @@ export interface CheckResult {
   /** Something on the street we could not read: show "check the sign" (with what, if known),
    *  or "general": no local rules in the city data, general rules shown. */
   unclear?: boolean | { what?: string; general?: boolean };
+  /** The rules behind the assessment (compared with a photographed sign). */
+  rules?: Rule[];
 }
 
 const LTF = "https://openparking.stockholm.se/LTF-Tolken/v1";
@@ -75,6 +77,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
         streetName: geo !== UNKNOWN && geo.toLowerCase().startsWith(svc.street.toLowerCase()) ? geo : svc.street,
         zoneCode: null,
         assessment: assess(generalRules(svc.features), stockholmLocalTime(now), 7 * 24 * 60),
+        rules: generalRules(svc.features),
         source: "ltf",
         unclear: { general: true },
       };
@@ -102,9 +105,26 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     streetName,
     zoneCode: seg.zoneCode,
     assessment: assess(rules, stockholmLocalTime(now), 7 * 24 * 60),
+    rules,
     source: "ltf",
     unclear: seg.unclear ? { what: seg.unclearWhat } : false,
   };
+}
+
+/**
+ * Mina platser: street cleaning times for a new place, from the city's
+ * servicedagar data. Only the street side nearest the pin (within 4 m of the
+ * closest line), so the two sides of a street are not mixed up.
+ */
+export async function placeInfoAt(lat: number, lng: number): Promise<{ address: string; rules: PlaceRule[]; fromCity: boolean }> {
+  const [service, address] = await Promise.all([
+    ltfWithin("servicedagar", lat, lng, 25).catch(() => null),
+    streetNameAt(lat, lng),
+  ]);
+  const near = (service?.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((a, b) => a.d - b.d);
+  const side = near.filter((x) => x.d <= (near[0]?.d ?? 0) + 4).map((x) => x.f);
+  const rules = placeRulesFromService(side);
+  return { address: address === UNKNOWN ? "" : address, rules, fromCity: rules.length > 0 };
 }
 
 // ---- demo data (mirrors supabase/seed.sql) ----
