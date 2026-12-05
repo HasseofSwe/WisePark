@@ -39,6 +39,8 @@ export interface Ctl {
   startPDisc: (leaveBy: number, remindAt: number) => Promise<void>;
   deleteAll: () => Promise<void>;
   /** Saves the photo and returns the rules where it was taken. */
-  addSignPhoto: (uri: string) => Promise<CheckResult | null>;
+  /** Saves the photo with place; returns the city rules there and the place. */
+  parkWithCheck: (check: CheckResult, place?: { lat: number; lng: number }) => Promise<void>;
+  addSignPhoto: (uri: string) => Promise<{ check: CheckResult | null; place?: { lat: number; lng: number } }>;
   clearMessages: () => void;
 }

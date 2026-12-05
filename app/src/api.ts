@@ -35,6 +35,8 @@ export interface CheckResult {
   /** Something on the street we could not read: show "check the sign" (with what, if known),
    *  or "general": no local rules in the city data, general rules shown. */
   unclear?: boolean | { what?: string; general?: boolean };
+  /** The rules behind the assessment (compared with a photographed sign). */
+  rules?: Rule[];
 }
 
 const LTF = "https://openparking.stockholm.se/LTF-Tolken/v1";
@@ -75,6 +77,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
         streetName: geo !== UNKNOWN && geo.toLowerCase().startsWith(svc.street.toLowerCase()) ? geo : svc.street,
         zoneCode: null,
         assessment: assess(generalRules(svc.features), stockholmLocalTime(now), 7 * 24 * 60),
+        rules: generalRules(svc.features),
         source: "ltf",
         unclear: { general: true },
       };
@@ -102,6 +105,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     streetName,
     zoneCode: seg.zoneCode,
     assessment: assess(rules, stockholmLocalTime(now), 7 * 24 * 60),
+    rules,
     source: "ltf",
     unclear: seg.unclear ? { what: seg.unclearWhat } : false,
   };
