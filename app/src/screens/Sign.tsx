@@ -215,7 +215,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
               <Text style={T.b}>{p.street ?? "—"}</Text>
               <Text style={T.small}>{new Date(p.at).toLocaleString(loc, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</Text>
             </View>
-            <Text style={[T.small, { color: C.red }]} onPress={() => { deletePhoto(p.uri); ctl.update({ signPhotos: photos.filter((x) => x.id !== p.id) }); }}>{t("sign.remove")}</Text>
+            <Text style={[T.small, { color: C.red }]} onPress={() => { if (!ctl.st.history.some((h) => h.photos?.some((x) => x.uri === p.uri))) deletePhoto(p.uri); ctl.update({ signPhotos: photos.filter((x) => x.id !== p.id) }); }}>{t("sign.remove")}</Text>
           </Row>
         ))}
       </Card>

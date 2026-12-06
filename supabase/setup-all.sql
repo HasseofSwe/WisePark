@@ -400,3 +400,8 @@ create index if not exists ai_reads_user_month on public.ai_reads (user_id, feat
 create index if not exists ai_reads_place on public.ai_reads (feature, lat, lng, created_at);
 alter table public.ai_reads enable row level security;
 -- No policies: the app never reads this table directly.
+
+-- ===== supabase/migrations/20261205100000_history_details.sql =====
+-- Historik: mer om varje parkering (bil, betalapp, appens svar, kontroll-id).
+-- Skyltfoton sparas bara i telefonen. Kör en gång i Supabase → SQL Editor.
+alter table public.parking_history add column if not exists details jsonb;
