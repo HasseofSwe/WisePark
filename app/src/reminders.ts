@@ -12,7 +12,10 @@ import { reminderPlan, type Assessment, type PlannedReminder } from "../../packa
 import { BACKEND, supabase } from "./api";
 
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+  // The ongoing parking sits quietly in the notification bar: no banner or sound.
+  handleNotification: async (n) => n.request.content.data?.kind === "ongoing"
+    ? { shouldShowBanner: false, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }
+    : { shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false },
 });
 
 export async function ensureNotificationPermission(): Promise<boolean> {

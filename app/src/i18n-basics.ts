@@ -50,6 +50,10 @@ export const basicsSv = {
   "email.taken": "Den adressen används redan av ett annat konto.",
   "email.needOther": "Nästan klart! Skriv nu koden från mejlet till {email}.",
   "email.changed": "Klart! Du loggar nu in med {email}.",
+  "ongoing.title": "Parkerad på {street}",
+  "ongoing.until": "Du står här till {time}",
+  "ongoing.moveBy": "Flytta senast {time}",
+  "ongoing.noLimit": "Ingen tidsgräns just nu. Vi bevakar reglerna.",
 };
 
 export const basicsEn: typeof basicsSv = {
@@ -103,4 +107,8 @@ export const basicsEn: typeof basicsSv = {
   "email.taken": "That address is already used by another account.",
   "email.needOther": "Almost done! Now enter the code from the email to {email}.",
   "email.changed": "Done! You now sign in with {email}.",
+  "ongoing.title": "Parked on {street}",
+  "ongoing.until": "You're parked until {time}",
+  "ongoing.moveBy": "Move by {time}",
+  "ongoing.noLimit": "No time limit right now. We're watching the rules.",
 };

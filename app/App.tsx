@@ -9,6 +9,7 @@ import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehi
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
+import { hideOngoing, showOngoing } from "./src/ongoing";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
@@ -426,7 +427,20 @@ export default function App() {
   // Background task (installed app): keep its config in sync.
   const placeHours = useMemo(() => [st.notif.place24 && 24, st.notif.place12 && 12, st.notif.place2 && 2].filter((h): h is number => !!h), [st.notif.place24, st.notif.place12, st.notif.place2]);
   const studVoiceOn = st.studded && st.studVoice && inStuddedSeason(stockholmDate(new Date()));
-  const bgKey = JSON.stringify([st.active?.startedAt, st.active?.departed, st.active?.street, st.detectParking, st.places, lang, st.operatorId, st.notif.parked, st.notif.departure, placeHours, studVoiceOn]);
+  // The parking in the notification bar (Android): street and until when.
+  const ongoing = useMemo(() => {
+    const a = st.active;
+    if (!a || a.departed) return null;
+    const until = a.endAt ?? a.deadlineAt;
+    const loc = lang === "sv" ? "sv-SE" : "en-GB";
+    const sameDay = until !== null && new Date(until).toDateString() === new Date().toDateString();
+    const time = until === null ? "" : new Date(until).toLocaleString(loc, sameDay ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    return {
+      title: t("ongoing.title", { street: a.street }),
+      body: until === null ? t("ongoing.noLimit") : a.endAt ? t("ongoing.until", { time }) : t("ongoing.moveBy", { time }),
+    };
+  }, [st.active, lang, t]);
+  const bgKey = JSON.stringify([st.active?.startedAt, st.active?.departed, st.active?.street, st.detectParking, st.places, lang, st.operatorId, st.notif.parked, st.notif.departure, placeHours, studVoiceOn, ongoing]);
   useEffect(() => {
     if (!loaded || Platform.OS === "web") return;
     const a = st.active;
@@ -438,7 +452,13 @@ export default function App() {
       lang,
       placeHours,
       studVoice: studVoiceOn,
-    }).then(setBgRunning, () => setBgRunning(false));
+      ongoing,
+    }).then((running) => {
+      setBgRunning(running);
+      // The background service shows the parking itself; otherwise post our own.
+      if (ongoing && !running) showOngoing(ongoing.title, ongoing.body);
+      else hideOngoing();
+    }, () => setBgRunning(false));
   }, [bgKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Foreground fallback (Expo Go / web): watch while the app is open.
@@ -525,6 +545,9 @@ export default function App() {
         if (d.a && d.b) setAskPlaces([d.a, d.b]);
         setOverlay(null);
         setTab("places");
+      } else if (kind === "ongoing") {
+        setOverlay(null);
+        setTab(latest.current.st.active ? "active" : "home");
       } else if (kind === "boende") {
         setTab("home");
         setOverlay("boende");

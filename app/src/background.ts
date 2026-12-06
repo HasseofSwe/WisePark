@@ -26,6 +26,8 @@ const BG_KEY = "wp.bg";
 export interface BgConfig {
   /** Active parking to watch for departure. */
   parking: { parkedAt: LatLng; since: number; title: string; body: string; actionLabel: string } | null;
+  /** Ongoing parking shown in the service notification (Android): "Parkerad på X" / "Flytta senast 14:30". */
+  ongoing?: { title: string; body: string } | null;
   /** Ask "Har du parkerat?" when the car stops. */
   detect: { enabled: boolean; title: string; body: string };
   places: { id: string; name: string; lat: number; lng: number; auto: boolean; rules?: PlaceRule[]; title: string; body: string }[];
@@ -35,7 +37,7 @@ export interface BgConfig {
   /** Speak studded-tyre warnings while driving. */
   studVoice: boolean;
 }
-interface BgState { cfg: BgConfig; dep: DepartureState | null; park: ParkDetectState; departedNotified: boolean; stud?: StudWatchState; mode?: "drive" | "park" }
+interface BgState { cfg: BgConfig; dep: DepartureState | null; park: ParkDetectState; departedNotified: boolean; stud?: StudWatchState; mode?: "drive" | "park"; fgText?: string }
 
 async function read(): Promise<BgState | null> {
   const raw = await AsyncStorage.getItem(BG_KEY);
@@ -107,6 +109,11 @@ async function placeStop(cfg: BgConfig, at: LatLng): Promise<boolean> {
   return true;
 }
 
+function serviceText(cfg: BgConfig): { notificationTitle: string; notificationBody: string } {
+  if (cfg.ongoing) return { notificationTitle: cfg.ongoing.title, notificationBody: cfg.ongoing.body };
+  return { notificationTitle: "WisePark", notificationBody: translate(cfg.lang, cfg.parking ? "bg.watching" : cfg.studVoice ? "bg.driving" : "bg.ready") };
+}
+
 /** Saves the config and starts/stops background location as needed. Returns true if running in the background. */
 export async function syncBackground(cfg: BgConfig): Promise<boolean> {
   const prev = await read();
@@ -118,6 +125,7 @@ export async function syncBackground(cfg: BgConfig): Promise<boolean> {
     departedNotified: sameParking ? prev!.departedNotified : false,
     stud: prev?.stud,
     mode: cfg.studVoice ? "drive" : "park",
+    fgText: JSON.stringify(serviceText(cfg)),
   };
   await write(state);
 
@@ -125,7 +133,8 @@ export async function syncBackground(cfg: BgConfig): Promise<boolean> {
   const running = await Location.hasStartedLocationUpdatesAsync(BG_TASK).catch(() => false);
   // Voice warnings need frequent updates (200 m at 50 km/h is 15 s).
   const mode = cfg.studVoice ? "drive" : "park";
-  const modeChanged = running && prev?.mode !== undefined && prev.mode !== mode;
+  // The service notification can only change by restarting it (new parking, new end time).
+  const modeChanged = running && ((prev?.mode !== undefined && prev.mode !== mode) || (prev?.fgText !== undefined && prev.fgText !== state.fgText));
   if (!wanted || modeChanged) {
     if (running) await Location.stopLocationUpdatesAsync(BG_TASK).catch(() => {});
     if (!wanted) return false;
@@ -141,7 +150,7 @@ export async function syncBackground(cfg: BgConfig): Promise<boolean> {
       timeInterval: mode === "drive" ? 4_000 : 15_000,
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: false,
-      foregroundService: { notificationTitle: "WisePark", notificationBody: translate(cfg.lang, cfg.parking ? "bg.watching" : cfg.studVoice ? "bg.driving" : "bg.ready"), notificationColor: "#0a4ea2" },
+      foregroundService: { ...serviceText(cfg), notificationColor: "#0a4ea2" },
     });
     return true;
   } catch {
