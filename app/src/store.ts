@@ -125,6 +125,10 @@ export interface AppState {
   historyRemoved?: number[];
   active: ActiveParking | null;
   email: string | null;
+  /** The account has a password (set in the app): Konto shows "Byt lösenord" instead of "Skapa lösenord". */
+  hasPassword?: boolean;
+  /** Opened from the reset-password link: Konto asks for a new password. */
+  askNewPassword?: boolean;
   /** Light/dark look. Unset = follow the phone. */
   theme?: "system" | "light" | "dark";
   signPhotos: SignPhoto[];

@@ -22,3 +22,4 @@ export * from "./vehicle.ts";
 export * from "./address-suggest.ts";
 export * from "./history.ts";
 export * from "./boende-permit.ts";
+export * from "./password.ts";

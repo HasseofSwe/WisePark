@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform, Text, TextInput, View } from "react-native";
 import { BACKEND } from "../api";
 import { ensureUser, mergedState, pullAccount, pushAccount, sendEmailCode, signOut, verifyEmailCode, type EmailMode } from "../account";
@@ -12,6 +12,7 @@ import { VehicleForm, vehicleSummary } from "../ui/VehicleForm";
 import type { Car } from "../store";
 import { shareMyData } from "../export-data";
 import { ChangeEmail } from "../ui/ChangeEmail";
+import { PasswordAuth, SetPassword } from "../ui/PasswordAuth";
 
 export function Account({ ctl }: { ctl: Ctl }) {
   const { t, lang, setLang } = useT();
@@ -20,7 +21,9 @@ export function Account({ ctl }: { ctl: Ctl }) {
   const [addingCar, setAddingCar] = useState(st.cars.length === 0);
   const [editCar, setEditCar] = useState<string | null>(st.cars.find((c) => c.plate === st.selectedPlate && !c.vehicle)?.plate ?? null);
   const setCar = (plate: string, patch: Partial<Car>) => ctl.update({ cars: ctl.st.cars.map((c) => (c.plate === plate ? { ...c, ...patch } : c)) });
-  const [emailMode, setEmailMode] = useState(false);
+  /** Logged out: which sign-in form is open. */
+  const [emailMode, setEmailMode] = useState<false | "password" | "code">(false);
+  const [settingPw, setSettingPw] = useState(!!st.askNewPassword);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
@@ -30,6 +33,8 @@ export function Account({ ctl }: { ctl: Ctl }) {
   const [okNote, setOkNote] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [changingEmail, setChangingEmail] = useState(false);
+  // Came from the reset-password link: open "Nytt lösenord".
+  useEffect(() => { if (st.askNewPassword && st.email) setSettingPw(true); }, [st.askNewPassword, st.email]);
   const loc = lang === "sv" ? "sv-SE" : "en-GB";
 
   function addCar() {
@@ -74,18 +79,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
         if (resend) setOkNote(t("account.codeResent"));
       } else {
         const e = await verifyEmailCode(addr, code.replace(/\s/g, ""), mode);
-        // Existing account (e.g. new phone): bring its cars, places and history here.
-        // Always fetch: even a "link" sign-in may land on an account that already has data.
-        const remote = await pullAccount().catch(() => null);
-        const patch = remote ? mergedState(ctl.st, remote) : {};
-        ctl.update({ email: e, ...patch });
-        if (patch.lang) setLang(patch.lang);
-        resetRemotePush();
-        registerRemotePush().catch(() => {});
-        setEmailMode(false);
-        setCodeSent(false);
-        setCode("");
-        setOkNote(remote && remote.places.length + remote.cars.length + remote.history.length > 0 ? t("account.restored") : null);
+        await afterSignIn(e, false);
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -95,12 +89,29 @@ export function Account({ ctl }: { ctl: Ctl }) {
     }
   }
 
+  /** Signed in (code or password): bring the account's data here and start saving to it. */
+  async function afterSignIn(e: string, hasPassword: boolean) {
+    // Existing account (e.g. new phone): bring its cars, places and history here.
+    // Always fetch: even a "link" sign-in may land on an account that already has data.
+    const remote = await pullAccount().catch(() => null);
+    const patch = remote ? mergedState(ctl.st, remote) : {};
+    ctl.update({ email: e, ...patch, ...(hasPassword ? { hasPassword: true } : {}), askNewPassword: false });
+    if (patch.lang) setLang(patch.lang);
+    resetRemotePush();
+    registerRemotePush().catch(() => {});
+    setEmailMode(false);
+    setCodeSent(false);
+    setCode("");
+    setOkNote(remote && remote.places.length + remote.cars.length + remote.history.length > 0 ? t("account.restored") : null);
+  }
+
   async function logout() {
     // Save the latest first; afterwards this phone continues without the account.
     await pushAccount(ctl.st).catch(() => {});
     await signOut();
     resetRemotePush();
-    ctl.update({ email: null });
+    ctl.update({ email: null, hasPassword: false, askNewPassword: false });
+    setSettingPw(false);
     // Continue as a new anonymous user so sync and server reminders keep working.
     ensureUser().then((uid) => (uid ? registerRemotePush() : false)).catch(() => {});
   }
@@ -114,12 +125,15 @@ export function Account({ ctl }: { ctl: Ctl }) {
             <Text style={[T.body, { flex: 1 }]}>{t("account.loggedIn", { email: st.email })}</Text>
           </Row>
           <Text style={[T.small, { marginTop: 6 }]}>{t("account.loggedInHint")}</Text>
-          {changingEmail ? (
+          {settingPw ? (
+            <SetPassword onCancel={() => { setSettingPw(false); ctl.update({ askNewPassword: false }); }} onDone={() => { setSettingPw(false); ctl.update({ hasPassword: true, askNewPassword: false }); setOkNote(t("pw.saved")); }} />
+          ) : changingEmail ? (
             <ChangeEmail current={st.email} onCancel={() => setChangingEmail(false)} onDone={(e) => { ctl.update({ email: e }); setChangingEmail(false); setOkNote(t("email.changed", { email: e })); }} />
           ) : (
             <>
               <Btn label={t("account.logout")} variant="grey" onPress={logout} />
               <LinkBtn label={t("email.change")} onPress={() => { setOkNote(null); setChangingEmail(true); }} />
+              <LinkBtn label={st.hasPassword ? t("pw.change") : t("pw.add")} onPress={() => { setOkNote(null); setSettingPw(true); }} />
             </>
           )}
         </Card>
@@ -127,7 +141,9 @@ export function Account({ ctl }: { ctl: Ctl }) {
         <Card>
           <Text style={T.h3}>{t("account.loginTitle")}</Text>
           <Text style={T.mut}>{t("account.loginBody")}</Text>
-          {emailMode ? (
+          {emailMode === "password" ? (
+            <PasswordAuth onSignedIn={(e) => afterSignIn(e, true)} onUseCode={() => setEmailMode("code")} onCancel={() => setEmailMode(false)} />
+          ) : emailMode === "code" ? (
             <>
               <Text style={[T.small, { marginTop: 12 }]}>{t("account.emailLabel")}</Text>
               <TextInput accessibilityLabel={t("account.emailLabel")} style={[inputStyle.input, { marginTop: 4 }]} placeholderTextColor={PLACEHOLDER} placeholder={t("account.emailPlaceholder")} keyboardType="email-address" autoCapitalize="none" value={email} onChangeText={setEmail} editable={!codeSent} />
@@ -140,7 +156,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
             </>
           ) : (
             <>
-              <Btn label={t("account.email")} variant="outline" onPress={() => setEmailMode(true)} />
+              <Btn label={t("account.email")} variant="outline" onPress={() => setEmailMode("password")} />
               <Text style={[T.small, { marginTop: 8 }]}>{t("account.emailHint")}</Text>
             </>
           )}
