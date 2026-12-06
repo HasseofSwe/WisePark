@@ -159,6 +159,19 @@ export async function pullAccount(): Promise<AccountData | null> {
   });
 }
 
+/**
+ * Everything saved in the account, if this phone is signed in with an email
+ * (not an anonymous user). Run when the app starts, before the first save,
+ * so places, cars and history saved on another phone or before a reinstall
+ * come back. Null if anonymous, offline or no backend.
+ */
+export async function pullIfSignedIn(): Promise<AccountData | null> {
+  if (!BACKEND) return null;
+  const { data: s } = await supabase!.auth.getSession();
+  if (!s.session || s.session.user.is_anonymous) return null;
+  return pullAccount();
+}
+
 /** Patch for the app state after signing in to an existing account. */
 export function mergedState(st: AppState, remote: AccountData): Partial<AppState> {
   const m = mergeAccount(accountData(st), remote, st.historyRemoved ?? []);
