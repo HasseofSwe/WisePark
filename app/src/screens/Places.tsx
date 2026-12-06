@@ -204,7 +204,7 @@ function Edit({ ctl, initial, isNew, onDone }: { ctl: Ctl; initial: Place; isNew
       {ban ? (
         <AnswerBox tone="no" label={t("pl.nextLabel")} big={banTimeText(lang, ban.start)} sub={`${ruleText(lang, ban.rule)}. ${t("pl.nextSub", { week: banWeek(ban.start) })}`} />
       ) : (
-        <AnswerBox tone="warn" label={t("pl.nextLabel")} big={t("pl.pickDay")} />
+        <AnswerBox tone="warn" label={t("pl.nextLabel")} big={t("pl.pickDay")} sub={t("pl.pickDaySub")} />
       )}
       <Card style={{ marginTop: 12 }}>
         <Row first onPress={() => ctl.showTab("notif")}>
@@ -219,7 +219,7 @@ function Edit({ ctl, initial, isNew, onDone }: { ctl: Ctl; initial: Place; isNew
           <Toggle value={p.auto} onChange={(auto) => setP({ ...p, auto })} label={t("pl.auto")} />
         </Row>
       </Card>
-      <Btn label={t("pl.save")} variant="yellow" disabled={!valid.length} onPress={() => { save(); onDone(); }} />
+      <Btn label={t("pl.save")} variant="yellow" onPress={() => { save(); onDone(); }} />
       {ctl.carPlace.placeId !== p.id && valid.length > 0 && (
         <LinkBtn label={t("pl.setCar")} onPress={async () => { const out = save(); onDone(); await ctl.setCarAt(out.id, out); }} />
       )}

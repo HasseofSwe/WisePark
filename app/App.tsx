@@ -6,7 +6,7 @@ import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { pruneHistory, addDays, boendeReminderPlan, getOperator, stockholmEpoch, stockholmNow, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
-import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pushAccount, syncKey } from "./src/account";
+import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
@@ -143,25 +143,36 @@ export default function App() {
       const r = await handleAuthLink(url).catch((e) => ({ email: null, switched: false, error: String(e) }));
       if (!r) return;
       if (r.error || !r.email) return setError(latest.current.t("account.linkFailed"));
-      const remote = r.switched ? await pullAccount().catch(() => null) : null;
-      const patch = remote ? mergedState(latest.current.st, remote) : {};
-      setSt((cur) => ({ ...cur, email: r.email, ...patch }));
-      if (patch.lang) setLangState(patch.lang);
+      // Always fetch: the account may already hold places etc. (e.g. after a reinstall).
+      const remote = await pullAccount().catch(() => null);
+      setSt((cur) => ({ ...cur, email: r.email, ...(remote ? mergedState(cur, remote) : {}) }));
+      const remoteLang = remote?.settings?.lang;
+      if (remoteLang === "sv" || remoteLang === "en") setLangState(remoteLang);
       resetRemotePush();
       registerRemotePush().catch(() => {});
       setTab("account");
-      setMessage(latest.current.t(remote ? "account.restored" : "account.linked", { email: r.email }));
+      const hadData = !!remote && (remote.places.length + remote.cars.length + remote.history.length) > 0;
+      setMessage(latest.current.t(hadData ? "account.restored" : "account.linked", { email: r.email }));
     };
     Linking.getInitialURL().then(onUrl);
     const sub = Linking.addEventListener("url", (e) => onUrl(e.url));
     return () => sub.remove();
   }, [loaded]);
-  const accountKey = syncKey(st);
+  // Signed in with an email: fetch the account first (other phone, reinstall), then start saving.
+  const [pulled, setPulled] = useState(false);
   useEffect(() => {
     if (!loaded || !BACKEND) return;
+    pullIfSignedIn()
+      .then((remote) => { if (remote) setSt((cur) => ({ ...cur, ...mergedState(cur, remote) })); })
+      .catch((e) => console.warn("[account] fetch on start failed", e))
+      .finally(() => setPulled(true));
+  }, [loaded]);
+  const accountKey = syncKey(st);
+  useEffect(() => {
+    if (!loaded || !pulled || !BACKEND) return;
     const id = setTimeout(() => pushAccount(latest.current.st).catch(() => {}), 2000);
     return () => clearTimeout(id);
-  }, [accountKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [accountKey, loaded, pulled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const update = useCallback((patch: Partial<AppState>) => setSt((cur) => ({ ...cur, ...patch })), []);
   const setActive = useCallback((fn: (a: AppState["active"]) => AppState["active"]) => setSt((cur) => ({ ...cur, active: fn(cur.active) })), []);
@@ -723,7 +734,7 @@ export default function App() {
 
   const langValue = useMemo(() => ({ lang, t, setLang: (l: Lang) => setLangState(l) }), [lang, t]);
 
-  if (!loaded || intro) return <Intro />;
+  if (!loaded || intro) return <Intro onSkip={loaded ? () => setIntro(false) : undefined} />;
 
   if (!st.onboarded)
     return (
