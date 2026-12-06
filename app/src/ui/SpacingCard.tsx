@@ -30,7 +30,7 @@ export function SpacingCard({ ctl, compact }: { ctl: Ctl; compact?: boolean }) {
   if (compact) {
     if (!ans || ans.tone === "ok") return null;
     return (
-      <Text onPress={open} accessibilityRole="button" style={{ marginTop: 8, backgroundColor: C.yellowSoft, color: "#6b5300", borderRadius: 12, padding: 10, fontSize: 14, fontWeight: "700", overflow: "hidden" }}>
+      <Text onPress={open} accessibilityRole="button" style={{ marginTop: 8, backgroundColor: C.yellowSoft, color: C.warnText, borderRadius: 12, padding: 10, fontSize: 14, fontWeight: "700", overflow: "hidden" }}>
         ! {ans.big}. {t("sp.minSub", { limit: sp.check!.verdict.worst!.limitM })}
       </Text>
     );

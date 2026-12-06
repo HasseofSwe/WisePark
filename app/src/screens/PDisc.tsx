@@ -22,7 +22,7 @@ export function PDisc({ ctl }: { ctl: Ctl }) {
         <Text style={T.h3}>{t("pdisc.max")}</Text>
         <Segmented options={OPTIONS.map((m) => ({ id: String(m), label: label(m) }))} value={String(max)} onChange={(v) => setMax(Number(v))} />
       </Card>
-      <Card style={{ backgroundColor: C.blue, alignItems: "center" }}>
+      <Card style={{ backgroundColor: C.blueFill, alignItems: "center" }}>
         <View style={{ flexDirection: "row", gap: 18, alignItems: "flex-end", marginVertical: 8 }}>
           <View style={{ alignItems: "center" }}>
             <Text style={{ color: "#fff", opacity: 0.75, fontSize: 13 }}>{t("pdisc.arrival")}</Text>

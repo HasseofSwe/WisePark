@@ -9,7 +9,7 @@ import { banTimeText, banWeek, dayShort, hourText, ruleText } from "../place-tex
 import { newId, type Place } from "../store";
 import { Map } from "../ui/Map";
 import { AddressSearch } from "../ui/AddressSearch";
-import { AnswerBox, Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, Sheet, T, Toggle, TopBar } from "../ui/kit";
+import { AnswerBox, Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, Sheet, T, Toggle, TopBar, themed } from "../ui/kit";
 import { PLACEHOLDER, s as inputStyle } from "./styles";
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
@@ -21,8 +21,8 @@ function CenterPin() {
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
       <Svg width={36} height={48} viewBox="-18 -46 36 48" style={{ marginTop: -48 }}>
-        <Path d="M0 0 C-4 -9 -16 -16 -16 -30 A16 16 0 0 1 16 -30 C16 -16 4 -9 0 0Z" fill={C.yellow} stroke={C.navy} strokeWidth={2.5} />
-        <Circle cx={0} cy={-30} r={6} fill={C.navy} />
+        <Path d="M0 0 C-4 -9 -16 -16 -16 -30 A16 16 0 0 1 16 -30 C16 -16 4 -9 0 0Z" fill={C.yellow} stroke={C.ink} strokeWidth={2.5} />
+        <Circle cx={0} cy={-30} r={6} fill={C.ink} />
       </Svg>
     </View>
   );
@@ -244,12 +244,12 @@ export function PlaceAsk({ ctl }: { ctl: Ctl }) {
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => StyleSheet.create({
   lbl: { fontSize: 13, fontWeight: "700", color: C.mut, marginTop: 12, marginBottom: 6 },
-  day: { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 2, borderColor: "#dbe2ec", alignItems: "center", justifyContent: "center", backgroundColor: "#fff" },
-  dayOn: { backgroundColor: C.navy, borderColor: C.navy },
-  stepper: { flexDirection: "row", alignItems: "center", borderWidth: 2, borderColor: "#dbe2ec", borderRadius: 12, backgroundColor: "#fff" },
+  day: { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 2, borderColor: C.border, alignItems: "center", justifyContent: "center", backgroundColor: C.field },
+  dayOn: { backgroundColor: C.blueFill, borderColor: C.blueFill },
+  stepper: { flexDirection: "row", alignItems: "center", borderWidth: 2, borderColor: C.border, borderRadius: 12, backgroundColor: C.field },
   stepBtn: { width: 36, height: 44, alignItems: "center", justifyContent: "center" },
   stepTxt: { fontSize: 22, fontWeight: "800", color: C.blue },
-  sheet: { backgroundColor: "#fff", borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, paddingTop: 14 },
-});
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, paddingTop: 14 },
+}));

@@ -197,6 +197,12 @@ export function Account({ ctl }: { ctl: Ctl }) {
             <Segmented options={LANGS} value={lang} onChange={(l: Lang) => { setLang(l); ctl.update({ lang: l }); }} />
           </View>
         </Row>
+        <Row>
+          <View style={{ flex: 1, gap: 8 }}>
+            <Text style={T.b}>{t("theme.title")}</Text>
+            <Segmented options={[{ id: "system", label: t("theme.system") }, { id: "light", label: t("theme.light") }, { id: "dark", label: t("theme.dark") }]} value={st.theme ?? "system"} onChange={(v: "system" | "light" | "dark") => ctl.update({ theme: v })} />
+          </View>
+        </Row>
         <Row onPress={() => ctl.showTab("notif")}>
           <View style={{ flex: 1 }}>
             <Text style={T.b}>{t("notif.title")}</Text>

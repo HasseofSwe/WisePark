@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useT, type Key } from "../i18n";
 import type { Ctl, Overlay } from "../ctl";
-import { C, Icon, type IconName, type Tab } from "./kit";
+import { C, Icon, type IconName, type Tab, themed } from "./kit";
 
 type Item = { icon: IconName; label: Key; tab?: Tab; overlay?: Overlay };
 const MAIN: Item[] = [
@@ -33,7 +33,7 @@ export function Menu({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) {
     else ctl.go(it.overlay ?? null);
   };
   const row = (it: Item) => (
-    <Pressable key={it.label} onPress={() => open(it)} accessibilityRole="menuitem" style={({ pressed }) => [s.item, pressed && { backgroundColor: "#f1f4f8" }]}>
+    <Pressable key={it.label} onPress={() => open(it)} accessibilityRole="menuitem" style={({ pressed }) => [s.item, pressed && { backgroundColor: C.pressed }]}>
       <Icon name={it.icon} color={C.blue} />
       <Text style={s.label}>{t(it.label)}</Text>
       {it.tab === "active" && badge && <Text style={s.badge}>{badge}</Text>}
@@ -51,11 +51,11 @@ export function Menu({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) {
   );
 }
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   back: { backgroundColor: "rgba(5,16,31,0.35)", zIndex: 50 },
-  panel: { position: "absolute", top: 64, right: 12, width: 272, backgroundColor: "#fff", borderRadius: 22, padding: 8, shadowColor: "#05101f", shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 20 }, elevation: 12 },
+  panel: { position: "absolute", top: 64, right: 12, width: 272, backgroundColor: C.card, borderRadius: 22, padding: 8, shadowColor: "#05101f", shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 20 }, elevation: 12 },
   item: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: 14, minHeight: 48 },
   label: { fontSize: 15, fontWeight: "600", color: C.navy, flex: 1 },
   badge: { fontSize: 12, fontWeight: "700", color: C.green, backgroundColor: C.greenSoft, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 2, overflow: "hidden" },
   hr: { height: 1, backgroundColor: C.line, marginVertical: 4, marginHorizontal: 8 },
-});
+}));

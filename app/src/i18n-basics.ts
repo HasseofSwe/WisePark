@@ -54,6 +54,10 @@ export const basicsSv = {
   "ongoing.until": "Du står här till {time}",
   "ongoing.moveBy": "Flytta senast {time}",
   "ongoing.noLimit": "Ingen tidsgräns just nu. Vi bevakar reglerna.",
+  "theme.title": "Utseende",
+  "theme.system": "Som telefonen",
+  "theme.light": "Ljust",
+  "theme.dark": "Mörkt",
 };
 
 export const basicsEn: typeof basicsSv = {
@@ -111,4 +115,8 @@ export const basicsEn: typeof basicsSv = {
   "ongoing.until": "You're parked until {time}",
   "ongoing.moveBy": "Move by {time}",
   "ongoing.noLimit": "No time limit right now. We're watching the rules.",
+  "theme.title": "Appearance",
+  "theme.system": "Like the phone",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
 };

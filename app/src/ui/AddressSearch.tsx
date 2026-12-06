@@ -4,7 +4,7 @@ import * as Location from "expo-location";
 import { shouldSuggest, SUGGEST_DEBOUNCE_MS, type AddressSuggestion } from "../../../packages/core/src/index.ts";
 import { suggestAddresses } from "../address-api";
 import { useT } from "../i18n";
-import { C, T } from "./kit";
+import { C, T, themed } from "./kit";
 import { PLACEHOLDER, s as inputStyle } from "../screens/styles";
 
 /**
@@ -107,10 +107,10 @@ export function AddressSearch({ near, onFound, style }: {
   );
 }
 
-const st = StyleSheet.create({
+const st = themed(() => StyleSheet.create({
   searchBtn: { paddingHorizontal: 14, justifyContent: "center", borderRadius: 14, borderWidth: 2, borderColor: C.blue },
-  list: { marginTop: 6, backgroundColor: "#fff", borderRadius: 12, borderWidth: 1, borderColor: "#ccd3db", overflow: "hidden" },
+  list: { marginTop: 6, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.inputBorder, overflow: "hidden" },
   item: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
   sep: { borderTopWidth: 1, borderTopColor: C.line },
   pin: { color: C.blue, fontSize: 12 },
-});
+}));

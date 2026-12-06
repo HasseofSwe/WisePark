@@ -8,7 +8,7 @@ import { vehicleSummary } from "../ui/VehicleForm";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
-import { AnswerBox, Btn, C, Chip, LinkBtn, MenuButton, RoundBtn, T } from "../ui/kit";
+import { AnswerBox, Btn, C, Chip, LinkBtn, MenuButton, RoundBtn, T, themed, isDark } from "../ui/kit";
 import { AddressSearch } from "../ui/AddressSearch";
 import { SpacingCard } from "../ui/SpacingCard";
 import * as Location from "expo-location";
@@ -21,10 +21,10 @@ function CenterPin() {
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
       <Svg width={44} height={56} viewBox="116 74 280 400" style={{ marginTop: -56 }}>
-        <Path d="M256 462 C226 400 126 330 126 214 A130 130 0 0 1 386 214 C386 330 286 400 256 462Z" fill={C.yellow} stroke={C.navy} strokeWidth={10} />
-        <Path d="M160 214 Q256 128 352 214 Q256 300 160 214Z" fill={C.navy} />
+        <Path d="M256 462 C226 400 126 330 126 214 A130 130 0 0 1 386 214 C386 330 286 400 256 462Z" fill={C.yellow} stroke={C.ink} strokeWidth={10} />
+        <Path d="M160 214 Q256 128 352 214 Q256 300 160 214Z" fill={C.ink} />
         <Circle cx={256} cy={214} r={44} fill={C.yellow} />
-        <Circle cx={256} cy={214} r={19} fill={C.navy} />
+        <Circle cx={256} cy={214} r={19} fill={C.ink} />
         <Circle cx={272} cy={198} r={9} fill="#fff" />
       </Svg>
     </View>
@@ -93,7 +93,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
     : null);
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#e9ece6" }}>
+    <View style={{ flex: 1, backgroundColor: C.map }}>
       <View style={StyleSheet.absoluteFill}>
         {picking && pickCenter ? (
           <>
@@ -104,13 +104,13 @@ export function Home({ ctl }: { ctl: Ctl }) {
       </View>
 
       <View style={s.top}>
-        <View style={{ flex: 1 }}><Logo height={26} /></View>
+        <View style={{ flex: 1 }}><Logo height={26} dark={isDark()} /></View>
         <MenuButton onPress={ctl.openMenu} dot={!!act} label={t("menu.open")} />
       </View>
       {pill && !picking && (
         <Pressable style={s.pill} onPress={() => ctl.go(pill.go)} accessibilityRole="button">
           <View style={[s.pillDot, { backgroundColor: pill.red ? C.red : C.yellow }]}>
-            <Text style={{ color: pill.red ? "#fff" : C.navy, fontWeight: "900", fontSize: 12 }}>!</Text>
+            <Text style={{ color: pill.red ? "#fff" : C.ink, fontWeight: "900", fontSize: 12 }}>!</Text>
           </View>
           <Text style={{ fontSize: 13, fontWeight: "600", color: C.navy, flexShrink: 1 }} numberOfLines={1}>{pill.text}</Text>
         </Pressable>
@@ -199,13 +199,13 @@ export function Home({ ctl }: { ctl: Ctl }) {
   );
 }
 
-const shadow = { shadowColor: C.navy, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 };
-const s = StyleSheet.create({
-  top: { position: "absolute", top: 10, left: 12, right: 12, zIndex: 5, flexDirection: "row", alignItems: "center", backgroundColor: "rgba(255,255,255,0.95)", borderRadius: 18, paddingVertical: 8, paddingHorizontal: 12, ...shadow },
-  pill: { position: "absolute", top: 76, left: 12, maxWidth: "85%", zIndex: 5, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", borderRadius: 99, paddingVertical: 7, paddingLeft: 8, paddingRight: 12, minHeight: 36, ...shadow },
+const shadow = { shadowColor: C.ink, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 };
+const s = themed(() => StyleSheet.create({
+  top: { position: "absolute", top: 10, left: 12, right: 12, zIndex: 5, flexDirection: "row", alignItems: "center", backgroundColor: C.glass, borderRadius: 18, paddingVertical: 8, paddingHorizontal: 12, ...shadow },
+  pill: { position: "absolute", top: 76, left: 12, maxWidth: "85%", zIndex: 5, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.card, borderRadius: 99, paddingVertical: 7, paddingLeft: 8, paddingRight: 12, minHeight: 36, ...shadow },
   pillDot: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   fabs: { alignItems: "flex-end", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
-  sheet: { backgroundColor: "#fff", borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 18, shadowColor: C.navy, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
-  carLine: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: "#f2f5f9" },
-  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: "#d5dce6", alignSelf: "center", marginBottom: 10 },
-});
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 18, shadowColor: C.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
+  carLine: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.soft },
+  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.grab, alignSelf: "center", marginBottom: 10 },
+}));

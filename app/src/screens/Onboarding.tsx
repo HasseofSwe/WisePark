@@ -6,7 +6,7 @@ import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
 import { ensureNotificationPermission } from "../reminders";
 import { Logo } from "../ui/Logo";
-import { Badge, Btn, C, Card, Screen, Segmented, T } from "../ui/kit";
+import { Badge, Btn, C, Card, Screen, Segmented, T, isDark } from "../ui/kit";
 import { VehicleForm } from "../ui/VehicleForm";
 import type { VehicleInfo } from "../store";
 import { PLACEHOLDER, s as inputStyle } from "./styles";
@@ -21,7 +21,7 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
   const dots = (
     <View style={{ flexDirection: "row", gap: 6, justifyContent: "center", marginBottom: 14 }}>
       {[0, 1, 2, 3, 4].map((i) => (
-        <View key={i} style={{ width: i === step ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i === step ? C.blue : "#cdd5e0" }} />
+        <View key={i} style={{ width: i === step ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i === step ? C.blue : C.toggleOff }} />
       ))}
     </View>
   );
@@ -30,7 +30,7 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
     return (
       <Screen>
         <View style={{ alignItems: "center", marginTop: 30, marginBottom: 18 }}>
-          <Logo height={44} />
+          <Logo height={44} dark={isDark()} />
         </View>
         <Segmented options={LANGS} value={lang} onChange={(l: Lang) => { setLang(l); ctl.update({ lang: l }); }} />
         <Text style={[T.big, { textAlign: "center", marginTop: 24 }]}>{t("onb.title")}</Text>
@@ -114,7 +114,7 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
                 onPress={() => ctl.update({ operatorId: op.id })}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
-                style={{ width: "47%", minHeight: 64, borderRadius: 16, borderWidth: 2, borderColor: on ? C.blue : "#dbe2ec", backgroundColor: on ? "#eef4fd" : "#fff", alignItems: "center", justifyContent: "center" }}
+                style={{ width: "47%", minHeight: 64, borderRadius: 16, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field, alignItems: "center", justifyContent: "center" }}
               >
                 <Text style={{ fontWeight: "800", fontSize: 16, color: C.navy }}>{op.name}</Text>
               </Pressable>

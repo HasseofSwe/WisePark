@@ -5,7 +5,7 @@ import { useT, type Key } from "../i18n";
 import { BACKEND } from "../api";
 import type { Ctl } from "../ctl";
 import { hazardWhat, spacingAnswer } from "../ui/SpacingCard";
-import { AnswerBox, Btn, C, Card, LinkBtn, Row, Screen, T, TopBar } from "../ui/kit";
+import { AnswerBox, Btn, C, Card, LinkBtn, Row, Screen, T, TopBar, themed } from "../ui/kit";
 
 const RULES: { n: string; title: Key; sub: Key; tone: "red" | "yellow" | "blue" }[] = [
   { n: String(SPACING_RULES.crossing.limitM), title: "sp.r.crossing", sub: "sp.r.crossingSub", tone: "red" },
@@ -16,8 +16,8 @@ const RULES: { n: string; title: Key; sub: Key; tone: "red" | "yellow" | "blue" 
   { n: "▮", title: "sp.r.kerb", sub: "sp.r.kerbSub", tone: "blue" },
   { n: "→", title: "sp.r.side", sub: "sp.r.sideSub", tone: "blue" },
 ];
-const BG = { red: C.redSoft, yellow: C.yellowSoft, blue: C.blueSoft };
-const FG = { red: C.red, yellow: "#6b5300", blue: C.blue };
+const BG = themed(() => ({ red: C.redSoft, yellow: C.yellowSoft, blue: C.blueSoft }));
+const FG = themed(() => ({ red: C.red, yellow: C.warnText, blue: C.blue }));
 
 /** "Hur står bilen?": distance to crossings etc. where the car is, and the rules. */
 export function Spacing({ ctl }: { ctl: Ctl }) {

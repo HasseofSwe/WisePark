@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, AppState as RNAppState, BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState as RNAppState, BackHandler, useColorScheme, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
@@ -17,7 +17,7 @@ import { markDepartedHandled, syncBackground } from "./src/background";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
 import { clearState, initialState, loadState, newId, saveState, userProfile, type AppState, type Place } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
-import { C, type Tab } from "./src/ui/kit";
+import { C, applyTheme, themed, type Tab } from "./src/ui/kit";
 import { Menu } from "./src/ui/Menu";
 import { Intro } from "./src/ui/Intro";
 import { Notif } from "./src/screens/Notif";
@@ -62,6 +62,11 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [st, setSt] = useState<AppState>(initialState);
   const [lang, setLangState] = useState<Lang>(deviceLang());
+  // Light or dark: the user's choice, or the phone's. Colours switch before anything draws.
+  const system = useColorScheme();
+  const themePref = st.theme ?? "system";
+  const dark = themePref === "dark" || (themePref === "system" && system === "dark");
+  applyTheme(dark ? "dark" : "light");
   const [tab, setTab] = useState<Tab>("home");
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -725,8 +730,8 @@ export default function App() {
       <LangContext.Provider value={langValue}>
         <SafeAreaProvider>
           <SafeAreaView style={s.root} edges={["top", "bottom"]}>
-            <StatusBar style="dark" />
-            <KeyboardAvoidingView style={s.column} behavior={KB_BEHAVIOR}>
+            <StatusBar style={dark ? "light" : "dark"} />
+            <KeyboardAvoidingView key={dark ? "dark" : "light"} style={s.column} behavior={KB_BEHAVIOR}>
               <Onboarding ctl={ctl} onDone={() => { update({ onboarded: true }); locateHere(false); }} />
             </KeyboardAvoidingView>
           </SafeAreaView>
@@ -755,8 +760,8 @@ export default function App() {
     <LangContext.Provider value={langValue}>
       <SafeAreaProvider>
         <SafeAreaView style={s.root} edges={["top", "bottom"]}>
-          <StatusBar style="dark" />
-          <View style={s.column}>
+          <StatusBar style={dark ? "light" : "dark"} />
+          <View key={dark ? "dark" : "light"} style={s.column}>
             {/* Lyfter innehållet över tangentbordet (Android är edge-to-edge, så fönstret krymper inte av sig självt). */}
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={KB_BEHAVIOR}>{screen}</KeyboardAvoidingView>
             {(error || message) && (
@@ -776,9 +781,9 @@ export default function App() {
 
 const KB_BEHAVIOR = Platform.OS === "web" ? undefined : "padding";
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   column: { flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" },
-  toast: { position: "absolute", top: 70, left: 14, right: 14, zIndex: 60, padding: 12, borderRadius: 14, backgroundColor: C.navy, color: "#fff", fontSize: 15, overflow: "hidden" },
+  toast: { position: "absolute", top: 70, left: 14, right: 14, zIndex: 60, padding: 12, borderRadius: 14, backgroundColor: C.ink, color: "#fff", fontSize: 15, overflow: "hidden" },
   busy: { position: "absolute", top: 14, alignSelf: "center" },
-});
+}));

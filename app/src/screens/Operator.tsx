@@ -20,7 +20,7 @@ export function OperatorPicker({ ctl }: { ctl: Ctl }) {
                 onPress={() => ctl.pickOperator(op)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: on }}
-                style={{ width: "47%", minHeight: 64, borderRadius: 16, borderWidth: 2, borderColor: on ? C.blue : "#dbe2ec", backgroundColor: on ? "#eef4fd" : "#fff", alignItems: "center", justifyContent: "center", padding: 10 }}
+                style={{ width: "47%", minHeight: 64, borderRadius: 16, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field, alignItems: "center", justifyContent: "center", padding: 10 }}
               >
                 <Text style={{ fontWeight: "800", fontSize: 16, color: C.navy }}>{op.name}</Text>
               </Pressable>

@@ -8,7 +8,7 @@ export function Intro() {
   const { width, height } = useWindowDimensions();
   const w = Math.min(width * 0.72, height * 0.5, 440);
   return (
-    <View style={{ flex: 1, backgroundColor: C.navy, alignItems: "center", justifyContent: "center" }} accessibilityLabel="WisePark">
+    <View style={{ flex: 1, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" }} accessibilityLabel="WisePark">
       <StatusBar style="light" />
       <StackedLogo width={w} />
     </View>
