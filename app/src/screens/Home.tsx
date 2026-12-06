@@ -11,6 +11,8 @@ import { Logo } from "../ui/Logo";
 import { AnswerBox, Btn, C, Chip, LinkBtn, MenuButton, RoundBtn, T } from "../ui/kit";
 import { AddressSearch } from "../ui/AddressSearch";
 import { SpacingCard } from "../ui/SpacingCard";
+import * as Location from "expo-location";
+import { openAppSettings, openDirections } from "../about";
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
 
@@ -35,6 +37,14 @@ import type { MapPoint } from "../ui/map-html";
 export function Home({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const [picking, setPicking] = useState(false);
+  /** Location refused for good (Android "Don't ask again"): only the phone's settings can turn it on. */
+  const allowLocation = async () => {
+    if (Platform.OS !== "web") {
+      const p = await Location.getForegroundPermissionsAsync().catch(() => null);
+      if (p && !p.granted && !p.canAskAgain) return openAppSettings();
+    }
+    await ctl.locateHere(true);
+  };
   const [pickCenter, setPickCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [pickNow, setPickNow] = useState<{ lat: number; lng: number } | null>(null);
   const startPicking = () => {
@@ -138,6 +148,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
             )}
             {!act.departed && <SpacingCard ctl={ctl} compact />}
             <Btn label={t("home.showActive")} variant="yellow" onPress={() => ctl.showTab("active")} />
+            <LinkBtn label={t("active.findCar")} onPress={() => openDirections(act.parkedAt.lat, act.parkedAt.lng)} />
           </>
         ) : (
           <>
@@ -150,7 +161,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
             {ctl.hereStatus === "denied" && (
               <>
                 <Text style={T.body}>{t("home.noLocation")}</Text>
-                <LinkBtn label={t("home.allowLocation")} onPress={() => ctl.locateHere(true)} />
+                <LinkBtn label={t("home.allowLocation")} onPress={allowLocation} />
               </>
             )}
             {ctl.here && ans && (

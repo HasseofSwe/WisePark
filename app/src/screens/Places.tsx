@@ -134,9 +134,9 @@ function RuleEditor({ rule, onChange, onRemove }: { rule: PlaceRule; onChange: (
   };
   const Stepper = ({ k }: { k: "start" | "end" }) => (
     <View style={st.stepper}>
-      <Pressable onPress={() => step(k, -60)} style={st.stepBtn} accessibilityRole="button" accessibilityLabel="-1 h"><Text style={st.stepTxt}>−</Text></Pressable>
+      <Pressable onPress={() => step(k, -60)} style={st.stepBtn} accessibilityRole="button" accessibilityLabel={lang === "sv" ? "-1 timme" : "-1 hour"}><Text style={st.stepTxt}>−</Text></Pressable>
       <Text style={{ fontSize: 17, fontWeight: "800", color: C.navy, minWidth: 50, textAlign: "center" }}>{hourText(rule[k] === 1440 ? 0 : rule[k])}</Text>
-      <Pressable onPress={() => step(k, 60)} style={st.stepBtn} accessibilityRole="button" accessibilityLabel="+1 h"><Text style={st.stepTxt}>+</Text></Pressable>
+      <Pressable onPress={() => step(k, 60)} style={st.stepBtn} accessibilityRole="button" accessibilityLabel={lang === "sv" ? "+1 timme" : "+1 hour"}><Text style={st.stepTxt}>+</Text></Pressable>
     </View>
   );
   return (

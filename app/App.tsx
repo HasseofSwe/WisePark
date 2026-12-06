@@ -32,6 +32,7 @@ import { Onboarding } from "./src/screens/Onboarding";
 import { keepPhoto } from "./src/photos";
 import { historyEntry, historyStart } from "./src/history";
 import { History } from "./src/screens/History";
+import { About } from "./src/screens/About";
 import { armCarPlace, readCarPlace, type CarPlace } from "./src/place-alerts";
 import { banTimeText } from "./src/place-text";
 import { watchStudded } from "./src/stud-voice";
@@ -199,6 +200,14 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (loaded) locateHere(false);
+  }, [loaded, locateHere]);
+  // Back from the phone's settings with location turned on: look again.
+  const hereStatusRef = useRef(hereStatus);
+  hereStatusRef.current = hereStatus;
+  useEffect(() => {
+    if (!loaded) return;
+    const sub = RNAppState.addEventListener("change", (x) => { if (x === "active" && hereStatusRef.current === "denied") locateHere(false); });
+    return () => sub.remove();
   }, [loaded, locateHere]);
 
   // The answer depends on what the user drives: re-check when the car or its permits change.
@@ -639,7 +648,7 @@ export default function App() {
         return true;
       }
       if (tab !== "home") {
-        setTab("home");
+        setTab(tab === "about" ? "account" : "home");
         return true;
       }
       return false;
@@ -713,6 +722,7 @@ export default function App() {
     : tab === "places" ? <Places ctl={ctl} />
     : tab === "notif" ? <Notif ctl={ctl} />
     : tab === "history" ? <History ctl={ctl} />
+    : tab === "about" ? <About ctl={ctl} />
     : <Account ctl={ctl} />;
 
   return (

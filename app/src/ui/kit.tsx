@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { useT } from "../i18n";
 
 export const C = {
   navy: "#0b1726",
@@ -31,10 +32,11 @@ export function Screen({ children, top }: { children: ReactNode; top?: ReactNode
 }
 
 export function TopBar({ title, onBack, right }: { title?: ReactNode; onBack?: () => void; right?: ReactNode }) {
+  const { t } = useT();
   return (
     <View style={s.top}>
       {onBack && (
-        <Pressable onPress={onBack} style={s.back} accessibilityRole="button" accessibilityLabel="Tillbaka" hitSlop={8}>
+        <Pressable onPress={onBack} style={s.back} accessibilityRole="button" accessibilityLabel={t("common.back")} hitSlop={8}>
           <Text style={{ fontSize: 22, color: C.navy, marginTop: -2 }}>‹</Text>
         </Pressable>
       )}
@@ -129,7 +131,7 @@ export const T = {
 };
 
 /* ---- pages and icons ---- */
-export type Tab = "home" | "sign" | "active" | "places" | "account" | "notif" | "history";
+export type Tab = "home" | "sign" | "active" | "places" | "account" | "notif" | "history" | "about";
 export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house";
 export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; color?: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 2.2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -197,8 +199,9 @@ export function LinkBtn({ label, onPress, color = C.blue }: { label: string; onP
 
 /** Bottom sheet over the screen. Tap outside to close. */
 export function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const { t } = useT();
   return (
-    <Pressable style={[StyleSheet.absoluteFill, s.backdrop]} onPress={onClose} accessibilityLabel="Stäng">
+    <Pressable style={[StyleSheet.absoluteFill, s.backdrop]} onPress={onClose} accessibilityLabel={t("common.close")}>
       <Pressable style={s.sheet} onPress={() => {}}>
         <View style={s.grab} />
         {children}

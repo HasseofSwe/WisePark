@@ -6,6 +6,8 @@ import { duration, reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Ring, Screen, Segmented, Sheet, T, TopBar } from "../ui/kit";
 import { SpacingCard } from "../ui/SpacingCard";
+import { NotifOffCard } from "../ui/Permission";
+import { openDirections } from "../about";
 
 /** Countdown: "2:05:09", or "5 d 3 tim" when more than a day is left. */
 function hms(ms: number, lang: "sv" | "en" = "sv") {
@@ -65,6 +67,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
             <AnswerBox tone="no" label={t("active.departedTitle")} big={a.street} sub={t("active.departedBody", { street: a.street })} />
             <Btn label={t("active.end")} variant="yellow" onPress={end_} disabled={ctl.busy} />
             <LinkBtn label={t("active.stillHere")} onPress={ctl.stillParked} />
+            <LinkBtn label={t("active.findCar")} onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
           </Card>
         </Screen>
         {endSheet}
@@ -115,8 +118,10 @@ export function Active({ ctl }: { ctl: Ctl }) {
           <View style={{ alignSelf: "stretch" }}><SpacingCard ctl={ctl} compact /></View>
         </Card>
 
+        <NotifOffCard />
         <Btn label={t("active.end")} variant="yellow" onPress={end_} disabled={ctl.busy} />
         <LinkBtn label={t("extend.link")} onPress={() => setExtending(true)} />
+        <LinkBtn label={t("active.findCar")} onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
         <Text style={[T.small, { textAlign: "center", marginTop: 10 }]}>{t("active.bgHint")}</Text>
         {TEST_TOOLS && <LinkBtn label={t("active.simulate")} color={C.mut} onPress={ctl.simulateDeparture} />}
       </Screen>

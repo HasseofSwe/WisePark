@@ -10,6 +10,7 @@ import { Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, T, Toggle, 
 import { PLACEHOLDER, s as inputStyle } from "./styles";
 import { VehicleForm, vehicleSummary } from "../ui/VehicleForm";
 import type { Car } from "../store";
+import { shareMyData } from "../export-data";
 
 export function Account({ ctl }: { ctl: Ctl }) {
   const { t, lang, setLang } = useT();
@@ -38,6 +39,24 @@ export function Account({ ctl }: { ctl: Ctl }) {
     setPlate("");
     setAddingCar(false);
     setNote(null);
+  }
+
+  function removeCar(p: string) {
+    const cars = st.cars.filter((x) => x.plate !== p);
+    // The chosen car is removed: drive the next one (or none until a new car is added).
+    const selectedPlate = st.selectedPlate === p ? cars[0]?.plate ?? null : st.selectedPlate;
+    ctl.update({ cars, selectedPlate });
+    setEditCar(null);
+    if (cars.length === 0) setAddingCar(true);
+  }
+
+  async function downloadData() {
+    setNote(null);
+    try {
+      if (!(await shareMyData(ctl.st, t("account.download")))) setNote(t("account.downloadFailed"));
+    } catch {
+      setNote(t("account.downloadFailed"));
+    }
   }
 
   async function emailStep(resend = false) {
@@ -145,9 +164,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
                     <Text style={T.mut}>›</Text>
                   </Row>
                 )}
-                {st.selectedPlate !== c.plate && (
-                  <Text style={[T.small, { color: C.red, marginTop: 10 }]} onPress={() => { ctl.update({ cars: st.cars.filter((x) => x.plate !== c.plate) }); setEditCar(null); }}>{t("places.remove")}</Text>
-                )}
+                <Text style={[T.small, { color: C.red, marginTop: 10, paddingVertical: 6 }]} accessibilityRole="button" onPress={() => removeCar(c.plate)}>{t("car.remove", { plate: c.plate })}</Text>
               </View>
             )}
           </View>
@@ -219,6 +236,23 @@ export function Account({ ctl }: { ctl: Ctl }) {
           </Row>
         ))}
         {st.history.length > 0 && <LinkBtn label={t("hist.showAll")} onPress={() => ctl.showTab("history")} />}
+      </Card>
+
+      <Card>
+        <Row first onPress={() => ctl.showTab("about")}>
+          <View style={{ flex: 1 }}>
+            <Text style={T.b}>{t("about.title")}</Text>
+            <Text style={T.mut}>{t("about.rowSub")}</Text>
+          </View>
+          <Text style={T.mut}>›</Text>
+        </Row>
+        <Row onPress={downloadData}>
+          <View style={{ flex: 1 }}>
+            <Text style={T.b}>{t("account.download")}</Text>
+            <Text style={T.mut}>{t("account.downloadSub")}</Text>
+          </View>
+          <Text style={T.mut}>›</Text>
+        </Row>
       </Card>
 
       {confirmDelete ? (
