@@ -210,7 +210,8 @@ export const T = themed(() => ({
   small: { fontSize: 13, color: C.mut, lineHeight: 18 },
   ok: { color: C.green },
   bad: { color: C.red },
-  b: { fontWeight: "800" as const },
+  /** Bold text in the main colour (put it first when another colour should win). */
+  b: { fontWeight: "800" as const, color: C.navy },
 }));
 
 /* ---- pages and icons ---- */
