@@ -26,6 +26,8 @@ const privacySv: LegalDoc = {
       "E-postadress om du loggar in. Utan inloggning får telefonen ett anonymt konto.",
       "Den här informationen sparas på telefonen och säkerhetskopieras i vår databas hos Supabase i Stockholm (EU), så att du får tillbaka den om du byter telefon.",
       "Foton av skyltar sparas bara på telefonen.",
+      "Om appen kraschar sparas en felrapport (feltext, skärm, appversion och telefonmodell) så att vi kan rätta felet.",
+      "Om du skickar feedback sparas meddelandet och, om du skriver den, din e-post för svar.",
     ] },
     { h: "Din plats", p: [
       "Appen använder din plats för att visa reglerna där du står, för att se när du kör iväg och, om du slagit på det, för att märka när du parkerat.",
@@ -59,6 +61,8 @@ const privacyEn: LegalDoc = {
       "Your email if you sign in. Without signing in, the phone gets an anonymous account.",
       "This is stored on the phone and backed up in our database at Supabase in Stockholm (EU), so you get it back if you change phones.",
       "Sign photos stay on the phone.",
+      "If the app crashes, an error report (error text, screen, app version and phone model) is saved so we can fix it.",
+      "If you send feedback, the message is saved and, if you enter it, your email for a reply.",
     ] },
     { h: "Your location", p: [
       "The app uses your location to show the rules where you are, to notice when you drive off and, if you turn it on, to notice when you have parked.",

@@ -8,6 +8,7 @@ import { pruneHistory, addDays, boendeReminderPlan, getOperator, stockholmEpoch,
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
+import { setCrashScreen } from "./src/crash";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
@@ -689,6 +690,8 @@ export default function App() {
     askPlaces, answerAsk: async (id) => { setAskPlaces(null); await setCarAt(id); }, startPDisc, deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
   };
+
+  useEffect(() => { setCrashScreen(overlay ?? tab); }, [overlay, tab]);
 
   const langValue = useMemo(() => ({ lang, t, setLang: (l: Lang) => setLangState(l) }), [lang, t]);
 

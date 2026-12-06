@@ -39,6 +39,9 @@ export const basicsSv = {
   "perm.openSettings": "Öppna inställningar",
   "perm.turnOn": "Slå på notiser",
   "active.findCar": "Hitta till bilen",
+  "crash.title": "Något gick fel",
+  "crash.body": "Vi har sparat felet så att vi kan rätta det. Dina bilar, platser och parkeringar finns kvar.",
+  "crash.retry": "Försök igen",
 };
 
 export const basicsEn: typeof basicsSv = {
@@ -81,4 +84,7 @@ export const basicsEn: typeof basicsSv = {
   "perm.openSettings": "Open settings",
   "perm.turnOn": "Turn on notifications",
   "active.findCar": "Directions to the car",
+  "crash.title": "Something went wrong",
+  "crash.body": "We have saved the error so we can fix it. Your cars, places and parkings are still here.",
+  "crash.retry": "Try again",
 };
