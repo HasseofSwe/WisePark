@@ -5,7 +5,7 @@
     "version": "0.8.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "scheme": "wisepark",
     "splash": {
       "image": "./assets/splash-icon.png",

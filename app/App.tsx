@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, AppState as RNAppState, BackHandler, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState as RNAppState, BackHandler, useColorScheme, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
@@ -8,6 +8,8 @@ import { pruneHistory, addDays, boendeReminderPlan, getOperator, stockholmEpoch,
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
+import { setCrashScreen } from "./src/crash";
+import { hideOngoing, showOngoing } from "./src/ongoing";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
@@ -15,7 +17,7 @@ import { markDepartedHandled, syncBackground } from "./src/background";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
 import { clearState, initialState, loadState, newId, saveState, userProfile, type AppState, type Place } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
-import { C, type Tab } from "./src/ui/kit";
+import { C, applyTheme, themed, type Tab } from "./src/ui/kit";
 import { Menu } from "./src/ui/Menu";
 import { Intro } from "./src/ui/Intro";
 import { Notif } from "./src/screens/Notif";
@@ -32,6 +34,7 @@ import { Onboarding } from "./src/screens/Onboarding";
 import { keepPhoto } from "./src/photos";
 import { historyEntry, historyStart } from "./src/history";
 import { History } from "./src/screens/History";
+import { About } from "./src/screens/About";
 import { armCarPlace, readCarPlace, type CarPlace } from "./src/place-alerts";
 import { banTimeText } from "./src/place-text";
 import { watchStudded } from "./src/stud-voice";
@@ -59,6 +62,11 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [st, setSt] = useState<AppState>(initialState);
   const [lang, setLangState] = useState<Lang>(deviceLang());
+  // Light or dark: the user's choice, or the phone's. Colours switch before anything draws.
+  const system = useColorScheme();
+  const themePref = st.theme ?? "system";
+  const dark = themePref === "dark" || (themePref === "system" && system === "dark");
+  applyTheme(dark ? "dark" : "light");
   const [tab, setTab] = useState<Tab>("home");
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -210,6 +218,14 @@ export default function App() {
   }, []);
   useEffect(() => {
     if (loaded) locateHere(false);
+  }, [loaded, locateHere]);
+  // Back from the phone's settings with location turned on: look again.
+  const hereStatusRef = useRef(hereStatus);
+  hereStatusRef.current = hereStatus;
+  useEffect(() => {
+    if (!loaded) return;
+    const sub = RNAppState.addEventListener("change", (x) => { if (x === "active" && hereStatusRef.current === "denied") locateHere(false); });
+    return () => sub.remove();
   }, [loaded, locateHere]);
 
   // The answer depends on what the user drives: re-check when the car or its permits change.
@@ -427,7 +443,20 @@ export default function App() {
   // Background task (installed app): keep its config in sync.
   const placeHours = useMemo(() => [st.notif.place24 && 24, st.notif.place12 && 12, st.notif.place2 && 2].filter((h): h is number => !!h), [st.notif.place24, st.notif.place12, st.notif.place2]);
   const studVoiceOn = st.studded && st.studVoice && inStuddedSeason(stockholmDate(new Date()));
-  const bgKey = JSON.stringify([st.active?.startedAt, st.active?.departed, st.active?.street, st.detectParking, st.places, lang, st.operatorId, st.notif.parked, st.notif.departure, placeHours, studVoiceOn]);
+  // The parking in the notification bar (Android): street and until when.
+  const ongoing = useMemo(() => {
+    const a = st.active;
+    if (!a || a.departed) return null;
+    const until = a.endAt ?? a.deadlineAt;
+    const loc = lang === "sv" ? "sv-SE" : "en-GB";
+    const sameDay = until !== null && new Date(until).toDateString() === new Date().toDateString();
+    const time = until === null ? "" : new Date(until).toLocaleString(loc, sameDay ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    return {
+      title: t("ongoing.title", { street: a.street }),
+      body: until === null ? t("ongoing.noLimit") : a.endAt ? t("ongoing.until", { time }) : t("ongoing.moveBy", { time }),
+    };
+  }, [st.active, lang, t]);
+  const bgKey = JSON.stringify([st.active?.startedAt, st.active?.departed, st.active?.street, st.detectParking, st.places, lang, st.operatorId, st.notif.parked, st.notif.departure, placeHours, studVoiceOn, ongoing]);
   useEffect(() => {
     if (!loaded || Platform.OS === "web") return;
     const a = st.active;
@@ -439,7 +468,13 @@ export default function App() {
       lang,
       placeHours,
       studVoice: studVoiceOn,
-    }).then(setBgRunning, () => setBgRunning(false));
+      ongoing,
+    }).then((running) => {
+      setBgRunning(running);
+      // The background service shows the parking itself; otherwise post our own.
+      if (ongoing && !running) showOngoing(ongoing.title, ongoing.body);
+      else hideOngoing();
+    }, () => setBgRunning(false));
   }, [bgKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Foreground fallback (Expo Go / web): watch while the app is open.
@@ -526,6 +561,9 @@ export default function App() {
         if (d.a && d.b) setAskPlaces([d.a, d.b]);
         setOverlay(null);
         setTab("places");
+      } else if (kind === "ongoing") {
+        setOverlay(null);
+        setTab(latest.current.st.active ? "active" : "home");
       } else if (kind === "boende") {
         setTab("home");
         setOverlay("boende");
@@ -650,7 +688,7 @@ export default function App() {
         return true;
       }
       if (tab !== "home") {
-        setTab("home");
+        setTab(tab === "about" ? "account" : "home");
         return true;
       }
       return false;
@@ -692,6 +730,8 @@ export default function App() {
     clearMessages: () => { setError(null); setMessage(null); },
   };
 
+  useEffect(() => { setCrashScreen(overlay ?? tab); }, [overlay, tab]);
+
   const langValue = useMemo(() => ({ lang, t, setLang: (l: Lang) => setLangState(l) }), [lang, t]);
 
   if (!loaded || intro) return <Intro onSkip={loaded ? () => setIntro(false) : undefined} />;
@@ -701,8 +741,8 @@ export default function App() {
       <LangContext.Provider value={langValue}>
         <SafeAreaProvider>
           <SafeAreaView style={s.root} edges={["top", "bottom"]}>
-            <StatusBar style="dark" />
-            <KeyboardAvoidingView style={s.column} behavior={KB_BEHAVIOR}>
+            <StatusBar style={dark ? "light" : "dark"} />
+            <KeyboardAvoidingView key={dark ? "dark" : "light"} style={s.column} behavior={KB_BEHAVIOR}>
               <Onboarding ctl={ctl} onDone={() => { update({ onboarded: true }); locateHere(false); }} />
             </KeyboardAvoidingView>
           </SafeAreaView>
@@ -724,14 +764,15 @@ export default function App() {
     : tab === "places" ? <Places ctl={ctl} />
     : tab === "notif" ? <Notif ctl={ctl} />
     : tab === "history" ? <History ctl={ctl} />
+    : tab === "about" ? <About ctl={ctl} />
     : <Account ctl={ctl} />;
 
   return (
     <LangContext.Provider value={langValue}>
       <SafeAreaProvider>
         <SafeAreaView style={s.root} edges={["top", "bottom"]}>
-          <StatusBar style="dark" />
-          <View style={s.column}>
+          <StatusBar style={dark ? "light" : "dark"} />
+          <View key={dark ? "dark" : "light"} style={s.column}>
             {/* Lyfter innehållet över tangentbordet (Android är edge-to-edge, så fönstret krymper inte av sig självt). */}
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={KB_BEHAVIOR}>{screen}</KeyboardAvoidingView>
             {(error || message) && (
@@ -751,9 +792,9 @@ export default function App() {
 
 const KB_BEHAVIOR = Platform.OS === "web" ? undefined : "padding";
 
-const s = StyleSheet.create({
+const s = themed(() => StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   column: { flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" },
-  toast: { position: "absolute", top: 70, left: 14, right: 14, zIndex: 60, padding: 12, borderRadius: 14, backgroundColor: C.navy, color: "#fff", fontSize: 15, overflow: "hidden" },
+  toast: { position: "absolute", top: 70, left: 14, right: 14, zIndex: 60, padding: 12, borderRadius: 14, backgroundColor: C.ink, color: "#fff", fontSize: 15, overflow: "hidden" },
   busy: { position: "absolute", top: 14, alignSelf: "center" },
-});
+}));

@@ -49,7 +49,7 @@ function DateField({ label, value, onChange, lang, t }: { label: string; value: 
   );
   return (
     <View style={{ marginTop: 10 }}>
-      <Text style={[T.small, T.b, { marginBottom: 4 }]}>{label}</Text>
+      <Text style={[T.small, { fontWeight: "800", marginBottom: 4 }]}>{label}</Text>
       <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
         {arrow(-1, t("boende.prevDay"))}
         <TextInput

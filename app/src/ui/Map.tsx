@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { WebView } from "react-native-webview";
 import { mapHtml, type MapPoint } from "./map-html";
+import { C } from "./kit";
 
 export interface MapProps {
   points: MapPoint[];
@@ -21,7 +22,7 @@ export function Map({ points, center, height, padBottom = 0, onMove }: MapProps)
       <WebView
         originWhitelist={["*"]}
         source={source}
-        style={{ flex: 1, backgroundColor: "#e9ece6" }}
+        style={{ flex: 1, backgroundColor: C.map }}
         scrollEnabled={false}
         overScrollMode="never"
         setSupportMultipleWindows={false}

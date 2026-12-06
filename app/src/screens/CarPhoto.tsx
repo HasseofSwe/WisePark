@@ -37,7 +37,7 @@ export function CarPhoto({ ctl }: { ctl: Ctl }) {
   if (!shot)
     return (
       <Screen top={<TopBar title={t("car.title")} onBack={back} />}>
-        <Card style={{ backgroundColor: C.navy }}>
+        <Card style={{ backgroundColor: C.ink }}>
           <Text style={{ color: "#fff", fontSize: 15, lineHeight: 21 }}>{t("car.intro")}</Text>
           <Btn label={t("car.take")} variant="yellow" onPress={() => take(true)} />
           <LinkBtn label={t("car.pick")} color="#fff" onPress={() => take(false)} />
@@ -88,7 +88,7 @@ export function CarPhoto({ ctl }: { ctl: Ctl }) {
             const lim = carLimit(i.kind);
             const bad = i.status === "problem" || (lim !== null && i.estimate_m !== null && i.estimate_m < lim && i.status !== "not_seen");
             const mark = bad ? "!" : i.status === "unsure" ? "?" : i.status === "not_seen" ? "–" : "✓";
-            const bg = bad ? C.red : i.status === "unsure" ? "#d9a400" : i.status === "not_seen" ? "#9aa4b2" : C.green;
+            const bg = bad ? C.red : i.status === "unsure" ? C.warnBar : i.status === "not_seen" ? "#9aa4b2" : C.green;
             return (
               <View key={n} style={{ flexDirection: "row", gap: 10, paddingVertical: 8, borderTopWidth: n ? 1 : 0, borderTopColor: C.line }}>
                 <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: bg, alignItems: "center", justifyContent: "center", marginTop: 1 }}>

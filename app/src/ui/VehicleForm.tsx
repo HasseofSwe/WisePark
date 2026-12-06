@@ -14,7 +14,7 @@ function Tile({ on, label, onPress, big }: { on: boolean; label: string; onPress
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
-      style={{ width: "47%", minHeight: big ? 72 : 40, paddingHorizontal: 10, borderRadius: 16, borderWidth: 2, borderColor: on ? C.blue : "#dbe2ec", backgroundColor: on ? "#eef4fd" : "#fff", alignItems: "center", justifyContent: "center" }}
+      style={{ width: "47%", minHeight: big ? 72 : 40, paddingHorizontal: 10, borderRadius: 16, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field, alignItems: "center", justifyContent: "center" }}
     >
       {big && <Text style={{ fontSize: 24 }}>{big}</Text>}
       <Text style={{ fontWeight: "800", fontSize: big ? 16 : 14, color: C.navy }}>{label}</Text>
@@ -48,7 +48,7 @@ export function VehicleForm({ value, onChange }: { value: Value; onChange: (v: V
               const on = value.boende === a;
               return (
                 <Pressable key={a} onPress={() => onChange({ ...value, boende: a })} accessibilityRole="button" accessibilityState={{ selected: on }}
-                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, borderWidth: 2, borderColor: on ? C.blue : "#dbe2ec", backgroundColor: on ? "#eef4fd" : "#fff" }}>
+                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field }}>
                   <Text style={{ fontWeight: "700", color: C.navy }}>{a}</Text>
                 </Pressable>
               );

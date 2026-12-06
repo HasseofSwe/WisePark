@@ -5,7 +5,7 @@ import { measured, SPACING_RULES, type HazardKind } from "../../../packages/core
 import { arDrop, arReset, arSupported, ArView, useAr } from "../ar";
 import { useT, type Key } from "../i18n";
 import type { Ctl } from "../ctl";
-import { AnswerBox, Btn, C, Card, LinkBtn, Screen, Segmented, T, TopBar } from "../ui/kit";
+import { AnswerBox, Btn, C, Card, LinkBtn, Screen, Segmented, T, TopBar, themed } from "../ui/kit";
 
 const KINDS: HazardKind[] = ["crossing", "junction", "bus_stop"];
 
@@ -84,9 +84,9 @@ export function Measure({ ctl }: { ctl: Ctl }) {
   );
 }
 
-const s = StyleSheet.create({
-  top: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: "rgba(244,246,249,0.92)" },
+const s = themed(() => StyleSheet.create({
+  top: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: C.glass },
   aimWrap: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, alignItems: "center", justifyContent: "center" },
   aim: { width: 34, height: 34, borderRadius: 17, borderWidth: 3 },
-  panel: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "#fff", borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, paddingBottom: 24 },
-});
+  panel: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: C.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, paddingBottom: 24 },
+}));

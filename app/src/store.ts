@@ -125,6 +125,8 @@ export interface AppState {
   historyRemoved?: number[];
   active: ActiveParking | null;
   email: string | null;
+  /** Light/dark look. Unset = follow the phone. */
+  theme?: "system" | "light" | "dark";
   signPhotos: SignPhoto[];
   onboarded: boolean;
   notif: NotifSettings;

@@ -10,7 +10,7 @@ export function Intro({ onSkip }: { onSkip?: () => void }) {
   const w = Math.min(width * 0.72, height * 0.5, 440);
   return (
     <Swipe onNext={onSkip} onBack={onSkip}>
-      <Pressable onPress={onSkip} style={{ flex: 1, backgroundColor: C.navy, alignItems: "center", justifyContent: "center" }} accessibilityLabel="WisePark">
+      <Pressable onPress={onSkip} style={{ flex: 1, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" }} accessibilityLabel="WisePark">
         <StatusBar style="light" />
         <StackedLogo width={w} />
       </Pressable>

@@ -4,6 +4,7 @@
  */
 import { createContext, useContext } from "react";
 import { getLocales } from "expo-localization";
+import { basicsEn, basicsSv } from "./i18n-basics";
 
 export type Lang = "sv" | "en";
 export const LANGS: { id: Lang; label: string }[] = [
@@ -680,6 +681,7 @@ const sv = {
   "boende.expiredNote": "Din boendeparkering har gått ut, så avgiften gäller. Förnya under Boendeparkering.",
   "boende.cleaning": "Städdagar gäller även med boendeparkering.",
   "boende.setup": "Period och påminnelser",
+  ...basicsSv,
 };
 
 type Dict = typeof sv;
@@ -1354,6 +1356,7 @@ const en: Dict = {
   "boende.expiredNote": "Your residents' parking has run out, so the fee applies. Renew under Residents' parking.",
   "boende.cleaning": "Street cleaning days apply also with residents' parking.",
   "boende.setup": "Period and reminders",
+  ...basicsEn,
 };
 
 const DICTS: Record<Lang, Dict> = { sv, en };

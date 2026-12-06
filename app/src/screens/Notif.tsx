@@ -2,6 +2,7 @@ import { Text, View } from "react-native";
 import { useT, type Key } from "../i18n";
 import type { Ctl } from "../ctl";
 import { StudVoiceRows } from "../ui/StudVoice";
+import { NotifOffCard } from "../ui/Permission";
 import { Card, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
 
 const ROWS: ["parked" | "soon" | "move" | "departure" | "pdisc" | "seasonal", Key, Key][] = [
@@ -19,6 +20,7 @@ export function Notif({ ctl }: { ctl: Ctl }) {
   const n = ctl.st.notif;
   return (
     <Screen top={<TopBar title={t("notif.title")} onBack={() => ctl.showTab("home")} />}>
+      <NotifOffCard />
       <Card>
         {ROWS.map(([key, title, sub], i) => (
           <View key={key}>
