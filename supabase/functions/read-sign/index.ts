@@ -11,45 +11,65 @@
  * not counted), monthly cap per user (secret READ_SIGN_PER_MONTH, default 30),
  * and the spend limit set in the Anthropic Console.
  */
-import { SIGN_TRANSCRIPTION_SCHEMA, type SignReading, type SignTranscription } from "../_shared/sign-schema.ts";
+import { SIGN_ENGINE_VERSION, SIGN_TRANSCRIPTION_SCHEMA, type SignReading, type SignTranscription } from "../_shared/sign-schema.ts";
 import { AiError, askClaudeAboutPhoto, caller, cors, fail, imageTooBig, json, logRead, monthlyCap, nearbyResult, usedThisMonth } from "../_shared/claude.ts";
 
 const FEATURE = "read-sign";
 const CACHE_METRES = 12;
 const CACHE_DAYS = 14;
 
-const SYSTEM = `Du skriver av svenska parkeringsskyltar från foton åt parkeringsappen WisePark. Du ska BARA skriva av vad som syns, tavla för tavla. Du ska INTE avgöra om man får parkera; det gör appen själv utifrån din avskrift. Gissa aldrig: kan du inte läsa något säkert, säg det.
+const SYSTEM = `Du skriver av svenska parkeringsskyltar från foton åt parkeringsappen WisePark. Du ska BARA skriva av vad som syns, tavla för tavla, enligt katalogen nedan. Du ska INTE avgöra om man får parkera; det gör appen själv utifrån din avskrift. Gissa aldrig: kan du inte läsa något säkert, säg det.
 
 Gå igenom stolpen uppifrån och ned. En post i plates per skylt eller tilläggstavla, i den ordningen.
 
-type:
-- "parkering": blå fyrkantig skylt med vitt P.
-- "parkeringsforbud": rund blå skylt med röd kant och ETT snedstreck.
-- "stoppforbud": rund blå skylt med röd kant och KRYSS.
-- "forbud_udda_datum" / "forbud_jamna_datum": parkeringsförbudsskylt med ett eller två vita streck (udda / jämna datum).
-- "tillaggstavla": tavla under en skylt (blå, gul eller vit) med text, tider eller symboler.
-- "betalinfo": tavla om hur man betalar (Betala P, p-automat, appar, telefonnummer, webbadress, "Taxa N").
+type (huvudskyltar, vägmärkesförordningen):
+- "parkering" (E19): blå fyrkantig skylt med vitt P.
+- "parkeringsforbud" (C35): rund blå skylt med röd kant och ETT snedstreck.
+- "stoppforbud" (C39): rund blå skylt med röd kant och KRYSS. Snedstreck = parkeringsforbud, kryss = stoppforbud: titta noga.
+- "forbud_udda_datum" (C36) / "forbud_jamna_datum" (C37): parkeringsförbudsskylt med ett eller två vita streck.
+- "datumparkering" (C38): skylten för datumparkering.
+- "andamalsplats" (C40): plats för visst ändamål, t.ex. med texten "Lastplats".
+- "busshallplats" (E22): busshållplats.
+- "taxi" (E23): skylt med texten "Taxi".
+- "zon_slut" (E21): slut på zon/område (skylt i rektangel, överstruken eller med "Slut").
+- "sarskilda_villkor" (C45, E30): skylt med en inre ruta med egna villkor.
+- "tillaggstavla": tavla under en skylt (blå, gul eller vit) med text, tider eller symboler (T-tavlor).
+- "betalinfo": tavla om hur man betalar (Betala P, p-automat, appar, telefonnummer, webbadress, "Taxa 3", "Klass I", "Klass II"). Taxa och klass är avgiftsnivåer, INTE fordonsslag eller drivmedel.
 - "annat": allt annat (reklam, gatunamn, andra vägmärken).
 
-ban_symbol: en liten förbudssymbol tryckt PÅ en tilläggstavla (Stockholms gula tavla med "Fred 0–6" har en liten parkeringsförbudssymbol): "parkeringsforbud" eller "stoppforbud". Annars "none".
+zone (E20): true om huvudskylten sitter i en rektangel som områdesmärke ("ZON", områdesnamn). Annars false.
 
-vehicles: fordonssymboler eller ord på tavlan: lastbil, buss, motorcykel, moped, husbil, personbil, taxi ("Taxi"), laddande_elbil (laddstolpe/elbil, "Laddplats"), rorelsehindrad (rullstolssymbol eller "Rörelsehindrade"), lastplats (texten "Lastplats"). Ser du en symbol men inte säkert vilken: "okand". Inga symboler: [].
+ban_symbol: en liten förbudssymbol tryckt PÅ en tilläggstavla (Stockholms gula tavla med "Fred 0–6" har en liten parkeringsförbudssymbol): "parkeringsforbud" (snedstreck) eller "stoppforbud" (kryss). Annars "none".
+
+vehicles (T7, T8, T24): fordonssymboler eller ord på tavlan: "lastbil", "buss", "motorcykel", "moped", "husbil", "personbil" (bilsymbol), "taxi", "laddande_elbil" (laddstolpe/elbil, "Laddplats"), "rorelsehindrad" (rullstolssymbol eller "Rörelsehindrade"), "lastplats" (texten "Lastplats"). Ser du en symbol men inte säkert vilken: "okand". Inga symboler: [].
 vehicles_except: true om tavlan säger "Gäller ej" eller "utom" före fordonen.
 
-max_minutes: tidsgräns på tavlan: "30 min" = 30, "2 tim" = 120, "24 tim" = 1440. Annars null.
-fee: true om ordet "Avgift" står på tavlan.
+max_minutes (T18): tidsgräns på tavlan: "30 min" = 30, "2 tim" = 120, "24 tim" = 1440. Annars null.
+fee (T16, T20): true om "Avgift" eller "Biljett" står på tavlan.
 price_per_hour: bara om ett pris i kr/tim är tryckt. "Taxa 3" är inget pris: null.
+disc (T17): true om tavlan visar P-skiva (symbol eller text). Annars false.
 
-times: varje tidsangivelse på tavlan:
+times (T6): varje tidsangivelse på tavlan:
 - format: "plain" för vanlig svart/vit tid, "paren" för tid inom parentes, t.ex. "(11–17)", "red" för röd tid.
 - day: står en veckodag före tiden ("Mån", "Tisd", "Ons", "Tors", "Fred", "Lör", "Sön"): "mon", "tue", "wed", "thu", "fri", "sat", "sun". Annars "none".
-- start/end som "HH:MM": "7–19" blir "07:00" och "19:00", "0–6" blir "00:00" och "06:00", "8.30–16" blir "08:30" och "16:00".
+- start/end som "HH:MM": "7–19" blir "07:00" och "19:00", "0–6" blir "00:00" och "06:00", "22–06" blir "22:00" och "06:00", "8.30–16" blir "08:30" och "16:00".
 - Ingen tid på tavlan: [].
 
 date_from / date_to: en datumperiod på tavlan som "MM-DD": "1 nov–15 maj" blir "11-01" och "05-15". Annars null.
-boende_area: "Boende Kungsholmen" ger "Kungsholmen". Annars null.
+boende_area (T19): "Boende Kungsholmen" ger "Kungsholmen". Annars null.
+
+text_kind (T22, text på tavlan):
+- "utanfor_markerad_plats": texten "Utanför markerad plats" (eller "markerade platser").
+- "servicetid": "Städning", "Gatusopning", "Servicetid".
+- "annan": någon annan text som kan ändra vem som får stå där eller när (t.ex. "Endast besökande", "Gäller ej boende", "Avgiftsfritt med …").
+- "none": ingen sådan text. Tider, fordon, avgift, tidsgräns, Boende, Taxa, Klass och betalinfo räknas INTE som text_kind.
+
+arrow (T11, T12): en pil på tavlan: "borjar" (regleringen börjar här), "fortsatter" (pil åt båda hållen eller fortsätter), "slutar" (pil som visar att regleringen slutar vid stolpen). Ingen pil: "none".
+
+En tavla om uppställningssätt (T21, t.ex. "Vinkelparkering") skrivs som "tillaggstavla" utan villkor.
+
 legible: false om något tecken, någon symbol eller tid på tavlan inte går att läsa säkert (suddigt, skymt, avskuret, reflex). Var hellre försiktig.
-text: tavlans text på en kort rad, t.ex. "P", "Lastbil 30 min Avgift 7–19 (11–17) Taxa 3", "Fred 0–6".
+text: tavlans text på en kort rad, t.ex. "P", "Lastbil 30 min Avgift 7–19 (11–17) Taxa 3", "Fred 0–6", "Utanför markerad plats".
 
 complete: true om hela stolpen syns, från översta skylten till understa tavlan. false om något är avskuret eller skymt.
 readable: false om bilden inte visar någon parkeringsskylt eller är för suddig för att läsa. Skriv då problem som en kort mening till bilisten, t.ex. "Bilden är suddig. Gå närmare så att hela skylten syns." och lämna plates tom. Annars problem = null.`;
@@ -78,8 +98,8 @@ Deno.serve(async (req) => {
 
   if (!body.fresh && lat !== undefined && lng !== undefined) {
     const hit = await nearbyResult<SignReading>(who.db, FEATURE, lat, lng, CACHE_METRES, CACHE_DAYS);
-    // Only re-use readings made with the current schema (plate transcription, v2, 2026-12-05).
-    if (hit && hit.transcription) {
+    // Only re-use readings made with the current catalogue (schema v3, 2026-12-05 evening).
+    if (hit && hit.transcription && hit.engine === SIGN_ENGINE_VERSION) {
       await logRead(who.db, { userId: who.userId, feature: FEATURE, lat, lng, result: hit, cached: true, usable: true });
       return json({ reading: hit, cached: true, left: Math.max(0, cap - used) });
     }
@@ -101,7 +121,7 @@ Deno.serve(async (req) => {
     // app versions never show green on it: car_allowed "unclear" makes them ask for a new photo.
     const result: SignReading = {
       readable: tr.readable, problem: tr.problem, plates: tr.plates.map((p) => p.text), rules: [], notes: [],
-      spot_for: [], car_allowed: "unclear", transcription: tr,
+      spot_for: [], car_allowed: "unclear", transcription: tr, engine: SIGN_ENGINE_VERSION,
     };
     await logRead(who.db, { userId: who.userId, feature: FEATURE, lat, lng, result, cached: false, usable: result.readable, inputTokens, outputTokens });
     return json({ reading: result, cached: false, left: Math.max(0, cap - used - 1) });

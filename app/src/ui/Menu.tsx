@@ -11,6 +11,7 @@ const MAIN: Item[] = [
   { icon: "ruler", label: "menu.spacing", overlay: "spacing" },
   { icon: "disc", label: "menu.pdisc", overlay: "pdisc" },
   { icon: "season", label: "menu.season", overlay: "season" },
+  { icon: "history", label: "menu.history", tab: "history" },
 ];
 const BOENDE: Item = { icon: "house", label: "menu.boende", overlay: "boende" };
 const MORE: Item[] = [

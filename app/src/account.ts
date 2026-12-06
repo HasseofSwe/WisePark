@@ -7,7 +7,7 @@
  * (new phone) fetches its data and merges it with what is on the phone.
  */
 import { AppState as RNAppState, Platform } from "react-native";
-import { fromRows, mergeAccount, toRows, type AccountData, type HistoryRow, type PlaceRow, type ProfileRow, type VehicleRow } from "../../packages/core/src/index.ts";
+import { HISTORY_KEEP_DAYS, HISTORY_MAX, fromRows, mergeAccount, toRows, type AccountData, type HistoryRow, type PlaceRow, type ProfileRow, type VehicleRow } from "../../packages/core/src/index.ts";
 import { BACKEND, supabase } from "./api";
 import type { AppState, Car, Place } from "./store";
 
@@ -45,7 +45,8 @@ export function accountData(st: AppState): AccountData {
   return {
     cars: st.cars.map((c) => (c.note ? { plate: c.plate, note: c.note } : { plate: c.plate })),
     places: st.places,
-    history: st.history,
+    // Sign photos stay on the phone; the rest of each parking is backed up.
+    history: st.history.map(({ photos: _photos, ...h }) => h),
     settings: {
       lang: st.lang, operatorId: st.operatorId, selectedPlate: st.selectedPlate,
       studded: st.studded, detectParking: st.detectParking,
@@ -90,12 +91,17 @@ export async function pushAccount(st: AppState): Promise<boolean> {
       rows.profile ? sb.from("profiles").upsert({ ...rows.profile, updated_at: new Date().toISOString() }) : null,
       rows.vehicles.length ? sb.from("vehicles").upsert(rows.vehicles, { onConflict: "user_id,license_plate" }) : null,
       rows.places.length ? sb.from("places").upsert(rows.places.map((p) => ({ ...p, updated_at: new Date().toISOString() })), { onConflict: "user_id,id" }) : null,
-      rows.history.length ? sb.from("parking_history").upsert(rows.history, { onConflict: "user_id,started_at" }) : null,
+      rows.history.length ? upsertHistory(rows.history) : null,
     ]);
     // Removed on the phone → remove in the account.
     const plates = rows.vehicles.map((v) => v.license_plate);
     const placeIds = rows.places.map((p) => p.id);
+    const gone = (st.historyRemoved ?? []).map((ms) => new Date(ms).toISOString());
+    const cutoff = new Date(Date.now() - HISTORY_KEEP_DAYS * 86_400_000).toISOString();
     const removes = await Promise.all([
+      gone.length ? sb.from("parking_history").delete().eq("user_id", uid).in("started_at", gone) : null,
+      // Kept for two years, then removed from the account too.
+      sb.from("parking_history").delete().eq("user_id", uid).lt("started_at", cutoff),
       plates.length ? sb.from("vehicles").delete().eq("user_id", uid).not("license_plate", "in", inList(plates)) : sb.from("vehicles").delete().eq("user_id", uid),
       placeIds.length ? sb.from("places").delete().eq("user_id", uid).not("id", "in", inList(placeIds)) : sb.from("places").delete().eq("user_id", uid),
     ]);
@@ -109,6 +115,18 @@ export async function pushAccount(st: AppState): Promise<boolean> {
   }
 }
 
+let historyDetailsColumn = true;
+/** History rows; without the "details" column (SQL not run yet) the rest is still saved. */
+async function upsertHistory(rows: HistoryRow[]) {
+  const sb = supabase!;
+  if (historyDetailsColumn) {
+    const r = await sb.from("parking_history").upsert(rows, { onConflict: "user_id,started_at" });
+    if (!r.error || !/details/i.test(r.error.message ?? "")) return r;
+    historyDetailsColumn = false;
+  }
+  return sb.from("parking_history").upsert(rows.map(({ details: _d, ...r }) => r), { onConflict: "user_id,started_at" });
+}
+
 /** Everything saved in the signed-in account. */
 export async function pullAccount(): Promise<AccountData | null> {
   const uid = await ensureUser();
@@ -118,7 +136,7 @@ export async function pullAccount(): Promise<AccountData | null> {
     sb.from("profiles").select("*").eq("user_id", uid).maybeSingle(),
     sb.from("vehicles").select("user_id, license_plate, nickname").eq("user_id", uid).order("created_at"),
     sb.from("places").select("user_id, id, name, lat, lng, auto").eq("user_id", uid),
-    sb.from("parking_history").select("*").eq("user_id", uid).order("started_at", { ascending: false }).limit(50),
+    sb.from("parking_history").select("*").eq("user_id", uid).order("started_at", { ascending: false }).limit(HISTORY_MAX),
   ]);
   const err = p.error ?? v.error ?? pl.error ?? h.error;
   if (err) throw err;
@@ -132,7 +150,8 @@ export async function pullAccount(): Promise<AccountData | null> {
 
 /** Patch for the app state after signing in to an existing account. */
 export function mergedState(st: AppState, remote: AccountData): Partial<AppState> {
-  const m = mergeAccount(accountData(st), remote);
+  const m = mergeAccount(accountData(st), remote, st.historyRemoved ?? []);
+  const localHistory = new Map(st.history.map((h) => [h.start, h]));
   const s = m.settings!;
   const { studVoice, placeExtra: extra, carExtra: cextra, ...notif } = s.notif as Partial<AppState["notif"]> & { studVoice?: boolean; placeExtra?: PlaceExtra; carExtra?: CarExtra };
   const localCars = new Map(st.cars.map((c) => [c.plate, c]));
@@ -141,7 +160,8 @@ export function mergedState(st: AppState, remote: AccountData): Partial<AppState
     cars: m.cars.map((c) => ({ ...localCars.get(c.plate), ...c, ...(cextra?.[c.plate] ?? {}) })),
     places: m.places.map((p) => ({ ...local.get(p.id), ...p, ...(extra?.[p.id] ?? {}) })),
     ...(typeof studVoice === "boolean" ? { studVoice } : {}),
-    history: m.history,
+    // Sign photos are only on this phone: keep them with their parking.
+    history: m.history.map((h) => ({ ...h, ...(localHistory.get(h.start)?.photos ? { photos: localHistory.get(h.start)!.photos } : {}) })),
     selectedPlate: s.selectedPlate,
     operatorId: s.operatorId,
     studded: s.studded,

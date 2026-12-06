@@ -4,7 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
-import { addDays, boendeReminderPlan, getOperator, stockholmEpoch, stockholmNow, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
+import { pruneHistory, addDays, boendeReminderPlan, getOperator, stockholmEpoch, stockholmNow, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
@@ -30,6 +30,8 @@ import { OperatorPicker } from "./src/screens/Operator";
 import { Sign } from "./src/screens/Sign";
 import { Onboarding } from "./src/screens/Onboarding";
 import { keepPhoto } from "./src/photos";
+import { historyEntry, historyStart } from "./src/history";
+import { History } from "./src/screens/History";
 import { armCarPlace, readCarPlace, type CarPlace } from "./src/place-alerts";
 import { banTimeText } from "./src/place-text";
 import { watchStudded } from "./src/stud-voice";
@@ -333,6 +335,7 @@ export default function App() {
           deadlineReason: a.deadlineReason, reminderIds,
           reminders,
           street, zoneCode: a.zoneCode, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
+          ...historyStart(pc, plate, andOpen ? latest.current.operator?.id ?? null : null, lang, t, now, userProfile(latest.current.st).boende),
         },
       });
       setParkCheck(null);
@@ -380,7 +383,7 @@ export default function App() {
     try {
       const r = await stopParking(a.sessionId, a.partnerSessionId);
       await cancelReminders(a.departureNoticeId ? [...a.reminderIds, a.departureNoticeId] : a.reminderIds, a.sessionId);
-      setSt((cur) => ({ ...cur, active: null, history: [{ street: a.street, zone: a.zoneCode, start: a.startedAt, end: Date.now(), costSek: r.totalSek, lat: a.parkedAt.lat, lng: a.parkedAt.lng }, ...cur.history].slice(0, 50) }));
+      setSt((cur) => ({ ...cur, active: null, history: pruneHistory([historyEntry(a, Date.now(), r.totalSek, cur.signPhotos), ...cur.history], Date.now()) }));
       setMessage(r.totalSek !== undefined ? t("active.endedCost", { cost: r.totalSek.toFixed(2) }) : t("active.ended"));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -709,6 +712,7 @@ export default function App() {
     : tab === "active" ? <Active ctl={ctl} />
     : tab === "places" ? <Places ctl={ctl} />
     : tab === "notif" ? <Notif ctl={ctl} />
+    : tab === "history" ? <History ctl={ctl} />
     : <Account ctl={ctl} />;
 
   return (

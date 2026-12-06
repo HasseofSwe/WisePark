@@ -89,6 +89,19 @@ export function Sign({ ctl }: { ctl: Ctl }) {
           </View>
         </Card>
       );
+    } else if (reading && reading.readable && reading.missing) {
+      // The photo is fine, but one fact we need is not on it or a plate is not in the catalogue: say exactly what.
+      body = (
+        <>
+          <AnswerBox tone="warn" label={t("sign.missingLabel")} big={reading.missing.title} sub={reading.missing.detail} style={{ marginBottom: 12 }} />
+          {chk?.assessment && (
+            <Card style={{ marginTop: 12 }}>
+              <Text style={[T.small, { fontWeight: "700", marginBottom: 6 }]}>{t("sign.cityAnswer")}</Text>
+              <AnswerBox tone={city.tone} label={city.label} big={city.big} sub={city.sub} />
+            </Card>
+          )}
+        </>
+      );
     } else if (reading && reading.readable && !signUnsure(reading)) {
       const now = new Date();
       const prof = userProfile(ctl.st);
@@ -129,6 +142,12 @@ export function Sign({ ctl }: { ctl: Ctl }) {
                 );
               })}
               {notes.map((n, i) => <Text key={`n${i}`} style={[T.small, { marginTop: 6 }]}>{n}</Text>)}
+            </Card>
+          )}
+          {lang === "sv" && (reading.explain?.length ?? 0) > 0 && (
+            <Card>
+              <Text style={[T.small, { fontWeight: "700", marginBottom: 4 }]}>{t("sign.why")}</Text>
+              {reading.explain!.map((x, i) => <Text key={`e${i}`} style={[T.small, { marginTop: 4, color: C.navy }]}>{x}</Text>)}
             </Card>
           )}
           {!ctl.st.active && comb.assessment.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={() => ctl.parkWithCheck(parked, shot.place)} disabled={ctl.busy} />}
@@ -189,7 +208,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
         </View>
         {body}
         {ctl.st.active && <Text style={[T.small, { marginTop: 8, textAlign: "center" }]}>{t("sign.savedActive", { street: ctl.st.active.street })}</Text>}
-        {ai && !(reading && (!reading.readable || signUnsure(reading))) && <LinkBtn label={t("sign.retake")} onPress={() => take(true)} />}
+        {ai && !(reading && !reading.readable) && <LinkBtn label={t("sign.retake")} onPress={() => take(true)} />}
         <Text style={[T.small, { textAlign: "center" }]}>{t("sign.savedProof")}</Text>
       </Screen>
     );
@@ -215,7 +234,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
               <Text style={T.b}>{p.street ?? "—"}</Text>
               <Text style={T.small}>{new Date(p.at).toLocaleString(loc, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</Text>
             </View>
-            <Text style={[T.small, { color: C.red }]} onPress={() => { deletePhoto(p.uri); ctl.update({ signPhotos: photos.filter((x) => x.id !== p.id) }); }}>{t("sign.remove")}</Text>
+            <Text style={[T.small, { color: C.red }]} onPress={() => { if (!ctl.st.history.some((h) => h.photos?.some((x) => x.uri === p.uri))) deletePhoto(p.uri); ctl.update({ signPhotos: photos.filter((x) => x.id !== p.id) }); }}>{t("sign.remove")}</Text>
           </Row>
         ))}
       </Card>

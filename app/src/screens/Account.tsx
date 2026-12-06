@@ -206,18 +206,19 @@ export function Account({ ctl }: { ctl: Ctl }) {
       <Card>
         <Text style={T.h3}>{t("account.history")}</Text>
         {st.history.length === 0 && <Text style={T.mut}>{t("account.historyEmpty")}</Text>}
-        {st.history.slice(0, 10).map((h, i) => (
-          <Row key={h.start} first={i === 0}>
+        {st.history.slice(0, 3).map((h, i) => (
+          <Row key={h.start} first={i === 0} onPress={() => ctl.showTab("history")}>
             <View style={{ flex: 1 }}>
               <Text style={T.b}>{h.street}</Text>
               <Text style={T.small}>
                 {new Date(h.start).toLocaleString(loc, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}–{new Date(h.end).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })}
                 {h.zone ? ` · ${h.zone}` : ""}
-                {h.costSek !== undefined ? ` · ${h.costSek.toFixed(2)} kr` : ""}
               </Text>
             </View>
+            <Text style={T.mut}>›</Text>
           </Row>
         ))}
+        {st.history.length > 0 && <LinkBtn label={t("hist.showAll")} onPress={() => ctl.showTab("history")} />}
       </Card>
 
       {confirmDelete ? (

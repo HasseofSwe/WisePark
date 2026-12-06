@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromRows, mergeAccount, toRows, type AccountData } from "../src/account-sync.ts";
+import { HISTORY_MAX, fromRows, mergeAccount, toRows, type AccountData } from "../src/account-sync.ts";
 
 const settings = { lang: "sv", operatorId: "easypark", selectedPlate: "ABC123", studded: false, detectParking: true, notif: { soon: true, soonMinutes: 15 } };
 const phone: AccountData = {
@@ -20,9 +20,17 @@ describe("account sync rows", () => {
     expect(fromRows(rows)).toEqual(phone);
   });
 
-  it("keeps at most 50 history items", () => {
-    const many = Array.from({ length: 70 }, (_, i) => ({ street: "X", zone: null, start: i * 1000, end: i * 1000 + 1 }));
-    expect(toRows("u", { ...phone, history: many }).history).toHaveLength(50);
+  it("keeps at most HISTORY_MAX history items", () => {
+    const many = Array.from({ length: HISTORY_MAX + 20 }, (_, i) => ({ street: "X", zone: null, start: i * 1000, end: i * 1000 + 1 }));
+    expect(toRows("u", { ...phone, history: many }).history).toHaveLength(HISTORY_MAX);
+  });
+
+  it("round-trips history details (car, payment app, answer, proof id)", () => {
+    const details = { plate: "ABC123", operatorId: "parkster", paid: true, costEstimated: true, accuracy: 6, proofId: "WP-AAAA-BBBB", answer: { tone: "ok" as const, label: "Du får stå här", big: "till mån 23:59", sub: "Städning tis 00–06." } };
+    const d = { ...phone, history: [{ ...phone.history[0]!, details }] };
+    const rows = toRows("u1", d);
+    expect(rows.history[0]?.details).toEqual(details);
+    expect(fromRows(rows).history[0]?.details).toEqual(details);
   });
 
   it("handles an account without settings", () => {
@@ -45,6 +53,12 @@ describe("mergeAccount (signing in on a phone that has data)", () => {
     expect(m.settings?.operatorId).toBe("parkster");
     expect(m.settings?.selectedPlate).toBe("DEF456");
     expect(m.settings?.notif).toEqual({ soon: false, soonMinutes: 15 });
+  });
+
+  it("keeps parkings removed on the phone out of the merge", () => {
+    const remote: AccountData = { cars: [], places: [], history: [{ street: "Hornsgatan 1", zone: null, start: 1_600_000_000_000, end: 1_600_000_100_000 }], settings: null };
+    const m = mergeAccount(phone, remote, [1_600_000_000_000]);
+    expect(m.history.map((h) => h.street)).toEqual(["Kungsholmsgatan 10"]);
   });
 
   it("uses the phone's settings when the account has none", () => {

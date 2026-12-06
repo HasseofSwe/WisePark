@@ -3,7 +3,7 @@
  * this is what gets synced to the account.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { boendePaidOn, stockholmDate, type BoendePeriod, type LatLng, type PlaceRule, type SessionStatus, type VehicleKind, type VehicleProfile } from "../../packages/core/src/index.ts";
+import { boendePaidOn, pruneHistory, stockholmDate, type BoendePeriod, type HistoryDetails, type LatLng, type PlaceRule, type Rule, type SessionStatus, type VehicleKind, type VehicleProfile } from "../../packages/core/src/index.ts";
 import type { Lang } from "./i18n";
 
 export interface Car {
@@ -70,7 +70,15 @@ export interface NotifSettings {
   boende0: boolean;
 }
 export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15, place24: true, place12: true, place2: false, boende3: true, boende1: true, boende0: true };
-export interface HistoryItem { street: string; zone: string | null; start: number; end: number; costSek?: number; lat?: number; lng?: number }
+/** A sign photo kept with a parking (proof). Stays on the phone. */
+export interface HistoryPhoto { id: string; uri: string; at: number; lat?: number; lng?: number }
+export interface HistoryItem {
+  street: string; zone: string | null; start: number; end: number;
+  /** Receipt from the payment partner, or our estimate (details.costEstimated). */
+  costSek?: number; lat?: number; lng?: number;
+  details?: HistoryDetails;
+  photos?: HistoryPhoto[];
+}
 export interface ActiveParking {
   sessionId: string;
   partnerSessionId?: string;
@@ -90,6 +98,14 @@ export interface ActiveParking {
   watchSince: number;
   departed: boolean;
   departureNoticeId?: string | null;
+  /** For the history: what the app answered, the car, payment app and the rules for the fee estimate. */
+  answer?: HistoryDetails["answer"];
+  plate?: string;
+  operatorId?: string | null;
+  accuracy?: number;
+  paidRules?: Rule[];
+  /** Residents' permit applies: no fee. */
+  noFee?: boolean;
 }
 
 export interface AppState {
@@ -105,6 +121,8 @@ export interface AppState {
   detectParking: boolean;
   places: Place[];
   history: HistoryItem[];
+  /** Start times of parkings the user deleted (removed from the account on next sync). */
+  historyRemoved?: number[];
   active: ActiveParking | null;
   email: string | null;
   signPhotos: SignPhoto[];
@@ -141,7 +159,7 @@ export async function loadState(): Promise<AppState> {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
       const s = { ...initialState, ...JSON.parse(raw) };
-      return { ...s, notif: { ...defaultNotif, ...s.notif } };
+      return { ...s, notif: { ...defaultNotif, ...s.notif }, history: pruneHistory(s.history ?? [], Date.now()) };
     }
     // Migrate from the first skeleton version.
     const [plate, op] = await Promise.all([AsyncStorage.getItem("sp.plate"), AsyncStorage.getItem("wp.operator")]);

@@ -12,6 +12,7 @@ export interface SignReading {
   spot_for: string[];
   car_allowed: "yes" | "no" | "unclear";
   transcription?: SignTranscription;
+  engine?: number;
 }
 
 /** JSON schema for structured outputs (kept in sync with SignReading). */
@@ -47,7 +48,10 @@ export const SIGN_READING_SCHEMA = {
   },
 } as const;
 
-// ---- Schema v2 (2026-12-05): plate-by-plate transcription only. Same as packages/core/src/sign-engine.ts.
+// ---- Schema v3 (2026-12-05 evening): plate-by-plate transcription in the sign catalogue.
+// Same as packages/core/src/sign-engine.ts (a test keeps them equal).
+
+export const SIGN_ENGINE_VERSION = 3;
 
 export interface SignTranscription {
   readable: boolean;
@@ -55,10 +59,14 @@ export interface SignTranscription {
   complete: boolean;
   plates: {
     type: string; ban_symbol: string; vehicles: string[]; vehicles_except: boolean; max_minutes: number | null; fee: boolean;
-    price_per_hour: number | null; times: { format: string; day: string | null; start: string; end: string }[];
+    price_per_hour: number | null; disc: boolean; zone: boolean; text_kind: string; arrow: string;
+    times: { format: string; day: string | null; start: string; end: string }[];
     date_from: string | null; date_to: string | null; boende_area: string | null; legible: boolean; text: string;
   }[];
 }
+
+const PLATE_TYPES = ["parkering", "parkeringsforbud", "stoppforbud", "forbud_udda_datum", "forbud_jamna_datum", "datumparkering", "andamalsplats", "busshallplats", "taxi", "zon_slut", "sarskilda_villkor", "tillaggstavla", "betalinfo", "annat"];
+const PLATE_VEHICLES = ["personbil", "lastbil", "buss", "motorcykel", "moped", "husbil", "taxi", "laddande_elbil", "rorelsehindrad", "lastplats", "okand"];
 
 const TIME_SCHEMA = {
   type: "object",
@@ -72,7 +80,6 @@ const TIME_SCHEMA = {
   },
 } as const;
 
-/** JSON schema for structured outputs (copied in supabase/functions/_shared/sign-schema.ts; a test keeps them equal). */
 export const SIGN_TRANSCRIPTION_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -86,15 +93,19 @@ export const SIGN_TRANSCRIPTION_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["type", "ban_symbol", "vehicles", "vehicles_except", "max_minutes", "fee", "price_per_hour", "times", "date_from", "date_to", "boende_area", "legible", "text"],
+        required: ["type", "ban_symbol", "vehicles", "vehicles_except", "max_minutes", "fee", "price_per_hour", "disc", "zone", "text_kind", "arrow", "times", "date_from", "date_to", "boende_area", "legible", "text"],
         properties: {
-          type: { type: "string", enum: ["parkering", "parkeringsforbud", "stoppforbud", "forbud_udda_datum", "forbud_jamna_datum", "tillaggstavla", "betalinfo", "annat"] },
+          type: { type: "string", enum: PLATE_TYPES },
           ban_symbol: { type: "string", enum: ["none", "parkeringsforbud", "stoppforbud"] },
-          vehicles: { type: "array", items: { type: "string", enum: ["personbil", "lastbil", "buss", "motorcykel", "moped", "husbil", "taxi", "laddande_elbil", "rorelsehindrad", "lastplats", "okand"] } },
+          vehicles: { type: "array", items: { type: "string", enum: PLATE_VEHICLES } },
           vehicles_except: { type: "boolean" },
           max_minutes: { type: ["integer", "null"] },
           fee: { type: "boolean" },
           price_per_hour: { type: ["number", "null"] },
+          disc: { type: "boolean" },
+          zone: { type: "boolean" },
+          text_kind: { type: "string", enum: ["none", "utanfor_markerad_plats", "servicetid", "annan"] },
+          arrow: { type: "string", enum: ["none", "borjar", "fortsatter", "slutar"] },
           times: { type: "array", items: TIME_SCHEMA },
           date_from: { type: ["string", "null"] },
           date_to: { type: ["string", "null"] },
