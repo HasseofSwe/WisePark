@@ -77,6 +77,14 @@ export const syncKey = (st: AppState) => JSON.stringify(accountData(st));
 
 const inList = (xs: string[]) => `(${xs.map((x) => `"${x.replace(/"/g, "")}"`).join(",")})`;
 let lastPushed = "";
+/**
+ * The user the phone's data was last saved to or fetched from in this run.
+ * If the signed-in user changes without a fetch (e.g. a save fires right
+ * after logging in to an existing account, or the fetch failed), the phone's
+ * list is not the account's list: add to the account, but never delete
+ * cars or places there that the phone simply has not fetched yet.
+ */
+let syncedUid: string | null = null;
 
 /** Saves the phone's data to the account. Returns false if it could not (offline etc.). */
 export async function pushAccount(st: AppState): Promise<boolean> {
@@ -86,6 +94,7 @@ export async function pushAccount(st: AppState): Promise<boolean> {
   if (!uid) return false;
   const sb = supabase!;
   const rows = toRows(uid, accountData(st));
+  const mayDelete = syncedUid === null || syncedUid === uid;
   try {
     const results = await Promise.all([
       rows.profile ? sb.from("profiles").upsert({ ...rows.profile, updated_at: new Date().toISOString() }) : null,
@@ -98,7 +107,7 @@ export async function pushAccount(st: AppState): Promise<boolean> {
     const placeIds = rows.places.map((p) => p.id);
     const gone = (st.historyRemoved ?? []).map((ms) => new Date(ms).toISOString());
     const cutoff = new Date(Date.now() - HISTORY_KEEP_DAYS * 86_400_000).toISOString();
-    const removes = await Promise.all([
+    const removes = !mayDelete ? [] : await Promise.all([
       gone.length ? sb.from("parking_history").delete().eq("user_id", uid).in("started_at", gone) : null,
       // Kept for two years, then removed from the account too.
       sb.from("parking_history").delete().eq("user_id", uid).lt("started_at", cutoff),
@@ -108,6 +117,7 @@ export async function pushAccount(st: AppState): Promise<boolean> {
     const failed = [...results, ...removes].find((r) => r?.error);
     if (failed?.error) throw failed.error;
     lastPushed = key;
+    syncedUid = uid;
     return true;
   } catch (e) {
     console.warn("[account] sync failed", e);
@@ -140,6 +150,7 @@ export async function pullAccount(): Promise<AccountData | null> {
   ]);
   const err = p.error ?? v.error ?? pl.error ?? h.error;
   if (err) throw err;
+  syncedUid = uid;
   return fromRows({
     profile: p.data as ProfileRow | null,
     vehicles: (v.data ?? []) as VehicleRow[],
