@@ -82,9 +82,10 @@ export async function cancelReminders(_ids: string[], sessionId: string) {
 }
 
 /** One reminder at an absolute time (e.g. P-skiva). Web: only while the page is open. */
-export async function scheduleAt(at: number, title: string, body: string): Promise<string | null> {
+export async function scheduleAt(at: number, title: string, body: string, _data?: Record<string, string>): Promise<string | null> {
   const ms = at - Date.now();
-  if (ms < 1000 || typeof Notification === "undefined" || Notification.permission !== "granted") return null;
+  // setTimeout fires at once beyond ~24.8 days.
+  if (ms < 1000 || ms > 2_147_000_000 || typeof Notification === "undefined" || Notification.permission !== "granted") return null;
   window.setTimeout(() => new Notification(title, { body }), ms);
   return null;
 }

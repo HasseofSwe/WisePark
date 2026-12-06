@@ -13,6 +13,7 @@ const MAIN: Item[] = [
   { icon: "season", label: "menu.season", overlay: "season" },
   { icon: "history", label: "menu.history", tab: "history" },
 ];
+const BOENDE: Item = { icon: "house", label: "menu.boende", overlay: "boende" };
 const MORE: Item[] = [
   { icon: "phone", label: "menu.operator", overlay: "operator" },
   { icon: "user", label: "menu.account", tab: "account" },
@@ -42,6 +43,7 @@ export function Menu({ ctl, onClose }: { ctl: Ctl; onClose: () => void }) {
     <Pressable style={[StyleSheet.absoluteFill, s.back]} onPress={onClose} accessibilityLabel={t("menu.close")}>
       <Pressable style={s.panel} onPress={() => {}} accessibilityRole="menu">
         {MAIN.map(row)}
+        {ctl.st.cars.some((c) => c.boende != null) && row(BOENDE)}
         <View style={s.hr} />
         {MORE.map(row)}
       </Pressable>

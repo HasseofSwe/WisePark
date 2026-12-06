@@ -3,7 +3,7 @@
  * this is what gets synced to the account.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { pruneHistory, type HistoryDetails, type LatLng, type PlaceRule, type Rule, type SessionStatus, type VehicleKind, type VehicleProfile } from "../../packages/core/src/index.ts";
+import { boendePaidOn, pruneHistory, stockholmDate, type BoendePeriod, type HistoryDetails, type LatLng, type PlaceRule, type Rule, type SessionStatus, type VehicleKind, type VehicleProfile } from "../../packages/core/src/index.ts";
 import type { Lang } from "./i18n";
 
 export interface Car {
@@ -15,15 +15,21 @@ export interface Car {
   prh?: boolean;
   /** Boendeparkering: area name, e.g. "Södermalm". */
   boende?: string | null;
+  /** Boendekod to type in the parking app, e.g. "30". */
+  boendeCode?: string | null;
+  /** The paid period (30 days, day or subscription). Unset = not tracked. */
+  boendePeriod?: BoendePeriod | null;
 }
 
 /** The car the user drives now (vehicle type + permits for the answer). */
 export function currentCar(st: Pick<AppState, "cars" | "selectedPlate">): Car | null {
   return st.cars.find((c) => c.plate === st.selectedPlate) ?? st.cars[0] ?? null;
 }
-export type VehicleInfo = Pick<Car, "vehicle" | "prh" | "boende">;
-export function carProfile(c: VehicleInfo | null | undefined): VehicleProfile {
-  return { vehicle: c?.vehicle ?? "personbil", prh: !!c?.prh, boende: c?.boende || null };
+export type VehicleInfo = Pick<Car, "vehicle" | "prh" | "boende"> & Partial<Pick<Car, "boendePeriod">>;
+/** A saved boende period that has run out (or not started) does not count: the fee applies. */
+export function carProfile(c: VehicleInfo | null | undefined, now = new Date()): VehicleProfile {
+  const paid = boendePaidOn(c?.boendePeriod, stockholmDate(now));
+  return { vehicle: c?.vehicle ?? "personbil", prh: !!c?.prh, boende: paid ? c?.boende || null : null, boendeUnpaid: paid ? null : c?.boende || null };
 }
 /** Vehicle type and permits for the answer: the chosen car, or what the intro asked if no car is saved. */
 export function userProfile(st: Pick<AppState, "cars" | "selectedPlate" | "vehicleDefault">): VehicleProfile {
@@ -58,8 +64,12 @@ export interface NotifSettings {
   place24: boolean;
   place12: boolean;
   place2: boolean;
+  /** Boendeparkering: 3 days before, 1 day before (18:00) and the morning of the last day. */
+  boende3: boolean;
+  boende1: boolean;
+  boende0: boolean;
 }
-export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15, place24: true, place12: true, place2: false };
+export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15, place24: true, place12: true, place2: false, boende3: true, boende1: true, boende0: true };
 /** A sign photo kept with a parking (proof). Stays on the phone. */
 export interface HistoryPhoto { id: string; uri: string; at: number; lat?: number; lng?: number }
 export interface HistoryItem {
@@ -119,6 +129,9 @@ export interface AppState {
   onboarded: boolean;
   notif: NotifSettings;
   seasonalNoticeId: string | null;
+  /** Scheduled boendeparkering reminders, and what they were planned for. */
+  boendeNoticeIds?: string[];
+  boendeKey?: string;
 }
 
 export const initialState: AppState = {

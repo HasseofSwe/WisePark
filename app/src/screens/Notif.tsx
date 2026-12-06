@@ -55,6 +55,21 @@ export function Notif({ ctl }: { ctl: Ctl }) {
           );
         })}
       </Card>
+      {ctl.st.cars.some((c) => c.boende != null) && (
+        <Card>
+          <Text style={T.h3}>{t("boende.title")}</Text>
+          <Text style={T.mut}>{t("boende.remSub")}</Text>
+          {(["boende3", "boende1", "boende0"] as const).map((key) => {
+            const label = t(key === "boende3" ? "boende.d3" : key === "boende1" ? "boende.d1" : "boende.d0");
+            return (
+              <Row key={key}>
+                <View style={{ flex: 1 }}><Text style={T.b}>{label}</Text></View>
+                <Toggle value={n[key]} onChange={(v) => ctl.update({ notif: { ...n, [key]: v } })} label={label} />
+              </Row>
+            );
+          })}
+        </Card>
+      )}
       {ctl.st.studded && (
         <Card>
           <StudVoiceRows ctl={ctl} first />

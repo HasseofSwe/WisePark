@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
-import { signDayType, seasonalWarnings, stockholmDate } from "../../../packages/core/src/index.ts";
+import { boendeState, signDayType, seasonalWarnings, stockholmDate } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote, whenText } from "../answer";
 import { currentCar, userProfile } from "../store";
 import { vehicleSummary } from "../ui/VehicleForm";
@@ -71,11 +71,16 @@ export function Home({ ctl }: { ctl: Ctl }) {
     ...(car ? [{ ...car, kind: "car" as const }] : []),
   ];
 
-  const pill = studded
-    ? { text: t("season.studdedTitle"), red: true }
-    : day === "red" ? { text: t("home.dayRed"), red: false }
-    : day === "day_before_red" ? { text: t("home.dayBeforeRed"), red: false }
+  // Boendeparkering that has run out, or runs out today/tomorrow, comes first.
+  const bState = myCar?.boende != null ? boendeState(myCar.boendePeriod, today) : null;
+  const boendePill = bState?.kind === "expired" ? { text: t("boende.pillExpired"), red: true, go: "boende" as const }
+    : bState?.kind === "active" && bState.daysLeft <= 1 ? { text: t("boende.pillSoon", { when: t(bState.daysLeft === 0 ? "boende.today" : "boende.tomorrow") }), red: false, go: "boende" as const }
     : null;
+  const pill = boendePill ?? (studded
+    ? { text: t("season.studdedTitle"), red: true, go: "season" as const }
+    : day === "red" ? { text: t("home.dayRed"), red: false, go: "season" as const }
+    : day === "day_before_red" ? { text: t("home.dayBeforeRed"), red: false, go: "season" as const }
+    : null);
 
   return (
     <View style={{ flex: 1, backgroundColor: "#e9ece6" }}>
@@ -93,7 +98,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <MenuButton onPress={ctl.openMenu} dot={!!act} label={t("menu.open")} />
       </View>
       {pill && !picking && (
-        <Pressable style={s.pill} onPress={() => ctl.go("season")} accessibilityRole="button">
+        <Pressable style={s.pill} onPress={() => ctl.go(pill.go)} accessibilityRole="button">
           <View style={[s.pillDot, { backgroundColor: pill.red ? C.red : C.yellow }]}>
             <Text style={{ color: pill.red ? "#fff" : C.navy, fontWeight: "900", fontSize: 12 }}>!</Text>
           </View>

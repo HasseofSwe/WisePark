@@ -16,6 +16,8 @@ export interface VehicleProfile {
   prh?: boolean;
   /** Boendeparkering: the area name (e.g. "Södermalm"), or empty. */
   boende?: string | null;
+  /** The boende area when its saved period is not paid right now (expired or not started). */
+  boendeUnpaid?: string | null;
 }
 
 /** The profile as the sign and city rules see it. */
