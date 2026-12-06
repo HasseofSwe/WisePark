@@ -13,6 +13,8 @@ import { addDays, signDayType, weekdayOf, type CalDate, type SignDay } from "./c
 import { assess, type Assessment, type LocalTime, type Rule, type Weekday } from "./rules.ts";
 import { evaluateSign, groupPlates, type Plate, type PlateTime, type SignTranscription } from "./sign-engine.ts";
 
+const hasCondition = (p: Plate) => p.fee || !!p.max_minutes || !!p.disc || p.vehicles_except;
+
 export type SignDayToken = SignDay | "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun" | "all";
 export type SignRuleKind = "paid" | "max_duration" | "no_parking" | "no_stopping" | "service" | "reserved";
 
@@ -71,6 +73,12 @@ export interface SignReading {
    * engine (sign-engine.ts) decides everything and the fields above are derived from it.
    */
   transcription?: SignTranscription;
+  /** Engine/schema version the server wrote (3 since 2026-12-05 evening). */
+  engine?: number;
+  /** Set by normalizeReading: the photo is fine but one fact is missing or a plate is unknown. */
+  missing?: { title: string; detail: string } | null;
+  /** Set by normalizeReading: why, one short line per sign/plate that decided something. */
+  explain?: string[];
 }
 
 /** JSON schema for structured outputs (kept in sync with SignReading). */
@@ -201,9 +209,10 @@ export function signRules(reading: SignReading, today: CalDate, fallbackPrice: n
   return out;
 }
 
-/** The AI could not tell whether an ordinary car may park here. */
+/** No answer from this reading: a new photo is needed or something is missing (reading.missing says what). */
 export function signUnsure(reading: SignReading): boolean {
-  if (reading.transcription) return evaluateSign(reading.transcription, { y: 2026, m: 1, d: 5 }).status === "retake";
+  if (reading.missing) return true;
+  if (reading.transcription) return evaluateSign(reading.transcription, { y: 2026, m: 1, d: 5 }).status !== "ok";
   return reading.readable && reading.car_allowed === "unclear";
 }
 
@@ -282,21 +291,31 @@ export function displayRules(tr: SignTranscription): SignRule[] {
   const out: SignRule[] = [];
   const base = { price_per_hour: null, max_minutes: null };
   for (const g of groups) {
+    if (g.main === "zon_slut" || g.main === "datumparkering" || g.main === "sarskilda_villkor") continue;
     const vehicles = [...new Set(g.plates.flatMap((p) => p.vehicles.filter((v): v is SignVehicle => v !== "okand")))];
     const except = g.plates.some((p) => p.vehicles_except && p.vehicles.length);
-    const onlyFor = except ? [] : vehicles;
-    const groupTimes = g.plates.filter((p) => p.times.length && !p.fee && !p.max_minutes && !p.vehicles.length).flatMap((p) => p.times);
+    const groupTimes = g.plates.filter((p) => p.times.length && !hasCondition(p)).flatMap((p) => p.times);
     const timesOf = (p: Plate) => (p.times.length ? p.times : groupTimes).map(timeRule);
-    if (g.main === "parkering") {
-      if (vehicles.length && !except) out.push({ kind: "reserved", ...ALWAYS, ...base, only_for: vehicles, text: g.plates.find((p) => p.vehicles.length)!.text });
+    if (g.main === "parkering" || g.main === "taxi" || g.main === "andamalsplats") {
+      const resPlates = g.plates.filter((p) => p.vehicles.length && !p.vehicles_except);
+      const reserving = [...new Set([...(g.main === "taxi" ? ["taxi" as SignVehicle] : []), ...resPlates.flatMap((p) => p.vehicles.filter((v): v is SignVehicle => v !== "okand"))])];
+      if (reserving.length) {
+        const own = resPlates.flatMap((p) => p.times);
+        const times = (own.length ? own : groupTimes).map(timeRule);
+        for (const t of times.length ? times : [ALWAYS]) out.push({ kind: "reserved", ...t, ...base, only_for: reserving, text: resPlates[0]?.text ?? "Taxi" });
+      }
       for (const p of g.plates) {
+        if (p.vehicles_except) continue;
+        const onlyFor = resPlates.includes(p) ? reserving : [];
         const times = timesOf(p).length ? timesOf(p) : [ALWAYS];
         if (p.fee) for (const t of times) out.push({ kind: "paid", ...t, ...base, price_per_hour: p.price_per_hour, only_for: onlyFor, text: p.text });
         if (p.max_minutes) for (const t of times) out.push({ kind: "max_duration", ...t, ...base, max_minutes: p.max_minutes, only_for: onlyFor, text: p.text });
       }
       continue;
     }
-    const kind: SignRuleKind = g.main === "stoppforbud" || g.main === "ban_tavla_s" ? "no_stopping" : g.plates.some((p) => /städ|service|gatusop/i.test(p.text)) ? "service" : "no_parking";
+    if (g.plates.some((p) => p.text_kind === "utanfor_markerad_plats" || p.outside_marked)) continue; // shown as the note "Stå bara i en markerad ruta"
+    const onlyFor = except ? [] : vehicles;
+    const kind: SignRuleKind = g.main === "stoppforbud" || g.main === "ban_tavla_s" ? "no_stopping" : g.plates.some((p) => p.text_kind === "servicetid" || /städ|service|gatusop|rengör/i.test(p.text)) ? "service" : "no_parking";
     const times = g.plates.flatMap((p) => p.times).map(timeRule);
     const text = g.plates.map((p) => p.text).join(" ");
     for (const t of times.length ? times : [ALWAYS]) out.push({ kind, ...t, ...base, only_for: onlyFor, text });
@@ -313,11 +332,14 @@ export function normalizeReading(reading: SignReading, today: CalDate): SignRead
   const tr = reading.transcription;
   if (!tr) return reading;
   const res = evaluateSign(tr, today);
-  if (res.status === "retake") return { ...reading, readable: false, problem: res.retake ?? null, rules: [], notes: [], plates: tr.plates.map((p) => p.text) };
+  if (res.status === "retake") return { ...reading, readable: false, problem: res.retake ?? null, rules: [], notes: [], plates: tr.plates.map((p) => p.text), missing: null, explain: [] };
+  if (res.status === "missing") return { ...reading, readable: true, problem: null, rules: [], notes: [], plates: tr.plates.map((p) => p.text), missing: res.missing ?? null, explain: [], car_allowed: "unclear" };
   return {
     ...reading,
     readable: true,
     problem: null,
+    missing: null,
+    explain: res.explain,
     plates: tr.plates.filter((p: Plate) => p.type !== "betalinfo").map((p) => p.text),
     rules: displayRules(tr),
     notes: res.notes,

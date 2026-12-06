@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { evaluateSign, SIGN_TRANSCRIPTION_SCHEMA, inPeriod } from "../src/sign-engine.ts";
+import { CATALOG } from "../src/sign-catalog.ts";
 import { combineSignAndCity, displayRules, normalizeReading, rulesForUser, signRules, signUnsure, type SignReading } from "../src/sign-read.ts";
 import { assess, type LocalTime, type Weekday } from "../src/rules.ts";
 import { weekdayOf, type CalDate } from "../src/calendar.ts";
@@ -28,6 +29,21 @@ describe("sign bank (facit)", () => {
         });
         return;
       }
+      if (c.missing) {
+        it("says exactly what is missing, never an answer", () => {
+          const r = evaluateSign(c.transcription, { y: 2026, m: 12, d: 8 });
+          expect(r.status).toBe("missing");
+          expect(r.rules).toEqual([]);
+          expect(`${r.missing?.title} ${r.missing?.detail}`).toMatch(c.missing!);
+          expect(`${r.missing?.title} ${r.missing?.detail}`).not.toMatch(/osäker|läs skylten/i);
+        });
+        return;
+      }
+      it("explains every decision", () => {
+        const r = evaluateSign(c.transcription, { y: 2026, m: 12, d: 8 });
+        expect(r.explain.length).toBeGreaterThan(0);
+        expect(r.explain.join(" ")).not.toMatch(/osäker|läs skylten/i);
+      });
       if (c.notes) it("notes", () => expect(evaluateSign(c.transcription, { y: 2026, m: 12, d: 8 }).notes).toEqual(c.notes));
       for (const k of c.checks) {
         const who = k.user ? `${k.user.vehicle}${k.user.permits?.length ? "+" + k.user.permits.join(",") : ""}` : "personbil";
@@ -77,7 +93,8 @@ describe("normalizeReading / displayRules (v2 -> old fields for the screens)", (
   });
   it("rows shown to a car: the reservation and the Friday ban, not the lorry fee", () => {
     const rows = rulesForUser(reading, CAR);
-    expect(rows.map((r) => r.kind).sort()).toEqual(["no_parking", "reserved"]);
+    expect([...new Set(rows.map((r) => r.kind))].sort()).toEqual(["no_parking", "reserved"]);
+    expect(rows.filter((r) => r.kind === "reserved").map((r) => r.days[0])).toEqual(["weekday", "day_before_red"]);
     expect(rows.find((r) => r.kind === "no_parking")!.days).toEqual(["fri"]);
   });
   it("rows shown to a lorry: fee, limit and ban", () => {
@@ -124,5 +141,23 @@ describe("helpers", () => {
     const r = evaluateSign(tr as never, { y: 2026, m: 12, d: 8 });
     expect(assess(r.rules, { weekday: 2, minute: 600 }).allowedNow).toBe(false);
     expect(assess(r.rules, { weekday: 7, minute: 600 }).allowedNow).toBe(true);
+  });
+});
+
+describe("catalogue", () => {
+  const prompt = readFileSync(fileURLToPath(new URL("../../../supabase/functions/read-sign/index.ts", import.meta.url)), "utf8");
+  it("every sign and plate in the catalogue has at least one bank case", () => {
+    const covered = new Set(CASES.flatMap((c) => c.covers ?? []));
+    expect(CATALOG.map((e) => e.code).filter((code) => !covered.has(code))).toEqual([]);
+  });
+  it("every bank case names only catalogue codes", () => {
+    const codes = new Set(CATALOG.map((e) => e.code));
+    expect(CASES.flatMap((c) => c.covers ?? []).filter((x) => !codes.has(x))).toEqual([]);
+  });
+  it("the read-sign prompt teaches every catalogue value to the AI", () => {
+    for (const e of CATALOG) {
+      for (const q of e.ai.match(/"([a-z_]+)"/g) ?? []) expect(prompt, `${e.code} ${q}`).toContain(q);
+      if (/^[CET]\d+$/.test(e.code)) expect(prompt, e.code).toContain(e.code);
+    }
   });
 });

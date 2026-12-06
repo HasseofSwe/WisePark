@@ -1,27 +1,31 @@
 /**
- * Sign rule engine: the AI only TRANSCRIBES what is on the post (plate by
- * plate, schema below). This file decides what it means for the user, with
- * the rules of Trafikförordningen (1998:1276) and Vägmärkesförordningen
- * (2007:90). The AI never says allowed or forbidden.
+ * Sign rule engine (schema v3, 2026-12-05): the AI only TRANSCRIBES what is on
+ * the post, plate by plate, into the catalogue in sign-catalog.ts. This file
+ * decides what it means for the user, with Trafikförordningen (1998:1276) and
+ * Vägmärkesförordningen (2007:90). The AI never says allowed or forbidden.
  *
- * Principles (Hassan, 2026-12-05):
- *  - Never "osäkert, läs skylten". Either a clear answer, or "retake" with a
- *    concrete instruction (take a clearer photo / the whole post).
- *  - Never green on missing or doubtful data: anything we cannot interpret
- *    gives "retake", and where a reading can mean two things the stricter one
- *    is used.
+ * Hassan's five layers: 1) place (city data, combineSignAndCity), 2) each sign
+ * and plate read separately (the transcription), 3) the vehicle (SignUser),
+ * 4) this engine: vehicle, place, time, fee and exceptions checked one by one,
+ * 5) the decision plus an explanation (`explain`).
  *
- * Sign conventions used (VMF 2 kap. 2 §, tilläggstavlor T6/T7):
- *  - plain time "8–18": vardagar utom dag före sön- och helgdag
- *  - time in parentheses "(11–17)": dag före sön- och helgdag (usually Saturday)
- *  - red time: sön- och helgdagar (julafton, midsommarafton, nyårsafton count as helgdag)
- *  - a named day "Fred 0–6": that weekday every week
- *  - no time at all: always
- *  - a time tavla applies to the main sign above it and to the fee/time limit
- *    on the same group; a P sign with a vehicle-type or user tavla means the
- *    spot is reserved for them, and others may not park there (TrF 3 kap. 53 §).
- *  - the small ban tavla Stockholm hangs under P signs (yellow, red-ringed
- *    symbol, "Fred 0–6") is its own parkeringsförbud for all vehicles.
+ * Principles (Hassan, 2026-12-05, "1. vi kör det"):
+ *  - Never "osäkert, läs skylten", no yellow level. The engine answers "ok"
+ *    (rules), "retake" (the photo is the problem: say how to take a better one)
+ *    or "missing" (the photo is fine but one thing we need is not on it, or a
+ *    plate is not in the catalogue: say exactly what).
+ *  - Never red without a clearly identified rule: every ban comes from one
+ *    named sign or plate, and the explanation says which.
+ *  - Never green on missing data: unknown plates and unreadable details never
+ *    become "allowed".
+ *
+ * Time tavla T6 (Transportstyrelsen): plain time = vardagar utom dag före sön-
+ * och helgdag; (parentheses) = dag före sön- och helgdag; red = sön- och
+ * helgdagar; a named weekday applies that day; a time over midnight: the part
+ * after midnight belongs to the start day. "Används klockslag i kombination med
+ * andra villkor anger tavlan även när dessa villkor gäller": times on a plate
+ * bind the main sign and every condition on that plate. Outside the times the
+ * sign does not apply and the general rules do (the city data covers those).
  */
 import { addDays, signDayType, weekdayOf, type CalDate } from "./calendar.ts";
 import type { Rule, TimeWindow, Weekday } from "./rules.ts";
@@ -29,26 +33,55 @@ import { DEFAULT_SIGN_USER, reservedText, type SignUser, type SignVehicle } from
 
 // ---------------------------------------------------------------- schema
 
-export type PlateType =
-  /** E19 P sign */
+/** Main signs (see CATALOG in sign-catalog.ts for the legal meaning of each). */
+export type MainSign =
+  /** E19 P */
   | "parkering"
-  /** C35 round blue, red ring, one diagonal */
+  /** C35 one diagonal */
   | "parkeringsforbud"
-  /** C39 round blue, red ring, cross */
+  /** C39 cross */
   | "stoppforbud"
-  /** C36 / C37: parking forbidden on odd / even dates */
+  /** C36 / C37 */
   | "forbud_udda_datum"
   | "forbud_jamna_datum"
+  /** C38 datumparkering */
+  | "datumparkering"
+  /** C40 plats för visst ändamål ("Lastplats") */
+  | "andamalsplats"
+  /** E22 busshållplats */
+  | "busshallplats"
+  /** E23 taxi */
+  | "taxi"
+  /** E21 slut på område (zon) */
+  | "zon_slut"
+  /** C45 / E30 särskilda bestämmelser (a sign with an inset of its own conditions) */
+  | "sarskilda_villkor";
+
+export type PlateType = MainSign
   /** additional plate (tilläggstavla) under a main sign */
   | "tillaggstavla"
-  /** how to pay, phone numbers, apps: ignored */
+  /** how to pay, phone numbers, apps, "Taxa 3", "Klass I": no rule */
   | "betalinfo"
-  /** anything else on the post */
+  /** anything else on the post (street name, other road signs) */
   | "annat";
+
+export const MAIN_SIGNS: MainSign[] = ["parkering", "parkeringsforbud", "stoppforbud", "forbud_udda_datum", "forbud_jamna_datum", "datumparkering", "andamalsplats", "busshallplats", "taxi", "zon_slut", "sarskilda_villkor"];
+export const PLATE_TYPES: PlateType[] = [...MAIN_SIGNS, "tillaggstavla", "betalinfo", "annat"];
 
 /** Vehicle and user symbols/words. "okand" = a symbol is there but cannot be identified. */
 export type PlateVehicle = SignVehicle | "okand";
 export const PLATE_VEHICLES: PlateVehicle[] = ["personbil", "lastbil", "buss", "motorcykel", "moped", "husbil", "taxi", "laddande_elbil", "rorelsehindrad", "lastplats", "okand"];
+
+/**
+ * T22 text plates the catalogue knows. "annan" = a text that can change the answer but is
+ * not in the catalogue: the engine then says exactly that, it never guesses.
+ */
+export type TextKind = "none" | "utanfor_markerad_plats" | "servicetid" | "annan";
+export const TEXT_KINDS: TextKind[] = ["none", "utanfor_markerad_plats", "servicetid", "annan"];
+
+/** T11/T12 arrows. "slutar": the regulation ends at this post. */
+export type Arrow = "none" | "borjar" | "fortsatter" | "slutar";
+export const ARROWS: Arrow[] = ["none", "borjar", "fortsatter", "slutar"];
 
 export type TimeFormat = "plain" | "paren" | "red";
 export type DayName = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
@@ -68,21 +101,31 @@ export interface Plate {
   type: PlateType;
   /** Small ban symbol printed ON a tilläggstavla (Stockholm's yellow "Fred 0–6" plate). */
   ban_symbol: "none" | "parkeringsforbud" | "stoppforbud";
-  /** Vehicle/user symbols or words on this plate ("Lastplats" text = lastplats). */
+  /** T7/T8/T24 symbols or words ("Lastplats" text = lastplats). */
   vehicles: PlateVehicle[];
-  /** The plate says "Gäller ej …" / "utom …": the vehicles are EXEMPT instead. */
+  /** "Gäller ej …" / "utom …": the vehicles are EXEMPT instead. */
   vehicles_except: boolean;
-  /** "30 min" -> 30, "2 tim" -> 120 */
+  /** T18: "30 min" -> 30, "2 tim" -> 120 */
   max_minutes: number | null;
-  /** The word "Avgift" is on the plate. */
+  /** T16 "Avgift" or T20 "Biljett": a fee must be paid. */
   fee: boolean;
   /** Only if a kr/tim price is printed ("Taxa 3" is not a price). */
   price_per_hour: number | null;
+  /** T17 P-skiva symbol / "P-skiva". v3, optional for older readings. */
+  disc?: boolean;
+  /** E20: the main sign is an area sign (in a rectangle with "ZON" / area text). v3. */
+  zone?: boolean;
+  /** T22 text kind. v3. */
+  text_kind?: TextKind;
+  /** T11/T12 arrow. v3. */
+  arrow?: Arrow;
+  /** Legacy (pre-v3 WIP): same as text_kind "utanfor_markerad_plats". */
+  outside_marked?: boolean;
   times: PlateTime[];
   /** A date period on the plate, "1 nov–15 maj" -> "11-01" / "05-15". */
   date_from: string | null;
   date_to: string | null;
-  /** "Boende Kungsholmen" etc. (residents' parking area), else null. */
+  /** T19 "Boende Kungsholmen" etc., else null. */
   boende_area: string | null;
   /** Every character, symbol and time on the plate could be read with certainty. */
   legible: boolean;
@@ -101,6 +144,9 @@ export interface SignTranscription {
   plates: Plate[];
 }
 
+/** Version of the transcription the server writes; cached readings of older versions are not reused. */
+export const SIGN_ENGINE_VERSION = 3;
+
 const TIME_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -113,7 +159,10 @@ const TIME_SCHEMA = {
   },
 } as const;
 
-/** JSON schema for structured outputs (copied in supabase/functions/_shared/sign-schema.ts; a test keeps them equal). */
+/**
+ * JSON schema for structured outputs (copied in supabase/functions/_shared/sign-schema.ts; a test keeps
+ * them equal). Never an enum on a nullable field: the API rejects it.
+ */
 export const SIGN_TRANSCRIPTION_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -127,15 +176,19 @@ export const SIGN_TRANSCRIPTION_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["type", "ban_symbol", "vehicles", "vehicles_except", "max_minutes", "fee", "price_per_hour", "times", "date_from", "date_to", "boende_area", "legible", "text"],
+        required: ["type", "ban_symbol", "vehicles", "vehicles_except", "max_minutes", "fee", "price_per_hour", "disc", "zone", "text_kind", "arrow", "times", "date_from", "date_to", "boende_area", "legible", "text"],
         properties: {
-          type: { type: "string", enum: ["parkering", "parkeringsforbud", "stoppforbud", "forbud_udda_datum", "forbud_jamna_datum", "tillaggstavla", "betalinfo", "annat"] },
+          type: { type: "string", enum: PLATE_TYPES },
           ban_symbol: { type: "string", enum: ["none", "parkeringsforbud", "stoppforbud"] },
           vehicles: { type: "array", items: { type: "string", enum: PLATE_VEHICLES } },
           vehicles_except: { type: "boolean" },
           max_minutes: { type: ["integer", "null"] },
           fee: { type: "boolean" },
           price_per_hour: { type: ["number", "null"] },
+          disc: { type: "boolean" },
+          zone: { type: "boolean" },
+          text_kind: { type: "string", enum: TEXT_KINDS },
+          arrow: { type: "string", enum: ARROWS },
           times: { type: "array", items: TIME_SCHEMA },
           date_from: { type: ["string", "null"] },
           date_to: { type: ["string", "null"] },
@@ -150,18 +203,22 @@ export const SIGN_TRANSCRIPTION_SCHEMA = {
 
 // ---------------------------------------------------------------- result
 
-export type EngineStatus = "ok" | "retake";
+export type EngineStatus = "ok" | "retake" | "missing";
 
 export interface EngineResult {
   status: EngineStatus;
-  /** Rules for the next 7 days (feed to assess / combineSignAndCity). Empty when retake. */
+  /** Rules for the next 7 days (feed to assess / combineSignAndCity). Empty unless ok. */
   rules: Rule[];
   /** retake: what the driver should do, one short Swedish sentence. */
   retake?: string;
+  /** missing: exactly what we lack, as a headline and one or two sentences. */
+  missing?: { title: string; detail: string };
   /** The spot is reserved for others than this user: e.g. ["lastbil"]. */
   reservedFor?: SignVehicle[];
   /** Short facts worth showing that are not times (e.g. "Boende Kungsholmen"). */
   notes: string[];
+  /** Why: one short Swedish line per sign/plate that decided something. */
+  explain: string[];
 }
 
 export const RETAKE = {
@@ -204,9 +261,9 @@ export function inPeriod(c: CalDate, from: string | null, to: string | null): bo
 
 interface Day { date: CalDate; wd: Weekday; cls: ReturnType<typeof signDayType> }
 
-/** Does a printed time apply on this day? */
 const named = (t: PlateTime): DayName | null => (t.day && t.day !== "none" ? t.day : null);
 
+/** Does a printed time start on this day (T6)? */
 function timeOn(t: PlateTime, d: Day): boolean {
   const day = named(t);
   if (day) return DAY_WD[day] === d.wd;
@@ -215,20 +272,36 @@ function timeOn(t: PlateTime, d: Day): boolean {
   return d.cls === "red";
 }
 
-/** Windows (one per matching day) for a set of times, honouring a date period. No times: all day every day. */
-function windows(times: PlateTime[], week: Day[], period: { from: string | null; to: string | null }, onlyDates?: (d: Day) => boolean): TimeWindow[] {
+/**
+ * Windows (one per matching day) for a set of times, honouring a date period. No times: all day every
+ * day. A time over midnight ("22–06") runs from the start day into the next (T6). The rules repeat by
+ * weekday, so the last day's night is cut at midnight and tonight's early hours come from YESTERDAY's
+ * day type (Friday 03:00 after a red Thursday is the red day's night, not next Thursday's).
+ */
+function windows(times: PlateTime[], week: Day[], period: Period, onlyDates?: (d: Day) => boolean): TimeWindow[] {
   const out: TimeWindow[] = [];
-  for (const d of week) {
-    if (!inPeriod(d.date, period.from, period.to)) continue;
-    if (onlyDates && !onlyDates(d)) continue;
+  const ok = (d: Day) => inPeriod(d.date, period.from, period.to) && (!onlyDates || onlyDates(d));
+  week.forEach((d, i) => {
+    if (!ok(d)) return;
     if (!times.length) {
       out.push({ days: [d.wd], start: 0, end: 1440 });
-      continue;
+      return;
     }
     for (const t of times) {
       if (!timeOn(t, d)) continue;
       const s = plateClock(t.start)!, e = plateClock(t.end)!;
-      out.push({ days: [d.wd], start: s === e ? 0 : s, end: s === e || e === 1440 ? 1440 : e });
+      if (s === e) out.push({ days: [d.wd], start: 0, end: 1440 });
+      else if (e < s && i === week.length - 1) out.push({ days: [d.wd], start: s, end: 1440 });
+      else out.push({ days: [d.wd], start: s, end: e === 1440 ? 1440 : e });
+    }
+  });
+  const first = week[0];
+  if (first && times.length) {
+    const yd = addDays(first.date, -1);
+    const y: Day = { date: yd, wd: weekdayOf(yd) as Weekday, cls: signDayType(yd) };
+    if (ok(y)) for (const t of times) {
+      const s = plateClock(t.start)!, e = plateClock(t.end)!;
+      if (e < s && e > 0 && timeOn(t, y)) out.push({ days: [first.wd], start: 0, end: e });
     }
   }
   return out;
@@ -238,7 +311,8 @@ const two = (m: number) => {
   const h = String(Math.floor(m / 60)).padStart(2, "0");
   return m % 60 ? `${h}:${String(m % 60).padStart(2, "0")}` : h;
 };
-function whenSv(times: PlateTime[]): string {
+/** "vardagar 07–19, dag före helgdag 11–17"; "" for no times (= always). */
+export function whenSv(times: PlateTime[]): string {
   return times
     .map((t) => {
       const s = plateClock(t.start)!, e = plateClock(t.end)!;
@@ -249,17 +323,16 @@ function whenSv(times: PlateTime[]): string {
     })
     .join(", ");
 }
+const whenOr = (times: PlateTime[], always = "hela tiden") => whenSv(times) || always;
 
 /** A main sign with its tilläggstavlor. */
-export interface PlateGroup { main: PlateType | "ban_tavla_p" | "ban_tavla_s"; plates: Plate[] }
-
-const MAIN: PlateType[] = ["parkering", "parkeringsforbud", "stoppforbud", "forbud_udda_datum", "forbud_jamna_datum"];
+export interface PlateGroup { main: MainSign | "ban_tavla_p" | "ban_tavla_s"; plates: Plate[] }
 
 export function groupPlates(plates: Plate[]): PlateGroup[] | "orphan" {
   const out: PlateGroup[] = [];
   for (const p of plates) {
     if (p.type === "betalinfo" || p.type === "annat") continue;
-    if (MAIN.includes(p.type)) out.push({ main: p.type, plates: [p] });
+    if ((MAIN_SIGNS as PlateType[]).includes(p.type)) out.push({ main: p.type as MainSign, plates: [p] });
     else if (p.ban_symbol !== "none") out.push({ main: p.ban_symbol === "stoppforbud" ? "ban_tavla_s" : "ban_tavla_p", plates: [p] });
     else if (!out.length) return "orphan";
     else out[out.length - 1]!.plates.push(p);
@@ -272,12 +345,61 @@ function qualifies(list: SignVehicle[], user: SignUser): boolean {
   return list.includes(user.vehicle) || (user.permits ?? []).some((p) => list.includes(p));
 }
 
+interface Period { from: string | null; to: string | null }
+
+const textKind = (p: Plate): TextKind => p.text_kind ?? (p.outside_marked ? "utanfor_markerad_plats" : "none");
+const hasCondition = (p: Plate) => p.fee || !!p.max_minutes || !!p.disc || p.vehicles_except;
+const isService = (g: PlateGroup) => g.plates.some((p) => textKind(p) === "servicetid" || /städ|service|gatusop|rengör/i.test(p.text));
+const PARITY_SV = (d: CalDate) => (d.d % 2 ? "udda" : "jämnt");
+const periodSv = (p: Period) => (p.from && p.to ? ` (${p.from.replace("-", "/")}–${p.to.replace("-", "/")})` : "");
+
+/** What to tell the driver when one thing we need is not on the photo or not in the catalogue. Null: nothing missing. */
+function missingInfo(groups: PlateGroup[], today: CalDate): EngineResult["missing"] | null {
+  for (const g of groups) {
+    const unknown = g.plates.find((p) => textKind(p) === "annan");
+    if (unknown) {
+      return {
+        title: "En tavla vi inte känner till",
+        detail: `Tavlan "${unknown.text.trim() || "text"}" kan ändra svaret, men den finns inte i WisePark:s skyltkatalog än. Därför svarar vi inte på den här skylten.`,
+      };
+    }
+    if (g.main === "sarskilda_villkor") {
+      return {
+        title: "Skylt med egna villkor",
+        detail: `Skylten "${g.plates[0]!.text.trim()}" har särskilda villkor som inte finns i WisePark:s skyltkatalog än. Därför svarar vi inte på den här skylten.`,
+      };
+    }
+    if (g.main === "datumparkering") {
+      const even = today.d % 2 === 0;
+      return {
+        title: `Stå på sidan med ${even ? "udda" : "jämna"} husnummer`,
+        detail: `Datumparkering: på dagar med jämnt datum är det förbjudet att parkera på sidan med jämna husnummer, på udda datum på sidan med udda. Idag är det ${PARITY_SV(today)} datum. Vi ser inte på bilden vilken sida du står på.`,
+      };
+    }
+    if (g.main === "andamalsplats" && !g.plates.some((p) => p.vehicles.length && !p.vehicles_except)) {
+      return {
+        title: "Plats för ett visst ändamål",
+        detail: "Skylten visar en plats som bara får användas för ett visst ändamål, men vilket står inte på bilden. Fota tavlan under skylten.",
+      };
+    }
+    if (g.plates.some((p) => p.arrow === "slutar")) {
+      return {
+        title: "Står du före eller efter skylten?",
+        detail: `Pilen visar att "${g.plates[0]!.text.trim()}" slutar gälla vid den här stolpen. Den gäller bara på sträckan fram till skylten, inte efter den.`,
+      };
+    }
+  }
+  return null;
+}
+
 /**
  * Turns a transcription into rules for `user` for the 7 days from `today`.
  * Pure and deterministic: the same transcription always gives the same answer.
  */
 export function evaluateSign(tr: SignTranscription, today: CalDate, user: SignUser = DEFAULT_SIGN_USER, fallbackPrice: number | null = null): EngineResult {
-  const retake = (why: string): EngineResult => ({ status: "retake", rules: [], retake: why, notes: [] });
+  const retake = (why: string): EngineResult => ({ status: "retake", rules: [], retake: why, notes: [], explain: [] });
+
+  // Layer 2: is the reading good enough to use at all?
   if (!tr.readable) return retake(tr.problem?.trim() || RETAKE.unreadable);
   const relevant = tr.plates.filter((p) => p.type !== "betalinfo" && p.type !== "annat");
   if (!relevant.length) return retake(RETAKE.noRule);
@@ -288,65 +410,125 @@ export function evaluateSign(tr: SignTranscription, today: CalDate, user: SignUs
   const groups = groupPlates(tr.plates);
   if (groups === "orphan") return retake(RETAKE.partial);
   if (!tr.complete) return retake(RETAKE.partial);
+  if (!groups.some((g) => g.main !== "zon_slut")) return retake(RETAKE.noRule);
 
+  // Catalogue: a plate we cannot interpret, or a fact the photo cannot show.
+  const missing = missingInfo(groups, today);
+  if (missing) return { status: "missing", rules: [], missing, notes: [], explain: [] };
+
+  // Layer 4: each group, each condition separately.
   const week: Day[] = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((date) => ({ date, wd: weekdayOf(date) as Weekday, cls: signDayType(date) }));
   const rules: Rule[] = [];
   const notes: string[] = [];
+  const explain: string[] = [];
   let reservedFor: SignVehicle[] | undefined;
 
   for (const g of groups) {
+    if (g.main === "zon_slut") {
+      explain.push("Slut på zon: zonens regler gäller inte efter skylten.");
+      continue;
+    }
     for (const p of g.plates) if (p.boende_area) notes.push(`Boende ${p.boende_area.replace(/^boende\s*/i, "")}`.trim());
-    // Times without their own fee/limit (a separate time tavla) apply to the whole group.
-    const groupTimes = g.plates.filter((p) => p.times.length && !p.fee && !p.max_minutes && !p.vehicles.length).flatMap((p) => p.times);
-    const groupPeriod = g.plates.find((p) => p.date_from && p.date_to) ?? { date_from: null, date_to: null };
-    const period = { from: groupPeriod.date_from, to: groupPeriod.date_to };
-    const vehicles = [...new Set(g.plates.flatMap((p) => p.vehicles as SignVehicle[]))];
-    const except = g.plates.some((p) => p.vehicles_except && p.vehicles.length);
+    const periodPlate = g.plates.find((p) => p.date_from && p.date_to);
+    const period: Period = { from: periodPlate?.date_from ?? null, to: periodPlate?.date_to ?? null };
+    // T6: times on a plate with no condition of its own (a bare time plate, or a vehicle plate such as
+    // "[personbil] 22–06") bind the main sign and every condition in the group.
+    const groupTimes = g.plates.filter((p) => p.times.length && !hasCondition(p)).flatMap((p) => p.times);
+    const zone = g.plates[0]!.zone ? " i hela zonen" : "";
 
-    if (g.main === "parkering") {
-      // Reservation: P + vehicle/user symbol. Others may not park there (TrF 3 kap. 53 § första stycket 8).
-      const reserving = vehicles;
-      if (reserving.length && !except && !qualifies(reserving, user)) {
-        const vp = g.plates.filter((p) => p.vehicles.length);
-        // Times on the vehicle tavla limit the reservation, unless they belong to a fee or time limit on the same
-        // tavla ("Lastbil 30 min Avgift 7–19"): then the stricter reading, reserved all the time, is used.
-        const limited = vp.every((p) => p.times.length && !p.fee && !p.max_minutes);
-        const times = limited ? vp.flatMap((p) => p.times) : [];
+    if (g.main === "parkering" || g.main === "taxi" || g.main === "andamalsplats" || g.main === "busshallplats") {
+      if (g.main === "busshallplats") {
+        // E22: parking is forbidden at a bus stop (TrF 3 kap. 53 §); buses and the plates' exemptions aside.
+        const exempt = [...new Set(g.plates.filter((p) => p.vehicles_except).flatMap((p) => p.vehicles as SignVehicle[]))];
+        if (user.vehicle === "buss" || qualifies(exempt, user)) continue;
+        const times = g.plates.flatMap((p) => p.times);
+        for (const w of windows(times, week, period)) rules.push({ kind: "no_parking", note: `Busshållplats${times.length ? " " + whenSv(times) : ""}`, window: w });
+        explain.push(`Busshållplats: du får inte parkera här ${whenOr(times)}${periodSv(period)}.`);
+        continue;
+      }
+      // Who the place is for: vehicle plates (T7/T8/T24, "Lastplats"), the taxi sign itself (E23).
+      const reservingPlates = g.plates.filter((p) => p.vehicles.length && !p.vehicles_except);
+      const reserving = [...new Set([...(g.main === "taxi" ? ["taxi" as SignVehicle] : []), ...reservingPlates.flatMap((p) => p.vehicles as SignVehicle[])])];
+      const qualified = reserving.length > 0 && qualifies(reserving, user);
+      if (!reserving.length || qualified) explain.push(`P: parkering tillåten${zone}${groupTimes.length ? " " + whenSv(groupTimes) : ""}${periodSv(period)}.`);
+      if (reserving.length && !qualified) {
+        // TrF 3 kap. 53 §: a place reserved for a vehicle kind or purpose may not be used by others.
+        // The reservation holds when its own plate's times say, else the group's times, else always.
+        const own = reservingPlates.flatMap((p) => p.times);
+        const times = own.length ? own : groupTimes;
         const note = reservedText(reserving);
         for (const w of windows(times, week, period)) rules.push({ kind: "no_parking", note: times.length ? `${note} ${whenSv(times)}` : note, window: w });
         reservedFor = reserving;
-        continue; // fee and time limits on a spot the user may not use do not matter
+        explain.push(times.length
+          ? `${note} ${whenSv(times)}. Då får du inte stå här, andra tider gäller vanliga regler.`
+          : `${note}. Du får inte stå här.`);
+      } else if (qualified && reserving.includes("laddande_elbil") && !reserving.includes(user.vehicle)) {
+        explain.push("Laddplats: du får stå här bara medan bilen laddar.");
+      } else if (qualified && reserving.includes("lastplats")) {
+        explain.push("Lastplats: bara medan du lastar eller lossar gods.");
+      } else if (qualified) {
+        explain.push(`${reservedText(reserving).replace("Bara för", "Platsen är för")}, och det gäller dig.`);
       }
-      if (except && qualifies(vehicles, user)) {
-        // "P – gäller ej lastbil": an exempted user may not use this P at all. Strict reading: not allowed here.
-        for (const w of windows(groupTimes, week, period)) rules.push({ kind: "no_parking", note: `Gäller inte ${reservedText(vehicles).replace(/^Bara för /, "")}`, window: w });
-        continue;
-      }
-      for (const p of g.plates) {
+      // "Gäller ej …": the exempted vehicles may not use this P.
+      for (const p of g.plates.filter((x) => x.vehicles_except && x.vehicles.length)) {
+        const list = p.vehicles as SignVehicle[];
+        if (!qualifies(list, user)) continue;
         const times = p.times.length ? p.times : groupTimes;
-        if (p.fee) for (const w of windows(times, week, period)) rules.push({ kind: "paid", zoneCode: "Avgift", pricePerHourSek: p.price_per_hour ?? fallbackPrice ?? 0, window: w });
-        if (p.max_minutes && p.max_minutes > 0) for (const w of windows(times, week, period)) rules.push({ kind: "max_duration", minutes: p.max_minutes, window: w });
+        const what = reservedText(list).replace(/^Bara för /, "");
+        for (const w of windows(times, week, period)) rules.push({ kind: "no_parking", note: `Gäller inte ${what}`, window: w });
+        explain.push(`"${p.text}": parkeringen gäller inte ${what}.`);
+      }
+      // Fee, time limit, disc: on every plate that concerns the user (a reserved plate's conditions only
+      // for the vehicles it reserves for). Each plate's own times, else the group's (T6).
+      for (const p of g.plates) {
+        if (reservingPlates.includes(p) && !qualified) continue;
+        if (p.vehicles_except) continue;
+        const times = p.times.length ? p.times : groupTimes;
+        if (p.fee) {
+          for (const w of windows(times, week, period)) rules.push({ kind: "paid", zoneCode: "Avgift", pricePerHourSek: p.price_per_hour ?? fallbackPrice ?? 0, window: w });
+          explain.push(`Avgift ${whenOr(times)}${periodSv(period)}.`);
+        }
+        if (p.max_minutes && p.max_minutes > 0) {
+          for (const w of windows(times, week, period)) rules.push({ kind: "max_duration", minutes: p.max_minutes, window: w });
+          explain.push(`Högst ${p.max_minutes < 60 ? `${p.max_minutes} min` : `${p.max_minutes / 60} tim`} ${whenOr(times)}${p.disc ? ", med P-skiva" : ""}.`);
+        } else if (p.disc) explain.push("P-skiva krävs.");
+        if (p.disc) notes.push("P-skiva krävs");
       }
       continue;
     }
 
-    // Bans: main sign, or a ban symbol on a tavla. Times: on the ban plate itself or a tavla under it.
+    // Bans: C35, C39, C36/C37, or a ban symbol on a plate. Times: every plate in the group.
     const stop = g.main === "stoppforbud" || g.main === "ban_tavla_s";
     const ownTimes = g.plates.flatMap((p) => p.times);
-    // A ban limited to vehicles ("lastbil") or with exemptions ("gäller ej …").
+    const kind = stop ? "Stoppförbud" : "Parkeringsförbud";
+    if (g.plates.some((p) => textKind(p) === "utanfor_markerad_plats")) {
+      // "Utanför markerad plats": the ban is only outside the painted bays.
+      notes.push("Stå bara i en markerad ruta");
+      explain.push(`${kind} utanför markerade platser. Stå i en markerad ruta.`);
+      continue;
+    }
+    const vehicles = [...new Set(g.plates.flatMap((p) => p.vehicles as SignVehicle[]))];
+    const except = g.plates.some((p) => p.vehicles_except && p.vehicles.length);
     if (vehicles.length) {
       const hit = qualifies(vehicles, user);
-      if (except ? hit : !hit) continue;
+      const what = reservedText(vehicles).replace(/^Bara för /, "");
+      if (except ? hit : !hit) {
+        explain.push(except ? `${kind}, men det gäller inte ${what}. Det gäller dig.` : `${kind} bara för ${what}. Det gäller inte dig.`);
+        continue;
+      }
     }
-    const service = g.plates.some((p) => /städ|service|gatusop|rengör/i.test(p.text));
+    const service = isService(g);
     const parity = g.main === "forbud_udda_datum" ? 1 : g.main === "forbud_jamna_datum" ? 0 : null;
     const onlyDates = parity === null ? undefined : (d: Day) => d.date.d % 2 === parity;
     const label = parity === 1 ? "Parkeringsförbud udda datum" : parity === 0 ? "Parkeringsförbud jämna datum" : stop ? "Stoppförbud" : service ? "Städning" : "Parkeringsförbud";
     const when = whenSv(ownTimes);
     for (const w of windows(ownTimes, week, period, onlyDates))
       rules.push({ kind: service ? "service_day" : "no_parking", note: when ? `${label} ${when}` : label, window: w });
+    explain.push(`${label}${zone} ${whenOr(ownTimes)}${periodSv(period)}${stop ? ": du får inte ens stanna" : ""}.`);
   }
 
-  if (!groups.length) return retake(RETAKE.noRule);
-  return { status: "ok", rules, reservedFor, notes: [...new Set(notes)].slice(0, 2) };
+  return { status: "ok", rules, reservedFor, notes: [...new Set(notes)].slice(0, 2), explain: [...new Set(explain)] };
 }
+
+// Catalogue re-exported here so packages/core/src/index.ts stays unchanged (no merge conflicts with other PRs).
+export * from "./sign-catalog.ts";
