@@ -6,3 +6,6 @@ verify_jwt = true
 
 [functions.car-check]
 verify_jwt = true
+
+[functions.read-permit]
+verify_jwt = true

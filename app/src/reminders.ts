@@ -88,11 +88,11 @@ export async function cancelReminders(ids: string[], _sessionId: string) {
   ]);
 }
 
-async function scheduleOnServer(at: number, title: string, body: string): Promise<string | null> {
+async function scheduleOnServer(at: number, title: string, body: string, extra?: Record<string, string>): Promise<string | null> {
   if (!remoteReady) return null;
   try {
     const { data, error } = await withTimeout(
-      Promise.resolve(supabase!.from("scheduled_pushes").insert({ fire_at: new Date(at).toISOString(), title, body }).select("id").single()),
+      Promise.resolve(supabase!.from("scheduled_pushes").insert({ fire_at: new Date(at).toISOString(), title, body, ...(extra ? { data: extra } : {}) }).select("id").single()),
       6000,
     );
     if (error) throw error;
@@ -104,10 +104,10 @@ async function scheduleOnServer(at: number, title: string, body: string): Promis
 }
 
 /** One reminder at an absolute time (e.g. P-skiva). */
-export async function scheduleAt(at: number, title: string, body: string): Promise<string | null> {
+export async function scheduleAt(at: number, title: string, body: string, data?: Record<string, string>): Promise<string | null> {
   const seconds = Math.round((at - Date.now()) / 1000);
   if (seconds < 1) return null;
-  const server = await scheduleOnServer(at, title, body);
+  const server = await scheduleOnServer(at, title, body, data);
   if (server) return server;
-  return Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds } });
+  return Notifications.scheduleNotificationAsync({ content: { title, body, ...(data ? { data } : {}) }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds } });
 }

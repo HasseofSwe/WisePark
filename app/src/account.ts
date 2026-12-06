@@ -56,11 +56,11 @@ export function accountData(st: AppState): AccountData {
   };
 }
 
-type CarExtra = Record<string, Pick<Car, "vehicle" | "prh" | "boende">>;
+type CarExtra = Record<string, Pick<Car, "vehicle" | "prh" | "boende" | "boendeCode" | "boendePeriod">>;
 /** Vehicle type and permits per car (kept in the settings blob, no database change). */
 function carExtra(cars: Car[]): CarExtra {
   const out: CarExtra = {};
-  for (const c of cars) if (c.vehicle || c.prh || c.boende) out[c.plate] = { vehicle: c.vehicle, prh: c.prh, boende: c.boende };
+  for (const c of cars) if (c.vehicle || c.prh || c.boende) out[c.plate] = { vehicle: c.vehicle, prh: c.prh, boende: c.boende, boendeCode: c.boendeCode, boendePeriod: c.boendePeriod };
   return out;
 }
 

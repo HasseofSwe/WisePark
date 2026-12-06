@@ -81,3 +81,20 @@ export async function checkCar(photo: { uri: string; width?: number; height?: nu
   }
   return callPhotoAi<CarCheckResponse>("car-check", { image, lat: place?.lat, lng: place?.lng, nearby: nearby.map((n) => ({ kind: n.kind, distance_m: n.distanceM })), lang });
 }
+
+export interface PermitReadResponse {
+  read: import("../../packages/core/src/index.ts").PermitRead;
+  /** Reads left this month. */
+  left: number;
+}
+
+/** Screenshot of a boendeparkering purchase -> period, code and plate (the user confirms before saving). */
+export async function readPermit(photo: { uri: string; width?: number; height?: number }, today: string): Promise<PhotoAiResult<PermitReadResponse>> {
+  let image: string;
+  try {
+    image = await prepPhoto(photo.uri, photo.width, photo.height);
+  } catch {
+    return { ok: false, error: "bad_request" };
+  }
+  return callPhotoAi<PermitReadResponse>("read-permit", { image, today });
+}

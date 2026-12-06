@@ -41,6 +41,8 @@ export interface CheckResult {
   rules?: Rule[];
   /** The user's residents' permit (boende) applies here: no hourly fee. */
   boende?: boolean;
+  /** A boende street in the user's area, but the saved period is not paid now. */
+  boendeExpired?: boolean;
   /** The spot is reserved for these and the user may use it (e.g. rörelsehindrade, laddande elbilar). */
   spotFor?: SignVehicle[];
   /** Only spots for other vehicles here (e.g. lorries): the answer is "move". */
@@ -125,6 +127,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
   let rules = ltfRules(seg, stockholmDate(now));
   const boende = boendeApplies(seg.features, seg.rateText, profile);
   if (boende) rules = withBoende(rules);
+  const boendeExpired = !boende && !!profile?.boendeUnpaid && boendeApplies(seg.features, seg.rateText, { boende: profile.boendeUnpaid });
   if (service && !rules.some((r) => r.kind === "service_day")) {
     const same = (service.features ?? []).filter((f) => String(f.properties.STREET_NAME ?? "") === seg.street);
     rules = [...rules, ...ltfServiceRules(same)];
@@ -140,6 +143,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     source: "ltf",
     unclear: seg.unclear ? { what: seg.unclearWhat } : false,
     boende,
+    boendeExpired,
     spotFor: seg.spotFor,
   };
 }

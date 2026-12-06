@@ -84,8 +84,9 @@ export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.n
 }
 
 /** "Boendeparkering Södermalm: ingen timavgift för dig." etc., from the user's car and permits. */
-export function permitNote(chk: { boende?: boolean; spotFor?: string[] } | null | undefined, boendeArea: string | null | undefined, t: TFn): string | null {
+export function permitNote(chk: { boende?: boolean; boendeExpired?: boolean; spotFor?: string[] } | null | undefined, boendeArea: string | null | undefined, t: TFn): string | null {
   if (!chk) return null;
+  if (chk.boendeExpired) return t("boende.expiredNote");
   if (chk.spotFor?.includes("rorelsehindrad")) return t("veh.prhNote");
   if (chk.spotFor?.includes("laddande_elbil")) return t("veh.chargeNote");
   if (chk.boende) return t("veh.boendeNote", { area: boendeArea ?? "" });

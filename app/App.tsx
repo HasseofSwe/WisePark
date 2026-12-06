@@ -4,7 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
-import { addDays, getOperator, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
+import { addDays, boendeReminderPlan, getOperator, stockholmEpoch, stockholmNow, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
@@ -38,6 +38,7 @@ import { checkSpacing } from "./src/spacing";
 import { Spacing } from "./src/screens/Spacing";
 import { Measure } from "./src/screens/Measure";
 import { CarPhoto } from "./src/screens/CarPhoto";
+import { Boende, dayLabel } from "./src/screens/Boende";
 import type { HazardKind } from "../packages/core/src/index.ts";
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
@@ -511,6 +512,9 @@ export default function App() {
         if (d.a && d.b) setAskPlaces([d.a, d.b]);
         setOverlay(null);
         setTab("places");
+      } else if (kind === "boende") {
+        setTab("home");
+        setOverlay("boende");
       } else if (kind === "place-armed" || kind === "place-reminder") {
         readCarPlace().then(setCarPlace);
         setOverlay(null);
@@ -546,6 +550,35 @@ export default function App() {
     })();
     return () => { cancelled = true; };
   }, [loaded, st.notif.seasonal, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Boendeparkering: reminders before each car's paid period runs out.
+  // Re-planned only when a period, the area or the settings change.
+  const boendeKey = JSON.stringify([
+    st.cars.filter((c) => c.boende != null && c.boendePeriod).map((c) => [c.plate, c.boende, c.boendePeriod]),
+    st.notif.boende3, st.notif.boende1, st.notif.boende0, lang,
+  ]);
+  useEffect(() => {
+    if (!loaded || Platform.OS === "web" || latest.current.st.boendeKey === boendeKey) return;
+    let cancelled = false;
+    (async () => {
+      const prev = latest.current.st.boendeNoticeIds ?? [];
+      if (prev.length) await cancelReminders(prev, "boende").catch(() => {});
+      const ids: string[] = [];
+      const n = latest.current.st.notif;
+      const now = stockholmNow(new Date());
+      for (const c of latest.current.st.cars) {
+        if (c.boende == null || !c.boendePeriod?.to) continue;
+        for (const r of boendeReminderPlan(c.boendePeriod, { d3: n.boende3, d1: n.boende1, d0: n.boende0 }, now)) {
+          const title = t(r.kind === "d3" ? "boende.remTitle3" : r.kind === "d1" ? "boende.remTitle1" : "boende.remTitle0");
+          const body = t("boende.remBody", { plate: c.plate.replace(/^([A-Z]{3})(.+)$/, "$1 $2"), area: c.boende || "", date: dayLabel(c.boendePeriod.to, lang) });
+          const id = await scheduleAt(stockholmEpoch(r.date, r.hour * 60), title, body, { kind: "boende" }).catch(() => null);
+          if (id) ids.push(id);
+        }
+      }
+      if (!cancelled) update({ boendeNoticeIds: ids, boendeKey });
+    })();
+    return () => { cancelled = true; };
+  }, [loaded, boendeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- places ----
   const fixNow = useCallback(async () => {
@@ -670,6 +703,7 @@ export default function App() {
     : overlay === "spacing" ? <Spacing ctl={ctl} />
     : overlay === "measure" ? <Measure ctl={ctl} />
     : overlay === "carphoto" ? <CarPhoto ctl={ctl} />
+    : overlay === "boende" ? <Boende ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
     : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />

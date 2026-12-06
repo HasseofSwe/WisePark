@@ -136,6 +136,15 @@ export function Account({ ctl }: { ctl: Ctl }) {
             {editCar === c.plate && (
               <View style={{ paddingBottom: 12 }}>
                 <VehicleForm value={c} onChange={(v) => setCar(c.plate, { ...v, boende: v.boende === "" ? "" : v.boende })} />
+                {c.boende != null && (
+                  <Row onPress={() => ctl.go("boende")}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={T.b}>{t("boende.title")}</Text>
+                      <Text style={T.mut}>{t("boende.setup")}</Text>
+                    </View>
+                    <Text style={T.mut}>›</Text>
+                  </Row>
+                )}
                 {st.selectedPlate !== c.plate && (
                   <Text style={[T.small, { color: C.red, marginTop: 10 }]} onPress={() => { ctl.update({ cars: st.cars.filter((x) => x.plate !== c.plate) }); setEditCar(null); }}>{t("places.remove")}</Text>
                 )}
