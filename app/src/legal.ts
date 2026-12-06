@@ -8,7 +8,7 @@ import type { Lang } from "./i18n";
 /** Who is responsible for the data (personuppgiftsansvarig). */
 export const COMPANY = "Kashei AB";
 /** Contact address shown in the texts; null = only the in-app form. */
-export const SUPPORT_EMAIL: string | null = null;
+export const SUPPORT_EMAIL: string | null = "kontakt@wisepark.se";
 export const LEGAL_UPDATED = "2026-12-06";
 
 export type LegalDoc = { title: string; sections: { h: string; p: string[] }[] };

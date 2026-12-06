@@ -3,7 +3,8 @@ import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { appVersion, sendFeedback, type FeedbackKind } from "../about";
 import { BACKEND } from "../api";
-import { legalDoc, LEGAL_UPDATED } from "../legal";
+import { legalDoc, LEGAL_UPDATED, SUPPORT_EMAIL } from "../legal";
+import { Linking } from "react-native";
 import { useT, type Key } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Btn, C, Card, LinkBtn, Row, Screen, Segmented, T, TopBar } from "../ui/kit";
@@ -48,7 +49,8 @@ export function About({ ctl }: { ctl: Ctl }) {
     <Screen top={<TopBar title={t("about.title")} onBack={back} />}>
       <Card>
         {BACKEND && row("about.feedback", () => setView("feedback"), t("about.feedbackSub"), true)}
-        {row("about.privacy", () => setView("privacy"), undefined, !BACKEND)}
+        {SUPPORT_EMAIL && row("about.mail", () => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=WisePark%20${encodeURIComponent(appVersion())}`).catch(() => {}), SUPPORT_EMAIL, !BACKEND)}
+        {row("about.privacy", () => setView("privacy"), undefined, !BACKEND && !SUPPORT_EMAIL)}
         {row("about.terms", () => setView("terms"))}
         {row("about.intro", () => ctl.update({ onboarded: false }), t("about.introSub"))}
       </Card>
@@ -115,6 +117,7 @@ function Feedback({ onBack, email }: { onBack: () => void; email: string | null 
           <Text style={[T.small, { marginTop: 12 }]}>{t("fb.replyTo")}</Text>
           <TextInput accessibilityLabel={t("fb.replyTo")} style={[inputStyle.input, { marginTop: 4 }]} placeholderTextColor={PLACEHOLDER} placeholder={t("account.emailPlaceholder")} keyboardType="email-address" autoCapitalize="none" value={reply} onChangeText={setReply} />
           <Text style={[T.small, { marginTop: 6 }]}>{t("fb.privacy")}</Text>
+          {SUPPORT_EMAIL && <Text style={[T.small, { marginTop: 4 }]}>{t("fb.orMail", { email: SUPPORT_EMAIL })}</Text>}
           {note && <Text style={[T.body, { color: C.red, marginTop: 8 }]}>{note}</Text>}
           {state === "error" && <Text style={[T.body, { color: C.red, marginTop: 8 }]}>{t("fb.failed")}</Text>}
           <Btn label={state === "sending" ? t("fb.sending") : t("fb.send")} variant="yellow" onPress={send} disabled={state === "sending"} />
