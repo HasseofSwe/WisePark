@@ -683,7 +683,7 @@ export default function App() {
 
   const langValue = useMemo(() => ({ lang, t, setLang: (l: Lang) => setLangState(l) }), [lang, t]);
 
-  if (!loaded || intro) return <Intro />;
+  if (!loaded || intro) return <Intro onSkip={loaded ? () => setIntro(false) : undefined} />;
 
   if (!st.onboarded)
     return (
