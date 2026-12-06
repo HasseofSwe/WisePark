@@ -54,7 +54,8 @@ export function Account({ ctl }: { ctl: Ctl }) {
       } else {
         const e = await verifyEmailCode(addr, code.replace(/\s/g, ""), mode);
         // Existing account (e.g. new phone): bring its cars, places and history here.
-        const remote = mode === "login" ? await pullAccount().catch(() => null) : null;
+        // Always fetch: even a "link" sign-in may land on an account that already has data.
+        const remote = await pullAccount().catch(() => null);
         const patch = remote ? mergedState(ctl.st, remote) : {};
         ctl.update({ email: e, ...patch });
         if (patch.lang) setLang(patch.lang);
@@ -63,7 +64,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
         setEmailMode(false);
         setCodeSent(false);
         setCode("");
-        setOkNote(remote ? t("account.restored") : null);
+        setOkNote(remote && remote.places.length + remote.cars.length + remote.history.length > 0 ? t("account.restored") : null);
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
