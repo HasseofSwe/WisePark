@@ -11,6 +11,7 @@ import { PLACEHOLDER, s as inputStyle } from "./styles";
 import { VehicleForm, vehicleSummary } from "../ui/VehicleForm";
 import type { Car } from "../store";
 import { shareMyData } from "../export-data";
+import { ChangeEmail } from "../ui/ChangeEmail";
 
 export function Account({ ctl }: { ctl: Ctl }) {
   const { t, lang, setLang } = useT();
@@ -28,6 +29,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
   const [note, setNote] = useState<string | null>(null);
   const [okNote, setOkNote] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [changingEmail, setChangingEmail] = useState(false);
   const loc = lang === "sv" ? "sv-SE" : "en-GB";
 
   function addCar() {
@@ -111,7 +113,14 @@ export function Account({ ctl }: { ctl: Ctl }) {
             <Text style={[T.body, { flex: 1 }]}>{t("account.loggedIn", { email: st.email })}</Text>
           </Row>
           <Text style={[T.small, { marginTop: 6 }]}>{t("account.loggedInHint")}</Text>
-          <Btn label={t("account.logout")} variant="grey" onPress={logout} />
+          {changingEmail ? (
+            <ChangeEmail current={st.email} onCancel={() => setChangingEmail(false)} onDone={(e) => { ctl.update({ email: e }); setChangingEmail(false); setOkNote(t("email.changed", { email: e })); }} />
+          ) : (
+            <>
+              <Btn label={t("account.logout")} variant="grey" onPress={logout} />
+              <LinkBtn label={t("email.change")} onPress={() => { setOkNote(null); setChangingEmail(true); }} />
+            </>
+          )}
         </Card>
       ) : (
         <Card>

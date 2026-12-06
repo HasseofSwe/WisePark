@@ -42,6 +42,14 @@ export const basicsSv = {
   "crash.title": "Något gick fel",
   "crash.body": "Vi har sparat felet så att vi kan rätta det. Dina bilar, platser och parkeringar finns kvar.",
   "crash.retry": "Försök igen",
+  "email.change": "Byt e-postadress",
+  "email.newLabel": "Ny e-postadress",
+  "email.codeFrom": "Kod från mejlet till {email}",
+  "email.confirm": "Bekräfta",
+  "email.same": "Det är redan din e-postadress.",
+  "email.taken": "Den adressen används redan av ett annat konto.",
+  "email.needOther": "Nästan klart! Skriv nu koden från mejlet till {email}.",
+  "email.changed": "Klart! Du loggar nu in med {email}.",
 };
 
 export const basicsEn: typeof basicsSv = {
@@ -87,4 +95,12 @@ export const basicsEn: typeof basicsSv = {
   "crash.title": "Something went wrong",
   "crash.body": "We have saved the error so we can fix it. Your cars, places and parkings are still here.",
   "crash.retry": "Try again",
+  "email.change": "Change email address",
+  "email.newLabel": "New email address",
+  "email.codeFrom": "Code from the email to {email}",
+  "email.confirm": "Confirm",
+  "email.same": "That is already your email address.",
+  "email.taken": "That address is already used by another account.",
+  "email.needOther": "Almost done! Now enter the code from the email to {email}.",
+  "email.changed": "Done! You now sign in with {email}.",
 };
