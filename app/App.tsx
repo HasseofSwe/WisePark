@@ -145,14 +145,14 @@ export default function App() {
       if (r.error || !r.email) return setError(latest.current.t("account.linkFailed"));
       // Always fetch: the account may already hold places etc. (e.g. after a reinstall).
       const remote = await pullAccount().catch(() => null);
-      setSt((cur) => ({ ...cur, email: r.email, ...(remote ? mergedState(cur, remote) : {}) }));
+      setSt((cur) => ({ ...cur, email: r.email, ...(remote ? mergedState(cur, remote) : {}), ...(r.reset ? { askNewPassword: true } : {}) }));
       const remoteLang = remote?.settings?.lang;
       if (remoteLang === "sv" || remoteLang === "en") setLangState(remoteLang);
       resetRemotePush();
       registerRemotePush().catch(() => {});
       setTab("account");
       const hadData = !!remote && (remote.places.length + remote.cars.length + remote.history.length) > 0;
-      setMessage(latest.current.t(hadData ? "account.restored" : "account.linked", { email: r.email }));
+      setMessage(latest.current.t(r.reset ? "pw.resetLink" : hadData ? "account.restored" : "account.linked", { email: r.email }));
     };
     Linking.getInitialURL().then(onUrl);
     const sub = Linking.addEventListener("url", (e) => onUrl(e.url));

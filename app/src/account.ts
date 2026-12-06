@@ -77,6 +77,8 @@ export const syncKey = (st: AppState) => JSON.stringify(accountData(st));
 
 const inList = (xs: string[]) => `(${xs.map((x) => `"${x.replace(/"/g, "")}"`).join(",")})`;
 let lastPushed = "";
+/** After a sign-in: push everything again to the (maybe new) user. */
+export const resetSyncMark = () => { lastPushed = ""; };
 /**
  * The user the phone's data was last saved to or fetched from in this run.
  * If the signed-in user changes without a fetch (e.g. a save fires right
@@ -248,7 +250,7 @@ export async function verifyEmailCode(email: string, token: string, mode: EmailM
  * Returns the signed-in email, and whether it is another user than before
  * (an existing account: its data should be merged in). Null if not an auth link.
  */
-export async function handleAuthLink(url: string): Promise<{ email: string | null; switched: boolean; error?: string } | null> {
+export async function handleAuthLink(url: string): Promise<{ email: string | null; switched: boolean; error?: string; reset?: boolean } | null> {
   if (!BACKEND || !url.startsWith(AUTH_REDIRECT)) return null;
   const params = new URLSearchParams([url.split("?")[1]?.split("#")[0], url.split("#")[1]].filter(Boolean).join("&"));
   const error = params.get("error_description") ?? params.get("error");
@@ -264,7 +266,9 @@ export async function handleAuthLink(url: string): Promise<{ email: string | nul
   await supabase!.auth.refreshSession().catch(() => null);
   const { data } = await supabase!.auth.getUser();
   lastPushed = "";
-  return { email: data.user?.email ?? null, switched: !!before && !!data.user && data.user.id !== before };
+  // Link from "Återställ lösenord": signed in, now a new password must be chosen.
+  const reset = params.get("type") === "recovery" || params.get("reset") === "1";
+  return { email: data.user?.email ?? null, switched: !!before && !!data.user && data.user.id !== before, reset };
 }
 
 /** Sign out. The phone keeps its data and continues as a new anonymous user. */
