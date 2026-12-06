@@ -529,3 +529,6 @@ export function evaluateSign(tr: SignTranscription, today: CalDate, user: SignUs
 
   return { status: "ok", rules, reservedFor, notes: [...new Set(notes)].slice(0, 2), explain: [...new Set(explain)] };
 }
+
+// Catalogue re-exported here so packages/core/src/index.ts stays unchanged (no merge conflicts with other PRs).
+export * from "./sign-catalog.ts";
