@@ -1,6 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 import { Pressable, useWindowDimensions } from "react-native";
-import { Swipe } from "./Swipe";
+import { Swipe, SwipeCard } from "./Swipe";
 import { C } from "./kit";
 import { StackedLogo } from "./Logo";
 
@@ -12,7 +12,9 @@ export function Intro({ onSkip }: { onSkip?: () => void }) {
     <Swipe onNext={onSkip} onBack={onSkip}>
       <Pressable onPress={onSkip} style={{ flex: 1, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" }} accessibilityLabel="WisePark">
         <StatusBar style="light" />
-        <StackedLogo width={w} />
+        <SwipeCard>
+          <StackedLogo width={w} />
+        </SwipeCard>
       </Pressable>
     </Swipe>
   );
