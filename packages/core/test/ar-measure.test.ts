@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AR_MAX_REACH_M, measuredGround, pickArAim, type ArHit } from "../src/index.ts";
+import { AR_MAX_REACH_M, arLimit, arMarginM, arVerdict, measuredGround, pickArAim, type ArHit } from "../src/index.ts";
 
 const cam: [number, number, number] = [0, 1.4, 0];
 const hit = (type: string, x: number, y: number, z: number): ArHit => ({ type, position: [x, y, z] });
@@ -51,5 +51,33 @@ describe("AR ground distance", () => {
   });
   it("flags impossible results", () => {
     expect(measuredGround([0, 0, 0], [70, 0, 0], 10).plausible).toBe(false);
+  });
+});
+
+describe("AR limit per object and side (TrF 3:53, 3:54)", () => {
+  it("crossing only counts in front of the car", () => {
+    expect(arLimit("crossing", "ahead")).toBe(10);
+    expect(arLimit("crossing", "behind")).toBeNull();
+  });
+  it("junction 10 m both ways", () => {
+    expect(arLimit("junction", "ahead")).toBe(10);
+    expect(arLimit("junction", "behind")).toBe(10);
+  });
+  it("bus stop sign: 20 m before, 5 m after", () => {
+    expect(arLimit("bus_stop", "ahead")).toBe(20);
+    expect(arLimit("bus_stop", "behind")).toBe(5);
+  });
+  it("margin is 1 m + 5 % of the limit", () => {
+    expect(arMarginM(10)).toBe(1.5);
+    expect(arMarginM(20)).toBe(2);
+    expect(arMarginM(5)).toBe(1.3);
+  });
+  it("verdicts: too close, near limit, clear (never a green yes)", () => {
+    expect(arVerdict(8, 10)).toEqual({ verdict: "too_close", marginM: 1.5, missingM: 2 });
+    expect(arVerdict(9, 10).verdict).toBe("near_limit");
+    expect(arVerdict(10.4, 10).verdict).toBe("near_limit");
+    expect(arVerdict(11.6, 10).verdict).toBe("clear");
+    expect(arVerdict(3, 5).verdict).toBe("too_close");
+    expect(arVerdict(19, 20).verdict).toBe("near_limit");
   });
 });

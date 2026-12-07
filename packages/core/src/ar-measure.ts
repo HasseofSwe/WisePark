@@ -57,3 +57,42 @@ export function measuredGround(a: ArPoint, b: ArPoint, limitM: number): { distan
     plausible: Number.isFinite(d) && distanceM <= AR_MAX_DISTANCE_M,
   };
 }
+
+// ---- What to measure, and what the measurement means ----
+
+/** The kinds the camera meter measures. */
+export type ArKind = "crossing" | "junction" | "bus_stop";
+/** Where the crossing / junction / bus stop sign is, seen from the parked car (the car faces the driving direction). */
+export type ArSide = "ahead" | "behind";
+
+/**
+ * The legal minimum for this kind and side (Trafikförordningen 1998:1276, 3 kap.):
+ * - crossing (53 § 1): 10 m BEFORE the crossing only. Behind the car (the car stands after it): no distance rule,
+ *   the car may only not stand on it. -> null.
+ * - junction (53 § 2): 10 m from the crossing carriageway's nearest edge, on both sides.
+ * - bus stop (54 §): 20 m before the stop sign, 5 m after it.
+ */
+export function arLimit(kind: ArKind, side: ArSide): number | null {
+  if (kind === "crossing") return side === "ahead" ? 10 : null;
+  if (kind === "junction") return 10;
+  return side === "ahead" ? 20 : 5;
+}
+
+/** Margin of a camera measurement near the limit: 1 m plus 5 % of the limit. Inside it the app cannot tell. */
+export function arMarginM(limitM: number): number {
+  return Math.round((1 + 0.05 * limitM) * 10) / 10;
+}
+
+/**
+ * too_close: clearly under the limit (red). near_limit: within the margin either side (yellow, check with a tape).
+ * clear: over the limit by more than the margin (blue information, never a green "the car stands right":
+ * only this one distance was measured).
+ */
+export type ArVerdict = "too_close" | "near_limit" | "clear";
+
+export function arVerdict(distanceM: number, limitM: number): { verdict: ArVerdict; marginM: number; missingM: number } {
+  const marginM = arMarginM(limitM);
+  const missingM = Math.max(0, Math.round((limitM - distanceM) * 10) / 10);
+  const verdict: ArVerdict = distanceM < limitM - marginM ? "too_close" : distanceM < limitM + marginM ? "near_limit" : "clear";
+  return { verdict, marginM, missingM };
+}

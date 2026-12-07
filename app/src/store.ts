@@ -3,7 +3,7 @@
  * this is what gets synced to the account.
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { boendePaidOn, pruneHistory, stockholmDate, type BoendePeriod, type HistoryDetails, type LatLng, type PlaceRule, type Rule, type SessionStatus, type VehicleKind, type VehicleProfile } from "../../packages/core/src/index.ts";
+import { boendePaidOn, boendeState, pruneHistory, stockholmDate, type BoendePeriod, type HistoryDetails, type LatLng, type PlaceRule, type Rule, type SessionStatus, type VehicleKind, type VehicleProfile } from "../../packages/core/src/index.ts";
 import type { Lang } from "./i18n";
 
 export interface Car {
@@ -26,10 +26,13 @@ export function currentCar(st: Pick<AppState, "cars" | "selectedPlate">): Car | 
   return st.cars.find((c) => c.plate === st.selectedPlate) ?? st.cars[0] ?? null;
 }
 export type VehicleInfo = Pick<Car, "vehicle" | "prh" | "boende"> & Partial<Pick<Car, "boendePeriod">>;
-/** A saved boende period that has run out (or not started) does not count: the fee applies. */
+/** Boende counts only with a subscription or a saved period covering today. Expired, not started or not saved: the fee applies. */
 export function carProfile(c: VehicleInfo | null | undefined, now = new Date()): VehicleProfile {
-  const paid = boendePaidOn(c?.boendePeriod, stockholmDate(now));
-  return { vehicle: c?.vehicle ?? "personbil", prh: !!c?.prh, boende: paid ? c?.boende || null : null, boendeUnpaid: paid ? null : c?.boende || null };
+  const today = stockholmDate(now);
+  const paid = boendePaidOn(c?.boendePeriod, today);
+  const noPeriod = !paid && boendeState(c?.boendePeriod, today).kind === "none";
+  const area = c?.boende || null;
+  return { vehicle: c?.vehicle ?? "personbil", prh: !!c?.prh, boende: paid ? area : null, boendeUnpaid: paid || noPeriod ? null : area, boendeNoPeriod: noPeriod ? area : null };
 }
 /** Vehicle type and permits for the answer: the chosen car, or what the intro asked if no car is saved. */
 export function userProfile(st: Pick<AppState, "cars" | "selectedPlate" | "vehicleDefault">): VehicleProfile {

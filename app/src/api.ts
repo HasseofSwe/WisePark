@@ -43,6 +43,8 @@ export interface CheckResult {
   boende?: boolean;
   /** A boende street in the user's area, but the saved period is not paid now. */
   boendeExpired?: boolean;
+  /** A boende street in the user's area, but no period is saved: the fee is shown until it is. */
+  boendeNoPeriod?: boolean;
   /** The spot is reserved for these and the user may use it (e.g. rörelsehindrade, laddande elbilar). */
   spotFor?: SignVehicle[];
   /** Only spots for other vehicles here (e.g. lorries): the answer is "move". */
@@ -186,6 +188,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
   const boende = boendeApplies(seg.features, seg.rateText, profile);
   if (boende) rules = withBoende(rules);
   const boendeExpired = !boende && !!profile?.boendeUnpaid && boendeApplies(seg.features, seg.rateText, { boende: profile.boendeUnpaid });
+  const boendeNoPeriod = !boende && !!profile?.boendeNoPeriod && boendeApplies(seg.features, seg.rateText, { boende: profile.boendeNoPeriod });
   if (svcData && !rules.some((r) => r.kind === "service_day")) {
     const same = (svcData.features ?? []).filter((f) => String(f.properties.STREET_NAME ?? "") === seg.street);
     rules = [...rules, ...ltfServiceRules(same)];
@@ -202,6 +205,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     unclear: seg.unclear ? { what: seg.unclearWhat } : false,
     boende,
     boendeExpired,
+    boendeNoPeriod,
     spotFor: seg.spotFor,
   };
 }

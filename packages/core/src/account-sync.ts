@@ -22,7 +22,7 @@ export interface HistoryDetails {
   /** GPS accuracy in metres when parking. */
   accuracy?: number;
   /** What the app answered when parking started. */
-  answer?: { tone: "ok" | "warn" | "no"; label: string; big: string; sub: string };
+  answer?: { tone: "ok" | "warn" | "no" | "info"; label: string; big: string; sub: string };
   proofId?: string;
 }
 export interface SyncSettings {

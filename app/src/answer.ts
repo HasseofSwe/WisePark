@@ -6,7 +6,7 @@ import type { Assessment } from "../../packages/core/src/index.ts";
 import { reasonText, type Key, type Lang } from "./i18n";
 
 type TFn = (k: Key, v?: Record<string, string | number>) => string;
-export type Tone = "ok" | "warn" | "no";
+export type Tone = "ok" | "warn" | "no" | "info";
 
 export interface Answer {
   tone: Tone;
@@ -72,9 +72,11 @@ export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.n
     : a.paidNow ? (paidUntil != null ? t("ans.feeUntilBig", { time: at(paidUntil) }) : t("ans.noLimit"))
     : nextPaid != null ? t("ans.freeUntilBig", { time: at(nextPaid) })
     : t("ans.freeNoLimit");
+  // General rules (no local rules in the city's data) are yellow: the data has no bans, so a sign may still forbid parking.
+  const general = !!u && typeof u === "object" && !!u.general;
   return {
-    tone: soon || (u && !(typeof u === "object" && u.general)) ? "warn" : "ok",
-    label: t("ans.may"),
+    tone: soon || u ? "warn" : "ok",
+    label: general ? t("ans.checkSign") : t("ans.may"),
     big,
     sub,
     map: a.paidNow
@@ -84,9 +86,10 @@ export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.n
 }
 
 /** "Boendeparkering Södermalm: ingen timavgift för dig." etc., from the user's car and permits. */
-export function permitNote(chk: { boende?: boolean; boendeExpired?: boolean; spotFor?: string[] } | null | undefined, boendeArea: string | null | undefined, t: TFn): string | null {
+export function permitNote(chk: { boende?: boolean; boendeExpired?: boolean; boendeNoPeriod?: boolean; spotFor?: string[] } | null | undefined, boendeArea: string | null | undefined, t: TFn): string | null {
   if (!chk) return null;
   if (chk.boendeExpired) return t("boende.expiredNote");
+  if (chk.boendeNoPeriod) return t("boende.noPeriodNote");
   if (chk.spotFor?.includes("rorelsehindrad")) return t("veh.prhNote");
   if (chk.spotFor?.includes("laddande_elbil")) return t("veh.chargeNote");
   if (chk.boende) return t("veh.boendeNote", { area: boendeArea ?? "" });

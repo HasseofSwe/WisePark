@@ -50,13 +50,23 @@ const LIMIT: Partial<Record<CarItemKind, number>> = {
   bus_stop: SPACING_RULES.bus_stop.limitM,
 };
 
+/**
+ * ok = nothing wrong in the photo (shown as information, never as "the car stands right").
+ * move = something is wrong. unsure = check yourself (incl. photo and map disagree, or too close to a limit).
+ */
 export type CarVerdict = "ok" | "move" | "unsure" | "unreadable";
+
+/** A photo estimate is off by 1–2 m: this close over the limit is not enough to say it is fine. */
+export const PHOTO_MARGIN_M = 2;
+
+/** The map's distances (OpenStreetMap), compared with the photo. */
+export interface MapDistance { kind: string; distanceM: number }
 
 /**
  * The app decides the verdict itself from the items, so a distance under the
  * legal limit is always "move", whatever the model's wording.
  */
-export function carVerdict(c: CarCheck): { verdict: CarVerdict; worst: CarCheck["items"][number] | null } {
+export function carVerdict(c: CarCheck, map: MapDistance[] = []): { verdict: CarVerdict; worst: CarCheck["items"][number] | null; conflict?: { kind: CarItemKind; mapM: number; photoM: number | null } } {
   if (!c.readable) return { verdict: "unreadable", worst: null };
   const tooClose = (i: CarCheck["items"][number]) => {
     const lim = LIMIT[i.kind];
@@ -66,8 +76,21 @@ export function carVerdict(c: CarCheck): { verdict: CarVerdict; worst: CarCheck[
   const problem = items.filter((i) => i.status === "problem")
     .sort((a, b) => (a.estimate_m ?? 0) / (LIMIT[a.kind] ?? 1) - (b.estimate_m ?? 0) / (LIMIT[b.kind] ?? 1))[0];
   if (problem) return { verdict: "move", worst: problem };
+  // The map says something is within its limit, but the photo saw no problem: the sources disagree.
+  for (const m of map) {
+    const lim = LIMIT[m.kind as CarItemKind];
+    if (lim === undefined || m.distanceM >= lim) continue;
+    const item = items.find((i) => i.kind === m.kind) ?? null;
+    return { verdict: "unsure", worst: item, conflict: { kind: m.kind as CarItemKind, mapM: m.distanceM, photoM: item?.estimate_m ?? null } };
+  }
   const unsure = items.find((i) => i.status === "unsure");
   if (unsure) return { verdict: "unsure", worst: unsure };
+  // Just over the limit in a photo is not enough.
+  const close = items.find((i) => {
+    const lim = LIMIT[i.kind];
+    return lim !== undefined && i.estimate_m !== null && i.status !== "not_seen" && i.estimate_m < lim + PHOTO_MARGIN_M;
+  });
+  if (close) return { verdict: "unsure", worst: close };
   return { verdict: "ok", worst: null };
 }
 
