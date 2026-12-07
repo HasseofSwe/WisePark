@@ -91,18 +91,13 @@ export function Account({ ctl }: { ctl: Ctl }) {
 
   /** Signed in (code or password): bring the account's data here and start saving to it. */
   async function afterSignIn(e: string, hasPassword: boolean) {
-    // Existing account (e.g. new phone): bring its cars, places and history here.
-    // Always fetch: even a "link" sign-in may land on an account that already has data.
-    const remote = await pullAccount().catch(() => null);
-    const patch = remote ? mergedState(ctl.st, remote) : {};
-    ctl.update({ email: e, ...patch, ...(hasPassword ? { hasPassword: true } : {}), askNewPassword: false });
-    if (patch.lang) setLang(patch.lang);
-    resetRemotePush();
-    registerRemotePush().catch(() => {});
+    // Logged in at once; the account's cars, places and history (e.g. from another phone) are fetched
+    // and merged in the background. Always fetch: even a "link" sign-in may land on an account that already has data.
+    ctl.signedIn(e, { ...(hasPassword ? { hasPassword: true } : {}), askNewPassword: false }, (hadData) => setOkNote(hadData ? t("account.restored") : null));
     setEmailMode(false);
     setCodeSent(false);
     setCode("");
-    setOkNote(remote && remote.places.length + remote.cars.length + remote.history.length > 0 ? t("account.restored") : null);
+    setOkNote(null);
   }
 
   async function logout() {

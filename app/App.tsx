@@ -4,6 +4,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { pruneHistory, addDays, boendeReminderPlan, getOperator, stockholmEpoch, stockholmNow, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
@@ -51,11 +52,35 @@ const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) =
   return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
 });
 
+/** The last good GPS fix and when it came. */
+let lastFix: { fix: Fix; at: number } | null = null;
+/** A fix this fresh and precise is used again instead of waiting for the GPS (e.g. "Jag har parkerat" right after the start screen). */
+const REUSE_FIX_MS = 20_000;
+const REUSE_FIX_ACC = 25;
+/** Where the map starts before any GPS: the last place we knew (saved between starts). */
+const LAST_POS_KEY = "wp.lastPos";
+
 async function currentFix(ask: boolean): Promise<Fix | "denied"> {
   const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
   if (!perm.granted) return "denied";
+  if (lastFix && Date.now() - lastFix.at < REUSE_FIX_MS && lastFix.fix.accuracy <= REUSE_FIX_ACC) return lastFix.fix;
   const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-  return { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? 50 };
+  const fix = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? 50 };
+  lastFix = { fix, at: Date.now() };
+  AsyncStorage.setItem(LAST_POS_KEY, JSON.stringify({ lat: fix.lat, lng: fix.lng })).catch(() => {});
+  return fix;
+}
+
+/** The phone's last known position, instantly (no GPS wait), if it is recent. Only for showing the map. */
+async function quickFix(): Promise<Fix | null> {
+  try {
+    const perm = await Location.getForegroundPermissionsAsync();
+    if (!perm.granted) return null;
+    const pos = await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 });
+    return pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? 100 } : null;
+  } catch {
+    return null;
+  }
 }
 
 export default function App() {
@@ -70,16 +95,21 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("home");
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  // The brand screen is shown on the very first start only; after that the map comes straight away.
   const [intro, setIntro] = useState(true);
   useEffect(() => {
+    if (!loaded) return;
+    if (st.onboarded) return setIntro(false);
     const id = setTimeout(() => setIntro(false), 1400);
     return () => clearTimeout(id);
-  }, []);
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [here, setHere] = useState<Ctl["here"]>(null);
   const [hereStatus, setHereStatus] = useState<Ctl["hereStatus"]>("idle");
+  /** Where to show the map before the rules are in (last known position). */
+  const [mapPos, setMapPos] = useState<Ctl["mapPos"]>(null);
   const [parkCheck, setParkCheck] = useState<Ctl["parkCheck"]>(null);
   const parkCheckRef = useRef<Ctl["parkCheck"]>(null);
   parkCheckRef.current = parkCheck;
@@ -109,6 +139,10 @@ export default function App() {
   // ---- load / save ----
   useEffect(() => {
     if (Platform.OS === "web") setupPwa();
+    AsyncStorage.getItem(LAST_POS_KEY).then((v) => {
+      const p = v ? JSON.parse(v) : null;
+      if (p && typeof p.lat === "number") setMapPos((cur) => cur ?? p);
+    }).catch(() => {});
     loadState().then((s) => {
       setSt(s);
       if (s.lang) setLangState(s.lang);
@@ -143,16 +177,11 @@ export default function App() {
       const r = await handleAuthLink(url).catch((e) => ({ email: null, switched: false, error: String(e) }));
       if (!r) return;
       if (r.error || !r.email) return setError(latest.current.t("account.linkFailed"));
-      // Always fetch: the account may already hold places etc. (e.g. after a reinstall).
-      const remote = await pullAccount().catch(() => null);
-      setSt((cur) => ({ ...cur, email: r.email, ...(remote ? mergedState(cur, remote) : {}), ...(r.reset ? { askNewPassword: true } : {}) }));
-      const remoteLang = remote?.settings?.lang;
-      if (remoteLang === "sv" || remoteLang === "en") setLangState(remoteLang);
-      resetRemotePush();
-      registerRemotePush().catch(() => {});
+      const email = r.email;
       setTab("account");
-      const hadData = !!remote && (remote.places.length + remote.cars.length + remote.history.length) > 0;
-      setMessage(latest.current.t(r.reset ? "pw.resetLink" : hadData ? "account.restored" : "account.linked", { email: r.email }));
+      // Always fetch: the account may already hold places etc. (e.g. after a reinstall).
+      signedIn(email, r.reset ? { askNewPassword: true } : {}, (hadData) =>
+        setMessage(latest.current.t(r.reset ? "pw.resetLink" : hadData ? "account.restored" : "account.linked", { email })));
     };
     Linking.getInitialURL().then(onUrl);
     const sub = Linking.addEventListener("url", (e) => onUrl(e.url));
@@ -168,6 +197,26 @@ export default function App() {
       .catch((e) => console.warn("[account] fetch on start failed", e))
       .finally(() => setPulled(true));
   }, [loaded]);
+  /**
+   * Signed in (password, code or email link): show it at once. The account's
+   * own data is fetched in the background and merged when it arrives; nothing
+   * is saved to the account before that, so the phone can't overwrite it.
+   */
+  const signedIn = useCallback((email: string, patch: Partial<AppState>, after?: (hadData: boolean) => void) => {
+    setPulled(false);
+    setSt((cur) => ({ ...cur, email, ...patch }));
+    resetRemotePush();
+    registerRemotePush().catch(() => {});
+    pullAccount().catch(() => null).then((remote) => {
+      if (remote) {
+        setSt((cur) => ({ ...cur, ...mergedState(cur, remote) }));
+        const remoteLang = remote.settings?.lang;
+        if (remoteLang === "sv" || remoteLang === "en") setLangState(remoteLang);
+      }
+      setPulled(true);
+      after?.(!!remote && remote.places.length + remote.cars.length + remote.history.length > 0);
+    });
+  }, []);
   const accountKey = syncKey(st);
   useEffect(() => {
     if (!loaded || !pulled || !BACKEND) return;
@@ -209,8 +258,16 @@ export default function App() {
     setManual(false);
     setHereStatus("locating");
     try {
+      // Show the map where the phone last was at once, and start fetching the city data there,
+      // while the GPS gets a precise fix.
+      const quick = await quickFix();
+      if (quick) {
+        setMapPos({ lat: quick.lat, lng: quick.lng });
+        if (quick.accuracy <= 60) checkLocation(quick.lat, quick.lng, quick.accuracy).catch(() => {});
+      }
       const f = await currentFix(ask);
       if (f === "denied") return setHereStatus("denied");
+      setMapPos({ lat: f.lat, lng: f.lng });
       setHere({ fix: f, check: await checkLocation(f.lat, f.lng, f.accuracy) });
       setHereStatus("ok");
     } catch {
@@ -722,7 +779,7 @@ export default function App() {
   }, []);
 
   const ctl: Ctl = {
-    st, operator, busy, error, message, here, hereStatus, parkCheck, bgRunning,
+    st, operator, busy, error, message, here, hereStatus, mapPos, parkCheck, bgRunning, signedIn,
     spacing, recheckSpacing, measureKind, setMeasureKind,
     extend, setManualPlace, manualPlace: manual,
     update, go: setOverlay, openMenu: () => setMenuOpen(true), showTab: (x) => { setOverlay(null); setTab(x); }, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,

@@ -9,21 +9,28 @@ import type { ViewStyle } from "react-native";
 export type V3 = [number, number, number];
 
 // The native module is missing in Expo Go: never let that crash the app.
-let Viro: typeof import("@reactvision/react-viro") | null = null;
-try {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  Viro = require("@reactvision/react-viro");
-  Viro?.ViroTelemetry?.setEnabled?.(false);
-  Viro?.ViroMaterials.createMaterials({
-    wpAim: { diffuseColor: "#ffd21f", lightingModel: "Constant" },
-    wpPoint: { diffuseColor: "#ffd21f", lightingModel: "Constant" },
-    wpLine: { diffuseColor: "#ffd21f", lightingModel: "Constant" },
-  });
-} catch {
-  Viro = null;
+// Loaded on first use (the Measure screen), not when the app starts: the AR engine is big.
+type ViroModule = typeof import("@reactvision/react-viro");
+let Viro: ViroModule | null | undefined;
+function viro(): ViroModule | null {
+  if (Viro !== undefined) return Viro;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    Viro = require("@reactvision/react-viro") as ViroModule;
+    Viro?.ViroTelemetry?.setEnabled?.(false);
+    Viro?.ViroMaterials.createMaterials({
+      wpAim: { diffuseColor: "#ffd21f", lightingModel: "Constant" },
+      wpPoint: { diffuseColor: "#ffd21f", lightingModel: "Constant" },
+      wpLine: { diffuseColor: "#ffd21f", lightingModel: "Constant" },
+    });
+  } catch {
+    Viro = null;
+  }
+  return Viro;
 }
 
 export async function arSupported(): Promise<boolean> {
+  const Viro = viro();
   if (!Viro) return false;
   for (let i = 0; i < 3; i++) {
     try {
@@ -76,6 +83,7 @@ function onHit(e: import("@reactvision/react-viro").ViroCameraARHitTest) {
 
 function MeasureScene() {
   const st = useAr();
+  const Viro = viro();
   if (!Viro) return <></>;
   const { ViroARScene, ViroSphere, ViroPolyline, ViroAmbientLight } = Viro;
   const pts = st.points.length === 1 && st.aim ? [st.points[0], st.aim] : st.points;
@@ -90,6 +98,7 @@ function MeasureScene() {
 }
 
 export function ArView({ style }: { style?: ViewStyle }) {
+  const Viro = viro();
   if (!Viro) return null;
   const { ViroARSceneNavigator } = Viro;
   return <ViroARSceneNavigator style={style} autofocus initialScene={{ scene: MeasureScene }} />;
