@@ -1,9 +1,12 @@
-import { useRef, type ReactNode } from "react";
-import { Animated, PanResponder, useWindowDimensions } from "react-native";
+import { createContext, useContext, useRef, type ReactNode } from "react";
+import { Animated, PanResponder, useWindowDimensions, View, type StyleProp, type ViewStyle } from "react-native";
+
+const Offset = createContext<Animated.Value | null>(null);
 
 /**
- * Lets the user swipe a full-screen step left (next) or right (back).
- * The content follows the finger and slides out when the swipe is long or fast enough.
+ * Lets the user swipe a full-screen step left (next) or right (back), anywhere on the screen.
+ * The page itself stays still: only the parts wrapped in <SwipeCard> follow the finger and
+ * slide out when the swipe is long or fast enough. Without a <SwipeCard>, nothing moves.
  * Vertical scrolling and taps are left alone: only clearly horizontal drags are taken.
  */
 export function Swipe({ children, onNext, onBack }: { children: ReactNode; onNext?: () => void; onBack?: () => void }) {
@@ -45,8 +48,19 @@ export function Swipe({ children, onNext, onBack }: { children: ReactNode; onNex
   ).current;
 
   return (
-    <Animated.View style={{ flex: 1, transform: [{ translateX: x }] }} {...pan.panHandlers}>
-      {children}
-    </Animated.View>
+    <Offset.Provider value={x}>
+      <View style={{ flex: 1 }} {...pan.panHandlers}>
+        {children}
+      </View>
+    </Offset.Provider>
   );
+}
+
+/** The box that moves with the finger inside a <Swipe>. It fades a little as it leaves. */
+export function SwipeCard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const x = useContext(Offset);
+  const { width } = useWindowDimensions();
+  if (!x) return <View style={style}>{children}</View>;
+  const opacity = x.interpolate({ inputRange: [-width, 0, width], outputRange: [0, 1, 0], extrapolate: "clamp" });
+  return <Animated.View style={[style, { opacity, transform: [{ translateX: x }] }]}>{children}</Animated.View>;
 }
