@@ -3,8 +3,9 @@
  * Needs the installed app (EAS build); Expo Go and phones without AR get
  * arSupported() === false and the screen says so.
  */
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { ViewStyle } from "react-native";
+import { pickArAim } from "../../packages/core/src/index.ts";
 
 export type V3 = [number, number, number];
 
@@ -45,8 +46,13 @@ export async function arSupported(): Promise<boolean> {
 }
 
 // ---- shared state between the AR scene and the React Native screen ----
-interface ArState { aim: V3 | null; points: V3[] }
-let state: ArState = { aim: null, points: [] };
+/** hint: why there is no aim right now (shown to the user). lost: tracking broke after a point was set. */
+export type ArHint = "searching" | "tooFar" | "tracking" | null;
+interface ArState { aim: V3 | null; points: V3[]; hint: ArHint; lost: boolean }
+const EMPTY: ArState = { aim: null, points: [], hint: "searching", lost: false };
+let state: ArState = EMPTY;
+/** null = no tracking report yet (ARCore gives no plane hits while not tracking, so hits are still safe). */
+let tracking: boolean | null = null;
 const listeners = new Set<() => void>();
 const set = (next: ArState) => {
   state = next;
@@ -58,11 +64,11 @@ const subscribe = (l: () => void) => {
 };
 const snapshot = () => state;
 export const useAr = () => useSyncExternalStore(subscribe, snapshot);
-export const arReset = () => set({ aim: null, points: [] });
+export const arReset = () => set({ ...EMPTY, hint: tracking === false ? "tracking" : "searching" });
 /** Drops a point where the screen centre hits the ground. Returns false if nothing is aimed at. */
 export function arDrop(): boolean {
-  if (!state.aim || state.points.length >= 2) return false;
-  set({ ...state, points: [...state.points, state.aim] });
+  if (tracking === false || !state.aim || state.points.length >= 2) return false;
+  set({ ...state, points: [...state.points, state.aim], lost: false });
   return true;
 }
 
@@ -71,14 +77,27 @@ function onHit(e: import("@reactvision/react-viro").ViroCameraARHitTest) {
   const now = Date.now();
   if (now - lastAim < 80) return;
   lastAim = now;
-  const hits = e.hitTestResults ?? [];
-  const hit = hits.find((h) => h.type === "ExistingPlaneUsingExtent" || h.type === "ExistingPlane" || h.type === "DepthPoint")
-    ?? hits.find((h) => h.type === "EstimatedHorizontalPlane") ?? hits[0];
-  const p = hit?.transform.position ?? null;
+  if (tracking === false) {
+    if (state.aim || state.hint !== "tracking") set({ ...state, aim: null, hint: "tracking" });
+    return;
+  }
+  const r = pickArAim(e.hitTestResults?.map((h) => ({ type: h.type, position: h.transform?.position as V3 })), e.cameraOrientation.position as V3);
+  const p = r.ok ? r.point : null;
+  const hint: ArHint = r.ok ? null : r.why === "tooFar" ? "tooFar" : "searching";
   const a = state.aim;
-  if (!p && !a) return;
+  if (!p && !a && hint === state.hint) return;
   if (p && a && Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]) < 0.01) return;
-  set({ ...state, aim: p });
+  set({ ...state, aim: p, hint });
+}
+
+/** Points live in ARCore's world coordinates. If tracking is lost they can jump, so a half-done measurement is thrown away. */
+function onTracking(st: number) {
+  const ok = st === 3; // ViroTrackingStateConstants.TRACKING_NORMAL
+  if (ok === tracking) return;
+  tracking = ok;
+  if (ok) set({ ...state, hint: "searching" });
+  else if (state.points.length === 2) set({ ...state, aim: null }); // finished result stays
+  else set({ aim: null, points: [], hint: "tracking", lost: state.points.length > 0 && state.points.length < 2 });
 }
 
 function MeasureScene() {
@@ -88,7 +107,7 @@ function MeasureScene() {
   const { ViroARScene, ViroSphere, ViroPolyline, ViroAmbientLight } = Viro;
   const pts = st.points.length === 1 && st.aim ? [st.points[0], st.aim] : st.points;
   return (
-    <ViroARScene onCameraARHitTest={onHit} anchorDetectionTypes={["PlanesHorizontal"]}>
+    <ViroARScene onCameraARHitTest={onHit} onTrackingUpdated={onTracking} anchorDetectionTypes={["PlanesHorizontal"]}>
       <ViroAmbientLight color="#ffffff" />
       {st.aim && st.points.length < 2 && <ViroSphere position={st.aim} radius={0.025} materials={["wpAim"]} />}
       {st.points.map((p, i) => <ViroSphere key={i} position={p} radius={0.04} materials={["wpPoint"]} />)}
@@ -99,6 +118,12 @@ function MeasureScene() {
 
 export function ArView({ style }: { style?: ViewStyle }) {
   const Viro = viro();
+  // A new AR session: forget the old tracking state.
+  useEffect(() => {
+    tracking = null;
+    set(EMPTY);
+    return () => { tracking = null; };
+  }, []);
   if (!Viro) return null;
   const { ViroARSceneNavigator } = Viro;
   return <ViroARSceneNavigator style={style} autofocus initialScene={{ scene: MeasureScene }} />;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { measured, SPACING_RULES, type HazardKind } from "../../../packages/core/src/index.ts";
+import { AR_MAX_REACH_M, measuredGround, SPACING_RULES, type HazardKind } from "../../../packages/core/src/index.ts";
 import { arDrop, arReset, arSupported, ArView, useAr } from "../ar";
 import { useT, type Key } from "../i18n";
 import type { Ctl } from "../ctl";
@@ -45,8 +45,9 @@ export function Measure({ ctl }: { ctl: Ctl }) {
     );
 
   const what = t(`sp.what.${kind}` as Key);
-  const res = ar.points.length === 2 ? measured(ar.points[0], ar.points[1], limit) : null;
+  const res = ar.points.length === 2 ? measuredGround(ar.points[0], ar.points[1], limit) : null;
   const good = res ? res.missingM === 0 : false;
+  const hintText = ar.lost ? t("ar.lost") : ar.hint === "tracking" ? t("ar.tracking") : ar.hint === "tooFar" ? t("ar.tooFar", { m: AR_MAX_REACH_M }) : null;
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
       <ArView style={StyleSheet.absoluteFill} />
@@ -62,7 +63,12 @@ export function Measure({ ctl }: { ctl: Ctl }) {
         </View>
       )}
       <View style={s.panel}>
-        {res ? (
+        {res && !res.plausible ? (
+          <>
+            <Text style={T.body}>{t("ar.implausible")}</Text>
+            <Btn label={t("ar.again")} variant="yellow" onPress={arReset} />
+          </>
+        ) : res ? (
           <>
             <AnswerBox
               tone={good ? "ok" : "no"}
@@ -75,6 +81,7 @@ export function Measure({ ctl }: { ctl: Ctl }) {
           </>
         ) : (
           <>
+            {hintText && <Text style={[T.body, { fontWeight: "700", marginBottom: 6 }]}>{hintText}</Text>}
             <Text style={T.body}>{!ar.aim ? t("ar.searching") : ar.points.length === 0 ? t("ar.stepA") : t("ar.stepB", { what })}</Text>
             <Btn label={t("ar.set")} variant="yellow" disabled={!ar.aim} onPress={arDrop} />
           </>

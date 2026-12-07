@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { AR_MAX_REACH_M, measuredGround, pickArAim, type ArHit } from "../src/index.ts";
+
+const cam: [number, number, number] = [0, 1.4, 0];
+const hit = (type: string, x: number, y: number, z: number): ArHit => ({ type, position: [x, y, z] });
+
+describe("AR aim picking", () => {
+  it("takes a detected ground plane in front of the phone", () => {
+    const r = pickArAim([hit("ExistingPlaneUsingExtent", 0, 0, -2)], cam);
+    expect(r.ok && r.point).toEqual([0, 0, -2]);
+  });
+
+  it("never uses feature points, estimated planes or depth points (the 70 m bug)", () => {
+    const hits = [hit("FeaturePoint", 0, 3, -70), hit("EstimatedHorizontalPlane", 0, 0, -1), hit("DepthPoint", 0, 0, -1)];
+    expect(pickArAim(hits, cam)).toEqual({ ok: false, why: "noGround" });
+  });
+
+  it("skips a far feature point listed first and uses the plane behind it", () => {
+    const r = pickArAim([hit("FeaturePoint", 0, 2, -70), hit("ExistingPlane", 0.5, 0, -3)], cam);
+    expect(r.ok && r.point).toEqual([0.5, 0, -3]);
+  });
+
+  it("rejects ground further away than the reach limit and says so", () => {
+    expect(pickArAim([hit("ExistingPlane", 0, 0, -(AR_MAX_REACH_M + 1))], cam)).toEqual({ ok: false, why: "tooFar" });
+    // Ray grazing the ground near the horizon: 70 m away.
+    expect(pickArAim([hit("ExistingPlane", 0, 0, -70)], cam)).toEqual({ ok: false, why: "tooFar" });
+  });
+
+  it("rejects planes level with or above the phone", () => {
+    expect(pickArAim([hit("ExistingPlaneUsingExtent", 0, 1.3, -1)], cam).ok).toBe(false);
+    expect(pickArAim([hit("ExistingPlaneUsingExtent", 0, 2.5, -1)], cam).ok).toBe(false);
+  });
+
+  it("prefers a hit inside the plane's area, then the nearest", () => {
+    const r = pickArAim([hit("ExistingPlane", 0, 0, -1), hit("ExistingPlaneUsingExtent", 0, 0, -2.5), hit("ExistingPlaneUsingExtent", 0, 0, -2)], cam);
+    expect(r.ok && r.point).toEqual([0, 0, -2]);
+  });
+
+  it("handles empty or broken input", () => {
+    expect(pickArAim(undefined, cam).ok).toBe(false);
+    expect(pickArAim([hit("ExistingPlane", NaN, 0, -1)], cam).ok).toBe(false);
+  });
+});
+
+describe("AR ground distance", () => {
+  it("measures along the ground, ignoring height", () => {
+    expect(measuredGround([0, 0, 0], [3, 0, 0], 10)).toEqual({ distanceM: 3, missingM: 7, plausible: true });
+    expect(measuredGround([0, 0, 0], [3, 0.4, 0], 10).distanceM).toBe(3);
+    expect(measuredGround([0, 0, 0], [3.6, 0, -4.8], 10)).toEqual({ distanceM: 6, missingM: 4, plausible: true });
+    expect(measuredGround([0, 0, 0], [0, 0, -10.4], 10)).toEqual({ distanceM: 10.4, missingM: 0, plausible: true });
+  });
+  it("flags impossible results", () => {
+    expect(measuredGround([0, 0, 0], [70, 0, 0], 10).plausible).toBe(false);
+  });
+});
