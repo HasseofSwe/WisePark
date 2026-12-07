@@ -33,7 +33,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
   const [noCam, setNoCam] = useState(false);
   const [busy, setBusy] = useState(false);
   const [shot, setShot] = useState<Shot | null>(null);
-  const home = () => ctl.showTab("check");
+  const home = () => ctl.back();
 
   async function read(s: Omit<Shot, "ai">, fresh = false) {
     setShot({ ...s, ai: null });

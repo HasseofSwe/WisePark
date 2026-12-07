@@ -19,7 +19,7 @@ export function Notif({ ctl }: { ctl: Ctl }) {
   const { t } = useT();
   const n = ctl.st.notif;
   return (
-    <Screen top={<TopBar title={t("notif.title")} onBack={() => ctl.showTab("home")} />}>
+    <Screen top={<TopBar title={t("notif.title")} onBack={ctl.back} />}>
       <NotifOffCard />
       <Card>
         {ROWS.map(([key, title, sub], i) => (

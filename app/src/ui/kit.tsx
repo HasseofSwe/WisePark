@@ -248,16 +248,6 @@ export function RoundBtn({ icon, label, onPress, color }: { icon: IconName; labe
   );
 }
 
-/** Navy round menu button, with a yellow dot while a parking is running. */
-export function MenuButton({ onPress, dot, label }: { onPress: () => void; dot?: boolean; label: string }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={s.mbtn} hitSlop={6}>
-      <Icon name="menu" color="#fff" size={20} />
-      {dot && <View style={s.mdot} />}
-    </Pressable>
-  );
-}
-
 /** The big answer box: "Du får stå här / till mån 23:59". */
 export function AnswerBox({ tone, label, big, sub, style }: { tone: "ok" | "warn" | "no"; label: string; big: string; sub?: string; style?: StyleProp<ViewStyle> }) {
   const bg = { ok: C.greenSoft, warn: C.yellowSoft, no: C.redSoft }[tone];
@@ -349,8 +339,6 @@ const s = themed(() => StyleSheet.create({
   seg: { flex: 1, borderWidth: 2, borderColor: C.border, borderRadius: 14, paddingVertical: 10, alignItems: "center", backgroundColor: C.field },
   segOn: { borderColor: C.blue, backgroundColor: C.selected },
   round: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.card, alignItems: "center", justifyContent: "center", shadowColor: C.ink, shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
-  mbtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" },
-  mdot: { position: "absolute", top: 1, right: 1, width: 12, height: 12, borderRadius: 6, backgroundColor: C.yellow, borderWidth: 2, borderColor: "#fff" },
   ans: { borderRadius: 18, paddingVertical: 12, paddingRight: 14, paddingLeft: 18, overflow: "hidden" },
   ansBar: { position: "absolute", left: 0, top: 0, bottom: 0, width: 6 },
   ansBig: { fontSize: 30, fontWeight: "900", color: C.navy, letterSpacing: -0.5, marginVertical: 2, fontVariant: ["tabular-nums"] },

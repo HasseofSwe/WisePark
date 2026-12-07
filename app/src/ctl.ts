@@ -32,8 +32,10 @@ export interface Ctl {
   setMeasureKind: (k: HazardKind) => void;
   update: (patch: Partial<AppState>) => void;
   go: (o: Overlay) => void;
-  openMenu: () => void;
+  /** Open a page. Pages under a tab (Fota skylt, Historik, Konto…) remember where they were opened from. */
   showTab: (t: import("./ui/kit").Tab) => void;
+  /** Back from a page under a tab: to where it was opened from. */
+  back: () => void;
   locateHere: (ask: boolean) => Promise<void>;
   iParked: () => Promise<void>;
   confirm: (opts: { pay: boolean; openOperator: boolean; minutes?: number | null }) => Promise<void>;
