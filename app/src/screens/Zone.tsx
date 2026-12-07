@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Text, View } from "react-native";
 import { reminderPlan } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote, priceText, whenText } from "../answer";
 import { userProfile } from "../store";
@@ -7,6 +7,8 @@ import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Screen, Segmented, Sheet, SumRow, T, TopBar } from "../ui/kit";
 import { SpacingCard } from "../ui/SpacingCard";
+import { Map } from "../ui/Map";
+import type { Fix } from "../ctl";
 
 const PAYMENTS_ENABLED = Platform.OS !== "web";
 
@@ -21,7 +23,32 @@ export function Zone({ ctl }: { ctl: Ctl }) {
   const op = ctl.operator;
   const back = () => ctl.go(null);
 
-  if (!pc) return null;
+  // 1) Finding the position, 2) fetching the rules: show where we think the car is meanwhile.
+  if (ctl.seek?.for === "park" || !pc) return <Seeking ctl={ctl} />;
+  const problem = pc.check.problem;
+  if (problem && !a) {
+    const acc = Math.round(pc.fix.accuracy);
+    return (
+      <Screen top={<TopBar title={street || t("seek.title")} onBack={back} />}>
+        <Map points={[{ lat: pc.fix.lat, lng: pc.fix.lng, kind: "me", accuracy: pc.fix.accuracy }]} center={pc.fix} height={220} />
+        <Card>
+          {problem === "gps" ? (
+            <>
+              <AnswerBox tone="warn" label={t("seek.gpsLabel", { m: acc })} big={t("seek.gpsBig")} sub={t("seek.gpsSub")} />
+              <Btn label={t("zone.retry")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+              <LinkBtn label={t("seek.pickOnMap")} onPress={ctl.requestPick} />
+            </>
+          ) : (
+            <>
+              <AnswerBox tone="warn" label={t("seek.netLabel")} big={t("seek.netBig")} sub={t("seek.netSub")} />
+              <Btn label={t("zone.retry")} variant="yellow" onPress={ctl.retryRules} disabled={ctl.busy} />
+            </>
+          )}
+          <LinkBtn label={t("seek.orPhoto")} onPress={() => ctl.showTab("sign")} />
+        </Card>
+      </Screen>
+    );
+  }
   const ans = answerFor(a, lang, t, Date.now(), { unclear: pc.check.unclear, reason: pc.check.match.confidence !== "high" ? pc.check.match.reason : undefined, extra: permitNote(pc.check, userProfile(ctl.st).boende, t) });
   const demoRules = pc.check.source === "demo";
   if (!a)
@@ -111,4 +138,41 @@ export function Zone({ ctl }: { ctl: Ctl }) {
       )}
     </View>
   );
+}
+
+/** "Hittar din plats …" with the position on the map, then "Hämtar reglerna …". */
+function Seeking({ ctl }: { ctl: Ctl }) {
+  const { t } = useT();
+  const sk = ctl.seek;
+  const fix = sk?.fix ?? null;
+  // Redraw the map only when the position moves or sharpens noticeably (each redraw reloads it).
+  const [shown, setShown] = useState<Fix | null>(fix);
+  if (fix && (!shown || moved(shown, fix))) setShown(fix);
+  const rules = sk?.stage === "rules";
+  const acc = fix ? Math.round(fix.accuracy) : null;
+  return (
+    <Screen top={<TopBar title={t("seek.title")} onBack={ctl.cancelSeek} />}>
+      {shown
+        ? <Map points={[{ lat: shown.lat, lng: shown.lng, kind: "me", accuracy: shown.accuracy }]} center={shown} height={260} />
+        : <View style={{ height: 260, backgroundColor: C.map, alignItems: "center", justifyContent: "center" }}><ActivityIndicator color={C.blue} size="large" /></View>}
+      <Card>
+        <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
+          <ActivityIndicator color={C.blue} />
+          <View style={{ flex: 1 }}>
+            <Text style={[T.h3, { marginBottom: 0 }]}>{rules ? t("seek.rules") : t("seek.gps")}</Text>
+            <Text style={[T.mut, { marginTop: 2 }]}>
+              {rules ? t("seek.rulesSub") : acc === null ? t("seek.gpsFirst") : acc <= 15 ? t("seek.gpsGood", { m: acc }) : t("seek.gpsWait", { m: acc })}
+            </Text>
+          </View>
+        </View>
+        <LinkBtn label={t("common.cancel")} color={C.mut} onPress={ctl.cancelSeek} />
+      </Card>
+    </Screen>
+  );
+}
+
+function moved(a: Fix, b: Fix): boolean {
+  const dy = (a.lat - b.lat) * 111_320;
+  const dx = (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
+  return Math.hypot(dx, dy) > 8 || b.accuracy < a.accuracy * 0.7 || b.accuracy > a.accuracy * 1.5;
 }
