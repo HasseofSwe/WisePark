@@ -16,7 +16,7 @@ const KINDS: FeedbackKind[] = ["idea", "bug", "wrong_answer", "other"];
 export function About({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const [view, setView] = useState<View_>("main");
-  const back = () => (view === "main" ? ctl.showTab("account") : setView("main"));
+  const back = () => (view === "main" ? ctl.back() : setView("main"));
 
   if (view === "privacy" || view === "terms") {
     const doc = legalDoc(view, lang);

@@ -112,7 +112,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
   }
 
   return (
-    <Screen top={<TopBar title={t("account.title")} onBack={() => ctl.showTab("home")} />}>
+    <Screen top={<TopBar title={t("account.title")} onBack={ctl.back} />}>
       {!BACKEND ? null : st.email ? (
         <Card>
           <Row first>

@@ -19,7 +19,8 @@ import { LangContext, deviceLang, duration, reasonText, translate, type Key, typ
 import { clearState, initialState, loadState, newId, saveState, userProfile, type AppState, type Place } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
 import { C, applyTheme, themed, type Tab } from "./src/ui/kit";
-import { Menu } from "./src/ui/Menu";
+import { TabBar, groupOf } from "./src/ui/TabBar";
+import { Check } from "./src/screens/Check";
 import { Intro } from "./src/ui/Intro";
 import { Notif } from "./src/screens/Notif";
 import { Home } from "./src/screens/Home";
@@ -147,7 +148,8 @@ export default function App() {
   applyTheme(dark ? "dark" : "light");
   const [tab, setTab] = useState<Tab>("home");
   const [overlay, setOverlay] = useState<Overlay>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  /** Where each page was opened from, for its back arrow (e.g. Notiser from Konto or from Mina platser). */
+  const backTo = useRef<Partial<Record<Tab, Tab>>>({});
   // The brand screen is shown on the very first start only; after that the map comes straight away.
   const [intro, setIntro] = useState(true);
   useEffect(() => {
@@ -830,13 +832,21 @@ export default function App() {
     setMessage(t("account.deleted"));
   }, [lang, t]);
 
-  // Android back button closes overlays.
+  const showTab = useCallback((x: Tab) => {
+    setOverlay(null);
+    setTab((cur) => {
+      if (x !== cur && !TOP_TABS.includes(x)) backTo.current[x] = cur;
+      return x;
+    });
+  }, []);
+  const back = useCallback(() => {
+    setOverlay(null);
+    setTab((cur) => backTo.current[cur] ?? DEFAULT_BACK[cur] ?? "home");
+  }, []);
+
+  // Android back button: overlays close, pages under a tab go back, the tabs go to the map.
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (menuOpen) {
-        setMenuOpen(false);
-        return true;
-      }
       if (overlay === "zone" && seek?.for === "park") {
         cancelSeek();
         return true;
@@ -846,13 +856,14 @@ export default function App() {
         return true;
       }
       if (tab !== "home") {
-        setTab(tab === "about" ? "account" : "home");
+        if (TOP_TABS.includes(tab)) showTab("home");
+        else back();
         return true;
       }
       return false;
     });
     return () => sub.remove();
-  }, [overlay, parkCheck, menuOpen, tab, seek, cancelSeek]);
+  }, [overlay, parkCheck, tab, showTab, back, seek, cancelSeek]);
 
   const addSignPhoto = useCallback(async (uri: string): Promise<{ check: CheckResult | null; place?: { lat: number; lng: number } }> => {
     const a = latest.current.st.active;
@@ -883,7 +894,7 @@ export default function App() {
     pickReq, requestPick: () => { cancelSeek(); setTab("home"); setPickReq((n) => n + 1); },
     spacing, recheckSpacing, measureKind, setMeasureKind,
     extend, setManualPlace, manualPlace: manual,
-    update, go: setOverlay, openMenu: () => setMenuOpen(true), showTab: (x) => { setOverlay(null); setTab(x); }, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
+    update, go: setOverlay, showTab, back, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
     simulateDeparture, stillParked, fixNow, savePlace, setPlace, carPlace, setCarAt, placeHours,
     askPlaces, answerAsk: async (id) => { setAskPlaces(null); await setCarAt(id); }, startPDisc, deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
@@ -918,6 +929,7 @@ export default function App() {
     : overlay === "carphoto" ? <CarPhoto ctl={ctl} />
     : overlay === "boende" ? <Boende ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
+    : tab === "check" ? <Check ctl={ctl} />
     : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />
     : tab === "places" ? <Places ctl={ctl} />
@@ -934,13 +946,13 @@ export default function App() {
           <View key={dark ? "dark" : "light"} style={s.column}>
             {/* Lyfter innehållet över tangentbordet (Android är edge-to-edge, så fönstret krymper inte av sig självt). */}
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={KB_BEHAVIOR}>{screen}</KeyboardAvoidingView>
+            {overlay !== "measure" && <TabBar ctl={ctl} current={groupOf(tab, overlay)} />}
             {(error || message) && (
               <Text style={[s.toast, error ? { backgroundColor: C.red } : null]} onPress={ctl.clearMessages}>
                 {error ?? message}
               </Text>
             )}
             {busy && <ActivityIndicator style={s.busy} color={C.blue} />}
-            {menuOpen && <Menu ctl={ctl} onClose={() => setMenuOpen(false)} />}
             {askPlaces && <PlaceAsk ctl={ctl} />}
           </View>
         </SafeAreaView>
@@ -948,6 +960,11 @@ export default function App() {
     </LangContext.Provider>
   );
 }
+
+/** The four bottom tabs (Karta, Min parkering, Kontrollera, Mina platser): no back arrow. */
+const TOP_TABS: Tab[] = ["home", "active", "check", "places"];
+/** Back from a page when we don't know where it was opened from (e.g. a notification). */
+const DEFAULT_BACK: Partial<Record<Tab, Tab>> = { sign: "check", history: "active", about: "account", notif: "account", account: "home" };
 
 const KB_BEHAVIOR = Platform.OS === "web" ? undefined : "padding";
 

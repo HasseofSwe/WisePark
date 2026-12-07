@@ -215,8 +215,8 @@ export const T = themed(() => ({
 }));
 
 /* ---- pages and icons ---- */
-export type Tab = "home" | "sign" | "active" | "places" | "account" | "notif" | "history" | "about";
-export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house";
+export type Tab = "home" | "check" | "sign" | "active" | "places" | "account" | "notif" | "history" | "about";
+export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "map";
 export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; color?: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 2.2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
@@ -233,6 +233,7 @@ export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; colo
       {name === "ruler" && (<><Path d="M3 17L17 3l4 4L7 21Z" {...p} /><Path d="M7 13l2 2M10 10l2 2M13 7l2 2" {...p} /></>)}
       {name === "house" && <Path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z" {...p} />}
       {name === "history" && (<><Path d="M3 12a9 9 0 1 0 3-6.7L3 8" {...p} /><Path d="M3 3v5h5M12 7v5l3 2" {...p} /></>)}
+      {name === "map" && (<><Path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2Z" {...p} /><Path d="M9 4v14M15 6v14" {...p} /></>)}
       {name === "bell" && (<><Path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z" {...p} /><Path d="M10 21h4" {...p} /></>)}
     </Svg>
   );
@@ -243,16 +244,6 @@ export function RoundBtn({ icon, label, onPress, color }: { icon: IconName; labe
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [s.round, pressed && { opacity: 0.8 }]}>
       <Icon name={icon} color={color} />
-    </Pressable>
-  );
-}
-
-/** Navy round menu button, with a yellow dot while a parking is running. */
-export function MenuButton({ onPress, dot, label }: { onPress: () => void; dot?: boolean; label: string }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={s.mbtn} hitSlop={6}>
-      <Icon name="menu" color="#fff" size={20} />
-      {dot && <View style={s.mdot} />}
     </Pressable>
   );
 }
@@ -348,8 +339,6 @@ const s = themed(() => StyleSheet.create({
   seg: { flex: 1, borderWidth: 2, borderColor: C.border, borderRadius: 14, paddingVertical: 10, alignItems: "center", backgroundColor: C.field },
   segOn: { borderColor: C.blue, backgroundColor: C.selected },
   round: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.card, alignItems: "center", justifyContent: "center", shadowColor: C.ink, shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
-  mbtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: C.ink, alignItems: "center", justifyContent: "center" },
-  mdot: { position: "absolute", top: 1, right: 1, width: 12, height: 12, borderRadius: 6, backgroundColor: C.yellow, borderWidth: 2, borderColor: "#fff" },
   ans: { borderRadius: 18, paddingVertical: 12, paddingRight: 14, paddingLeft: 18, overflow: "hidden" },
   ansBar: { position: "absolute", left: 0, top: 0, bottom: 0, width: 6 },
   ansBig: { fontSize: 30, fontWeight: "900", color: C.navy, letterSpacing: -0.5, marginVertical: 2, fontVariant: ["tabular-nums"] },
