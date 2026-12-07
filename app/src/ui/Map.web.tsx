@@ -1,11 +1,12 @@
 import { createElement, useEffect, useMemo, useRef } from "react";
 import { View } from "react-native";
-import { mapHtml } from "./map-html";
+import { mapHtml, mapPointsJson } from "./map-html";
 import type { MapProps } from "./Map";
 
+/** Loads once; later points and centre are posted into the iframe (see Map.tsx). */
 export function Map({ points, center, height, padBottom = 0, onMove }: MapProps) {
-  const html = mapHtml(points, center, padBottom);
-  const srcDoc = useMemo(() => html, [html]);
+  const first = useRef({ points, center, padBottom });
+  const srcDoc = useMemo(() => mapHtml(first.current.points, first.current.center, first.current.padBottom), []);
   const ref = useRef<HTMLIFrameElement | null>(null);
   const cb = useRef(onMove);
   cb.current = onMove;
@@ -22,9 +23,21 @@ export function Map({ points, center, height, padBottom = 0, onMove }: MapProps)
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
   }, []);
+  const pts = mapPointsJson(points);
+  const sent = useRef({ pts, lat: center.lat, lng: center.lng });
+  useEffect(() => {
+    const s = sent.current;
+    if (s.pts === pts && s.lat === center.lat && s.lng === center.lng) return;
+    sent.current = { pts, lat: center.lat, lng: center.lng };
+    post();
+  }, [pts, center.lat, center.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  function post() {
+    const s = sent.current;
+    ref.current?.contentWindow?.postMessage(JSON.stringify({ t: "wp-set", points: JSON.parse(s.pts), center: { lat: s.lat, lng: s.lng } }), "*");
+  }
   return (
     <View style={height ? { height, overflow: "hidden" } : { flex: 1, overflow: "hidden" }}>
-      {createElement("iframe", { ref, srcDoc, style: { border: 0, width: "100%", height: "100%" }, title: "Karta" })}
+      {createElement("iframe", { ref, srcDoc, onLoad: post, style: { border: 0, width: "100%", height: "100%" }, title: "Karta" })}
     </View>
   );
 }
