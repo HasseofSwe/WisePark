@@ -216,7 +216,7 @@ export const T = themed(() => ({
 
 /* ---- pages and icons ---- */
 export type Tab = "home" | "sign" | "active" | "places" | "account" | "notif" | "history" | "about";
-export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house";
+export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "close" | "chevron" | "info";
 export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; color?: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 2.2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
@@ -233,6 +233,9 @@ export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; colo
       {name === "ruler" && (<><Path d="M3 17L17 3l4 4L7 21Z" {...p} /><Path d="M7 13l2 2M10 10l2 2M13 7l2 2" {...p} /></>)}
       {name === "house" && <Path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z" {...p} />}
       {name === "history" && (<><Path d="M3 12a9 9 0 1 0 3-6.7L3 8" {...p} /><Path d="M3 3v5h5M12 7v5l3 2" {...p} /></>)}
+      {name === "close" && <Path d="M6 6l12 12M18 6L6 18" {...p} />}
+      {name === "chevron" && <Path d="M9 5l7 7-7 7" {...p} />}
+      {name === "info" && (<><Circle cx={12} cy={12} r={9} {...p} /><Path d="M12 11v6" {...p} /><Circle cx={12} cy={7.5} r={1.2} fill={color} /></>)}
       {name === "bell" && (<><Path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z" {...p} /><Path d="M10 21h4" {...p} /></>)}
     </Svg>
   );
