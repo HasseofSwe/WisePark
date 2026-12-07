@@ -23,6 +23,16 @@ export interface Ctl {
   signedIn: (email: string, patch: Partial<AppState>, after?: (hadData: boolean) => void) => void;
   /** Check shown on the zone screen (after "Jag har parkerat"). */
   parkCheck: { fix: Fix; check: CheckResult } | null;
+  /** Looking for the position ("gps", best fix so far) or the rules for it ("rules").
+   *  "park" = after "Jag har parkerat", "here" = the start screen. */
+  seek: { for: "park" | "here"; stage: "gps" | "rules"; fix: Fix | null } | null;
+  /** Fetch the city's rules again for the same position (after a network error). */
+  retryRules: () => Promise<void>;
+  /** Leave the "Jag har parkerat" view while it is still looking. */
+  cancelSeek: () => void;
+  /** Counts requests to pick the place on the map (the start screen opens the picker). */
+  pickReq: number;
+  requestPick: () => void;
   bgRunning: boolean;
   /** Distance to crossings, junctions and bus stops where the car is. */
   spacing: { status: "idle" | "checking" | "done" | "error"; check: SpacingCheck | null };

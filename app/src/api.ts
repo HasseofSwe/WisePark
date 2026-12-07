@@ -9,7 +9,7 @@ import "./polyfill";
 import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
-import { assess, boendeApplies, reservedText, signUserFor, withBoende, type SignVehicle, type VehicleProfile, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, placeRulesFromService, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type PlaceRule, type Rule } from "../../packages/core/src/index.ts";
+import { assess, weakFix, boendeApplies, reservedText, signUserFor, withBoende, type SignVehicle, type VehicleProfile, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, placeRulesFromService, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type PlaceRule, type Rule } from "../../packages/core/src/index.ts";
 import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -47,6 +47,9 @@ export interface CheckResult {
   spotFor?: SignVehicle[];
   /** Only spots for other vehicles here (e.g. lorries): the answer is "move". */
   reservedFor?: SignVehicle[];
+  /** No answer yet, and not because the city lacks rules: "network" = the city's data could
+   *  not be fetched (try again), "gps" = the position is too rough to tell the street. */
+  problem?: "network" | "gps";
 }
 
 /** The car the user drives now: vehicle type and permits. Set by the app when it changes. */
@@ -59,9 +62,19 @@ const LTF = "https://openparking.stockholm.se/LTF-Tolken/v1";
 /** Made-up rules only if explicitly asked for (screenshots, offline demos). */
 const DEMO_RULES_ON = process.env.EXPO_PUBLIC_DEMO_RULES === "1";
 
+/** One more try after a short pause: mobile data often drops the first request. */
 async function ltfFetch(kind: string, lat: number, lng: number, radius: number): Promise<LtfCollection> {
+  try {
+    return await ltfOnce(kind, lat, lng, radius);
+  } catch {
+    await new Promise((r) => setTimeout(r, 700));
+    return ltfOnce(kind, lat, lng, radius);
+  }
+}
+
+async function ltfOnce(kind: string, lat: number, lng: number, radius: number): Promise<LtfCollection> {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 8000);
+  const timer = setTimeout(() => ctrl.abort(), 10000);
   try {
     const r = await fetch(`${LTF}/${kind}/within?radius=${radius}&lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}&outputFormat=json`, { signal: ctrl.signal });
     if (!r.ok) throw new Error(`LTF ${r.status}`);
@@ -109,17 +122,22 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
   const placing = placeAt(lat, lng);
   const [fc, service] = await Promise.all([
     ltfWithin("ptillaten", lat, lng, 60),
-    ltfWithin("servicedagar", lat, lng, 60).catch(() => null),
+    ltfWithin("servicedagar", lat, lng, 60).catch(() => "failed" as const),
   ]);
+  const serviceFailed = service === "failed";
+  const svcData = serviceFailed ? null : service;
   // The phone's address lookup only adds the house number: never let a slow one hold up the answer.
   let place = await Promise.race([placing, wait(GEOCODE_GRACE_MS).then(() => null)]);
   // Without any city data the town decides the text ("Vi har inte reglerna för Solna"): worth waiting for.
-  if (!place && !(fc.features ?? []).length && !(service?.features ?? []).length) place = await placing;
+  if (!place && !(fc.features ?? []).length && !(svcData?.features ?? []).length) place = await placing;
   place ??= { street: UNKNOWN };
   const geo = place.street;
   const pick = pickLtfSegment(fc, lat, lng, accuracy, 30, signUserFor(profile), stockholmDate(new Date()));
   const seg = pick.segment;
   const now = new Date();
+  // Too rough a position to tell which street (indoors, just started): get a better fix,
+  // never conclude "no rules here" from it.
+  if (!seg && weakFix(accuracy)) return { match: pick.match, streetName: geo, zoneCode: null, assessment: null, source: "ltf", problem: "gps" };
   if (!seg && pick.reservedOnly?.length) {
     // Only spots for other vehicles where the user stands (e.g. a lorry spot): move.
     const nearest = (fc.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((x, y) => x.d - y.d)[0];
@@ -139,7 +157,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     if (pick.match.confidence === "low") return { match: pick.match, streetName: geo, zoneCode: null, assessment: null, source: "ltf" };
     // No "parkering tillåten" street here. If the city has service days (städning) for the street,
     // it is an ordinary street and the general rules apply: free, max 24 h in a row.
-    const svc = nearestServiceStreet(service, lat, lng);
+    const svc = nearestServiceStreet(svcData, lat, lng);
     if (svc) {
       return {
         match: { confidence: "high", match: { segmentId: svc.street, zoneCode: null, distanceM: svc.distanceM } },
@@ -151,7 +169,9 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
         unclear: { general: true },
       };
     }
-    const nothing = !(fc.features ?? []).length && !(service?.features ?? []).length;
+    const nothing = !(fc.features ?? []).length && !(svcData?.features ?? []).length;
+    // Street cleaning data missing because the fetch failed: we can't say "no rules".
+    if (serviceFailed) return { match: { confidence: "none", reason: "Kunde inte hämta reglerna just nu" }, streetName: geo, zoneCode: null, assessment: null, source: "ltf", problem: "network" };
     const other = nothing ? outsideStockholm(place.city, place.subregion) : null;
     const nearest = (fc.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((x, y) => x.d - y.d)[0];
     const name = geo !== UNKNOWN ? geo : nearest && nearest.d < 60 ? String(nearest.f.properties.STREET_NAME ?? "") || geo : geo;
@@ -166,8 +186,8 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
   const boende = boendeApplies(seg.features, seg.rateText, profile);
   if (boende) rules = withBoende(rules);
   const boendeExpired = !boende && !!profile?.boendeUnpaid && boendeApplies(seg.features, seg.rateText, { boende: profile.boendeUnpaid });
-  if (service && !rules.some((r) => r.kind === "service_day")) {
-    const same = (service.features ?? []).filter((f) => String(f.properties.STREET_NAME ?? "") === seg.street);
+  if (svcData && !rules.some((r) => r.kind === "service_day")) {
+    const same = (svcData.features ?? []).filter((f) => String(f.properties.STREET_NAME ?? "") === seg.street);
     rules = [...rules, ...ltfServiceRules(same)];
   }
   // Keep the house number from the phone if it is the same street.
@@ -215,7 +235,7 @@ export async function checkLocation(lat: number, lng: number, accuracy: number):
     try {
       return await checkLtf(lat, lng, accuracy);
     } catch {
-      return { match: { confidence: "none", reason: "Kunde inte hämta reglerna just nu" }, streetName: await streetNameAt(lat, lng), zoneCode: null, assessment: null, source: "ltf" };
+      return { match: { confidence: "none", reason: "Kunde inte hämta reglerna just nu" }, streetName: await streetNameAt(lat, lng), zoneCode: null, assessment: null, source: "ltf", problem: "network" };
     }
   }
   if (!SERVER_RULES) {

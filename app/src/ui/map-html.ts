@@ -11,6 +11,8 @@ export interface MapPoint {
   label?: string;
   /** For kind "zone": colour of the area and price label. */
   tone?: "free" | "paid" | "no";
+  /** For kind "me": how sure the GPS is (m), drawn as a light circle. */
+  accuracy?: number;
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -44,6 +46,7 @@ function wpSet(pts,c){
   pts.forEach(function(p){
     if(p.kind==='zone'){var z=Z[p.tone]||Z.paid;L.circle([p.lat,p.lng],{radius:45,color:z,weight:3,opacity:.8,fillColor:z,fillOpacity:.18}).addTo(layer);
       L.marker([p.lat,p.lng],{icon:L.divIcon({html:'<div class="zl" style="background:'+z+'">'+p.label+'</div>',className:'',iconSize:[0,0]})}).addTo(layer);return;}
+    if(p.kind==='me'&&p.accuracy>8)L.circle([p.lat,p.lng],{radius:p.accuracy,color:'#0a4ea2',weight:1,opacity:.5,fillColor:'#0a4ea2',fillOpacity:.1}).addTo(layer);
     var icon = p.kind==='car' ? L.divIcon({html:pin,className:'',iconSize:[34,44],iconAnchor:[17,44]})
       : p.kind==='me' ? L.divIcon({html:'<div class="me"></div>',className:'',iconSize:[24,24],iconAnchor:[12,12]})
       : L.divIcon({html:'<div class="pl">'+p.label+'</div>',className:'',iconSize:null,iconAnchor:[0,10]});

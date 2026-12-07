@@ -5,7 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { pruneHistory, addDays, boendeReminderPlan, getOperator, stockholmEpoch, stockholmNow, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
+import { FixWait, pruneHistory, addDays, boendeReminderPlan, getOperator, stockholmEpoch, stockholmNow, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
@@ -84,6 +84,59 @@ async function quickFix(): Promise<Fix | null> {
   }
 }
 
+/**
+ * Watches the GPS until the position is fresh and accurate (or time runs out), so rules are
+ * looked up for where the car really is, not for a cached or cell-tower guess.
+ * onFix is called with each better position, to show it on the map while waiting.
+ */
+async function waitFix(ask: boolean, onFix?: (f: Fix) => void, maxMs = 15000): Promise<Fix | "denied"> {
+  const perm = ask ? await Location.requestForegroundPermissionsAsync() : await Location.getForegroundPermissionsAsync();
+  if (!perm.granted) return "denied";
+  // A precise fix from a few seconds ago is still where the car is.
+  if (lastFix && Date.now() - lastFix.at < 10_000 && lastFix.fix.accuracy <= 15) return lastFix.fix;
+  const w = new FixWait(Date.now(), { maxMs });
+  let shown: number | null = null;
+  const toFix = (p: Location.LocationObject): Fix => ({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy ?? 50 });
+  let stop: (() => void) | null = null;
+  try {
+    await new Promise<void>((resolve) => {
+      let over = false;
+      const finish = () => { if (!over) { over = true; clearInterval(tick); resolve(); } };
+      const tick = setInterval(() => { if (w.done(Date.now())) finish(); }, 500);
+      const onPos = (f: Fix, timestamp: number) => {
+        if (over) return;
+        const doneNow = w.offer({ ...f, timestamp }, Date.now());
+        const b = w.best();
+        if (b && b.accuracy !== shown) { shown = b.accuracy; onFix?.({ lat: b.lat, lng: b.lng, accuracy: b.accuracy }); }
+        if (doneNow) finish();
+      };
+      if (Platform.OS === "web") {
+        // expo-location's web watch never calls back (it loses its own watch id): use the browser directly.
+        const id = navigator.geolocation.watchPosition(
+          (p) => onPos({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy ?? 50 }, p.timestamp),
+          () => {},
+          { enableHighAccuracy: true, maximumAge: 0 },
+        );
+        stop = () => navigator.geolocation.clearWatch(id);
+      } else {
+        Location.watchPositionAsync({ accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 }, (p) => onPos(toFix(p), p.timestamp))
+          .then((x) => { stop = () => x.remove(); if (over) x.remove(); }, finish);
+      }
+    });
+  } finally {
+    (stop as (() => void) | null)?.();
+  }
+  const b = w.best();
+  if (b) {
+    const fix = { lat: b.lat, lng: b.lng, accuracy: b.accuracy };
+    lastFix = { fix, at: Date.now() };
+    AsyncStorage.setItem(LAST_POS_KEY, JSON.stringify({ lat: fix.lat, lng: fix.lng })).catch(() => {});
+    return fix;
+  }
+  // The watch gave nothing (location services off?): one plain request, which throws a clear error.
+  return currentFix(false);
+}
+
 export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [st, setSt] = useState<AppState>(initialState);
@@ -110,6 +163,7 @@ export default function App() {
   const [message, setMessage] = useState<string | null>(null);
   const [here, setHere] = useState<Ctl["here"]>(null);
   const [hereStatus, setHereStatus] = useState<Ctl["hereStatus"]>("idle");
+  const [seek, setSeek] = useState<Ctl["seek"]>(null);
   /** Where to show the map before the rules are in (last known position). */
   const [mapPos, setMapPos] = useState<Ctl["mapPos"]>(null);
   const [parkCheck, setParkCheck] = useState<Ctl["parkCheck"]>(null);
@@ -267,13 +321,16 @@ export default function App() {
         setMapPos({ lat: quick.lat, lng: quick.lng });
         if (quick.accuracy <= 60) checkLocation(quick.lat, quick.lng, quick.accuracy).catch(() => {});
       }
-      const f = await currentFix(ask);
+      const f = await waitFix(ask, (fx) => setSeek((cur) => (cur && cur.for === "park" ? cur : { for: "here", stage: "gps", fix: fx })), 10000);
       if (f === "denied") return setHereStatus("denied");
       setMapPos({ lat: f.lat, lng: f.lng });
+      setSeek((cur) => (cur && cur.for === "park" ? cur : { for: "here", stage: "rules", fix: f }));
       setHere({ fix: f, check: await checkLocation(f.lat, f.lng, f.accuracy) });
       setHereStatus("ok");
     } catch {
       setHereStatus("error");
+    } finally {
+      setSeek((cur) => (cur?.for === "here" ? null : cur));
     }
   }, []);
   useEffect(() => {
@@ -302,6 +359,17 @@ export default function App() {
   }, [profileKey, here?.fix]);
 
   // ---- "Jag har parkerat" ----
+  // First a good GPS position (shown on the map), then the city's rules for it, then the answer.
+  const seekRun = useRef(0);
+  const lookupRules = useCallback(async (f: Fix, run: number) => {
+    setSeek({ for: "park", stage: "rules", fix: f });
+    runSpacing(f.lat, f.lng);
+    const check = await checkLocation(f.lat, f.lng, f.accuracy);
+    if (seekRun.current !== run) return;
+    setParkCheck({ fix: f, check });
+    setHere({ fix: f, check });
+    setHereStatus("ok");
+  }, [runSpacing]);
   const iParked = useCallback(async () => {
     setError(null);
     setMessage(null);
@@ -311,22 +379,50 @@ export default function App() {
       setTab("account");
       return;
     }
+    const run = ++seekRun.current;
     setBusy(true);
+    setParkCheck(null);
+    setSeek({ for: "park", stage: "gps", fix: manualFix.current });
+    setOverlay("zone");
     try {
-      const f = manualFix.current ?? (await currentFix(true));
+      const f = manualFix.current ?? (await waitFix(true, (fx) => { if (seekRun.current === run) setSeek({ for: "park", stage: "gps", fix: fx }); }));
+      if (seekRun.current !== run) return;
       if (f === "denied") throw new Error(t("err.location"));
-      runSpacing(f.lat, f.lng);
-      const check = await checkLocation(f.lat, f.lng, f.accuracy);
-      setParkCheck({ fix: f, check });
-      setHere({ fix: f, check });
-      setHereStatus("ok");
-      setOverlay("zone");
+      await lookupRules(f, run);
     } catch (e) {
+      if (seekRun.current !== run) return;
+      setOverlay(null);
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      if (seekRun.current === run) {
+        setSeek(null);
+        setBusy(false);
+      }
     }
-  }, [t, runSpacing]);
+  }, [t, lookupRules]);
+  /** The city's data could not be fetched: same position, ask again. */
+  const retryRules = useCallback(async () => {
+    const f = parkCheckRef.current?.fix;
+    if (!f) return iParked();
+    const run = ++seekRun.current;
+    setBusy(true);
+    try {
+      await lookupRules(f, run);
+    } finally {
+      if (seekRun.current === run) {
+        setSeek(null);
+        setBusy(false);
+      }
+    }
+  }, [iParked, lookupRules]);
+  /** Leave the "Jag har parkerat" view while it is still looking. */
+  const cancelSeek = useCallback(() => {
+    seekRun.current++;
+    setSeek(null);
+    setBusy(false);
+    setOverlay(null);
+  }, []);
+  const [pickReq, setPickReq] = useState(0);
 
   // During parking: keep the distance check for where the car stands (also after a restart).
   useEffect(() => {
@@ -751,6 +847,10 @@ export default function App() {
   // Android back button: overlays close, pages under a tab go back, the tabs go to the map.
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (overlay === "zone" && seek?.for === "park") {
+        cancelSeek();
+        return true;
+      }
       if (overlay) {
         setOverlay(parkCheck && overlay === "operator" ? "zone" : overlay === "measure" || overlay === "carphoto" ? "spacing" : null);
         return true;
@@ -763,7 +863,7 @@ export default function App() {
       return false;
     });
     return () => sub.remove();
-  }, [overlay, parkCheck, tab, showTab, back]);
+  }, [overlay, parkCheck, tab, showTab, back, seek, cancelSeek]);
 
   const addSignPhoto = useCallback(async (uri: string): Promise<{ check: CheckResult | null; place?: { lat: number; lng: number } }> => {
     const a = latest.current.st.active;
@@ -790,7 +890,8 @@ export default function App() {
   }, []);
 
   const ctl: Ctl = {
-    st, operator, busy, error, message, here, hereStatus, mapPos, parkCheck, bgRunning, signedIn,
+    st, operator, busy, error, message, here, hereStatus, mapPos, parkCheck, bgRunning, signedIn, seek, retryRules, cancelSeek,
+    pickReq, requestPick: () => { cancelSeek(); setTab("home"); setPickReq((n) => n + 1); },
     spacing, recheckSpacing, measureKind, setMeasureKind,
     extend, setManualPlace, manualPlace: manual,
     update, go: setOverlay, showTab, back, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,

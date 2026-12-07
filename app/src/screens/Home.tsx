@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { boendeState, signDayType, seasonalWarnings, stockholmDate } from "../../../packages/core/src/index.ts";
@@ -13,6 +13,9 @@ import { AddressSearch } from "../ui/AddressSearch";
 import { SpacingCard } from "../ui/SpacingCard";
 import * as Location from "expo-location";
 import { openAppSettings, openDirections } from "../about";
+
+/** The last "choose on the map" request the start screen has opened. */
+let pickHandled = 0;
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
 
@@ -61,7 +64,14 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const street = ctl.here?.check.streetName;
   const chk = ctl.here?.check;
   const prof = userProfile(ctl.st);
-  const ans = chk ? answerFor(a, lang, t, Date.now(), { unclear: chk.unclear, reason: chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, prof.boende, t) }) : null;
+  const problem = chk && !a ? chk.problem : undefined;
+  const ans = problem ? {
+    tone: "warn" as const,
+    label: problem === "gps" ? t("seek.gpsLabel", { m: Math.round(ctl.here!.fix.accuracy) }) : t("seek.netLabel"),
+    big: problem === "gps" ? t("seek.gpsBig") : t("seek.netBig"),
+    sub: problem === "gps" ? t("seek.gpsSub") : t("seek.netSub"),
+    map: { tone: "no" as const, label: "?" },
+  } : chk ? answerFor(a, lang, t, Date.now(), { unclear: chk.unclear, reason: chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, prof.boende, t) }) : null;
   const myCar = currentCar(ctl.st);
   const asked = !!(myCar?.vehicle || ctl.st.vehicleDefault?.vehicle);
   // Quick switch: tap the car line to drive another saved car; one car (or none) opens Konto.
@@ -72,13 +82,22 @@ export function Home({ ctl }: { ctl: Ctl }) {
       ctl.update({ selectedPlate: cars[(i + 1) % cars.length].plate });
     } else ctl.showTab("account");
   };
+  // "Välj platsen på kartan" from the parking view.
+  // (Module-level: the start screen may mount fresh when that view closes.)
+  useEffect(() => {
+    if (ctl.pickReq === pickHandled) return;
+    pickHandled = ctl.pickReq;
+    startPicking();
+  }, [ctl.pickReq]); // eslint-disable-line react-hooks/exhaustive-deps
+  const seekHere = ctl.seek?.for === "here" ? ctl.seek : null;
+  const meFix = ctl.here?.fix ?? seekHere?.fix ?? null;
   const car = act?.parkedAt ?? null;
-  // The map shows at once: where the car is, the latest answer, the last known position, or Stockholm.
-  const center = car ?? ctl.here?.fix ?? ctl.mapPos ?? STOCKHOLM;
+  // The map shows at once: where the car is, the latest answer or GPS fix, the last known position, or Stockholm.
+  const center = car ?? meFix ?? ctl.mapPos ?? STOCKHOLM;
   const points: MapPoint[] = [
-    ...(ctl.here && ans && !act ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "zone" as const, tone: ans.map.tone, label: ans.map.label }] : []),
+    ...(ctl.here && ans && !act && !problem ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "zone" as const, tone: ans.map.tone, label: ans.map.label }] : []),
     ...ctl.st.places.map((p) => ({ lat: p.lat, lng: p.lng, kind: "place" as const, label: p.name })),
-    ...(ctl.here ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "me" as const }] : []),
+    ...(meFix ? [{ lat: meFix.lat, lng: meFix.lng, kind: "me" as const, accuracy: meFix.accuracy > 30 ? meFix.accuracy : undefined }] : []),
     ...(car ? [{ ...car, kind: "car" as const }] : []),
   ];
 
@@ -153,10 +172,12 @@ export function Home({ ctl }: { ctl: Ctl }) {
           </>
         ) : (
           <>
-            {ctl.hereStatus === "locating" && !ctl.here && (
+            {ctl.hereStatus === "locating" && (
               <View style={{ flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 8 }}>
                 <ActivityIndicator color={C.blue} />
-                <Text style={T.mut}>{t("home.locating")}</Text>
+                <Text style={T.mut}>
+                  {seekHere?.stage === "rules" ? t("home.rulesLoading") : seekHere?.fix ? t("home.locatingAcc", { m: Math.round(seekHere.fix.accuracy) }) : t("home.locating")}
+                </Text>
               </View>
             )}
             {ctl.hereStatus === "denied" && (
@@ -184,7 +205,12 @@ export function Home({ ctl }: { ctl: Ctl }) {
               </>
             )}
             {ctl.hereStatus === "error" && !ctl.here && <Text style={T.mut}>{t("home.uncertain")}</Text>}
-            {chk && !a
+            {problem
+              ? <>
+                  <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+                  <LinkBtn label={t("zone.retry")} onPress={() => ctl.locateHere(true)} />
+                </>
+              : chk && !a
               ? <>
                   <Btn label={t("home.camera")} variant="yellow" onPress={() => ctl.showTab("sign")} />
                   <LinkBtn label={t("home.iParked")} onPress={ctl.iParked} />
