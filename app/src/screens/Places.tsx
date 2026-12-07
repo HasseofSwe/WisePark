@@ -33,9 +33,11 @@ type Mode = { kind: "list" } | { kind: "pick" } | { kind: "loading" } | { kind: 
 /** Mina platser: saved places with their own no-parking times and reminders before them. */
 export function Places({ ctl }: { ctl: Ctl }) {
   const [mode, setMode] = useState<Mode>({ kind: "list" });
-  const open = async (lat: number, lng: number) => {
+  const open = async (lat: number, lng: number, typed?: string) => {
     setMode({ kind: "loading" });
     const info = await placeInfoAt(lat, lng).catch(() => ({ address: "", rules: [] as PlaceRule[], fromCity: false }));
+    // The chosen "Gatan 20" beats reverse geocoding, which can land on the neighbour number.
+    if (typed) info.address = typed;
     setMode({
       kind: "edit",
       isNew: true,
@@ -100,22 +102,25 @@ function List({ ctl, onAdd, onHere, onOpen }: { ctl: Ctl; onAdd: () => void; onH
 }
 
 /** Search the address, then move the map so the pin is on the right side of the street. */
-function Pick({ ctl, onBack, onPick }: { ctl: Ctl; onBack: () => void; onPick: (lat: number, lng: number) => void }) {
+function Pick({ ctl, onBack, onPick }: { ctl: Ctl; onBack: () => void; onPick: (lat: number, lng: number, address?: string) => void }) {
   const { t } = useT();
   const start = ctl.here?.fix ?? STOCKHOLM;
   const [center, setCenter] = useState({ lat: start.lat, lng: start.lng });
   const [now, setNow] = useState({ lat: start.lat, lng: start.lng });
+  const [found, setFound] = useState<{ title: string; lat: number; lng: number } | null>(null);
+  // Keep the searched address only while the pin is still on it (about 40 m).
+  const typed = found && /\d/.test(found.title) && Math.abs(found.lat - now.lat) < 0.00036 && Math.abs(found.lng - now.lng) < 0.0007 ? found.title : undefined;
   return (
     <View style={{ flex: 1 }}>
       <TopBar title={t("pl.newTitle")} onBack={onBack} />
-      <AddressSearch style={{ paddingHorizontal: 18, paddingBottom: 8 }} near={ctl.here?.fix} onFound={(lat, lng) => { setCenter({ lat, lng }); setNow({ lat, lng }); }} />
+      <AddressSearch style={{ paddingHorizontal: 18, paddingBottom: 8 }} near={ctl.here?.fix} onFound={(lat, lng, a) => { setCenter({ lat, lng }); setNow({ lat, lng }); setFound(a ? { title: a.title, lat, lng } : null); }} />
       <View style={{ flex: 1 }}>
         <Map points={[]} center={center} onMove={setNow} />
         <CenterPin />
       </View>
       <View style={st.sheet}>
         <Text style={T.h3}>{t("pl.pickHint")}</Text>
-        <Btn label={t("pl.next")} variant="yellow" onPress={() => onPick(now.lat, now.lng)} />
+        <Btn label={t("pl.next")} variant="yellow" onPress={() => onPick(now.lat, now.lng, typed)} />
       </View>
     </View>
   );

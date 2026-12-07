@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import * as Location from "expo-location";
-import { parsePhoton, photonUrl, type AddressSuggestion } from "../../packages/core/src/index.ts";
+import { exactAddress, parsePhoton, photonUrl, rankForQuery, splitHouseNumber, type AddressSuggestion } from "../../packages/core/src/index.ts";
 
 /** Identifies the app to Photon's public server, as it asks (generic client agents get 403). */
 const UA = "WisePark/0.7 (parking app, Stockholm; https://wisepark.se)";
@@ -17,7 +17,7 @@ async function photon(query: string, near?: { lat: number; lng: number }): Promi
       headers: Platform.OS === "web" ? { Accept: "application/json" } : { Accept: "application/json", "User-Agent": UA },
     });
     if (!res.ok) return { items: [], error: `HTTP ${res.status}` };
-    return { items: parsePhoton(await res.json(), 4) };
+    return { items: rankForQuery(parsePhoton(await res.json(), 30), query, 5) };
   } catch (e) {
     return { items: [], error: ctrl.signal.aborted ? "timeout" : String((e as Error)?.message ?? e).slice(0, 60) };
   } finally {
@@ -38,6 +38,13 @@ async function phone(query: string): Promise<AddressSuggestion[]> {
         const [r] = await Location.reverseGeocodeAsync({ latitude: h.latitude, longitude: h.longitude });
         if (r?.street) title = [r.street, r.streetNumber].filter(Boolean).join(" ");
         sub = [r?.district, r?.city].filter(Boolean).join(", ");
+        // Reverse geocoding can land on the neighbour (18 instead of 20). The forward hit is
+        // for what was typed, so keep the typed number when the street matches.
+        const want = splitHouseNumber(query);
+        if (r?.street && want && r.street.toLowerCase().startsWith(want.street.toLowerCase())) {
+          title = `${r.street} ${want.number}`;
+          if (!out.length) { out.push({ title, sub, lat: h.latitude, lng: h.longitude, street: r.street, housenumber: want.number }); continue; }
+        }
       } catch { /* keep the typed text */ }
       if (!out.some((o) => o.title === title)) out.push({ title, sub, lat: h.latitude, lng: h.longitude });
     }
@@ -50,7 +57,11 @@ async function phone(query: string): Promise<AddressSuggestion[]> {
 /** Photon first; if it fails or finds nothing, the phone's geocoder. */
 export async function suggestAddresses(query: string, near?: { lat: number; lng: number }): Promise<SuggestResult> {
   const p = await photon(query, near);
-  if (p.items.length) return p;
+  // A typed house number that Photon doesn't know (OSM lacks some): ask the phone's
+  // geocoder too, which usually has every number, and put its exact hit first.
+  if (p.items.length && (!splitHouseNumber(query) || exactAddress(p.items, query))) return p;
   const f = await phone(query);
-  return f.length ? { items: f } : p;
+  if (!f.length) return p.items.length ? p : { items: [], error: p.error };
+  const merged = rankForQuery([...f, ...p.items.filter((x) => !f.some((y) => y.title === x.title))], query, 5);
+  return { items: merged };
 }

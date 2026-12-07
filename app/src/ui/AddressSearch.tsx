@@ -1,7 +1,8 @@
+import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View, type ViewStyle } from "react-native";
 import * as Location from "expo-location";
-import { shouldSuggest, SUGGEST_DEBOUNCE_MS, type AddressSuggestion } from "../../../packages/core/src/index.ts";
+import { exactAddress, numberMissing, shouldSuggest, splitHouseNumber, SUGGEST_DEBOUNCE_MS, type AddressSuggestion } from "../../../packages/core/src/index.ts";
 import { suggestAddresses } from "../address-api";
 import { useT } from "../i18n";
 import { C, T, themed } from "./kit";
@@ -9,11 +10,13 @@ import { PLACEHOLDER, s as inputStyle } from "../screens/styles";
 
 /**
  * Address field with suggestions while typing. Tap a suggestion to jump the map there.
+ * Tapping a bare street fills "Gatan " and keeps the keyboard open for the number;
+ * typing a number that matches one address picks it by itself and shows "✓ Gatan 20".
  * "Sök" still works: first suggestion, else the phone's geocoder.
  */
 export function AddressSearch({ near, onFound, style }: {
   near?: { lat: number; lng: number } | null;
-  onFound: (lat: number, lng: number) => void;
+  onFound: (lat: number, lng: number, picked?: AddressSuggestion) => void;
   style?: ViewStyle;
 }) {
   const { t } = useT();
@@ -22,8 +25,10 @@ export function AddressSearch({ near, onFound, style }: {
   const [busy, setBusy] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<AddressSuggestion | null>(null);
   const picked = useRef<string | null>(null);
   const seq = useRef(0);
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     setNotFound(false);
@@ -34,19 +39,32 @@ export function AddressSearch({ near, onFound, style }: {
     const timer = setTimeout(async () => {
       const r = await suggestAddresses(query, near ?? undefined);
       if (my !== seq.current) return;
-      setList(r.items);
-      setFailed(r.items.length ? null : r.error ?? "none");
       setBusy(false);
+      setFailed(r.items.length ? null : r.error ?? "none");
+      // "Hornsgatan 20" with one exact hit: pick it straight away, keep the text as typed.
+      const exact = exactAddress(r.items, query);
+      if (exact) {
+        picked.current = query;
+        setList([]);
+        setChosen(exact);
+        onFound(exact.lat, exact.lng, exact);
+        return;
+      }
+      setList(r.items);
     }, SUGGEST_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [query]);
 
   const choose = (a: AddressSuggestion) => {
-    const text = a.title;
+    // A bare street: fill "Gatan " and keep typing, so the number goes straight after it.
+    const bare = !a.housenumber && !/\d/.test(a.title);
+    const text = bare ? `${a.title} ` : a.title;
     picked.current = text;
     setQuery(text);
     setList([]);
-    onFound(a.lat, a.lng);
+    setChosen(a);
+    onFound(a.lat, a.lng, a);
+    if (bare) setTimeout(() => input.current?.focus(), 50);
   };
 
   const search = async () => {
@@ -56,6 +74,7 @@ export function AddressSearch({ near, onFound, style }: {
     try {
       const [r] = await Location.geocodeAsync(/stockholm/i.test(query) ? query : `${query}, Stockholm`);
       if (!r) return setNotFound(true);
+      setChosen({ title: query.trim(), sub: "", lat: r.latitude, lng: r.longitude });
       onFound(r.latitude, r.longitude);
     } catch {
       setNotFound(true);
@@ -66,10 +85,11 @@ export function AddressSearch({ near, onFound, style }: {
     <View style={style}>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <TextInput
+          ref={input}
           style={[inputStyle.input, { flex: 1 }]}
           placeholderTextColor={PLACEHOLDER} placeholder={t("pick.placeholder")}
           value={query}
-          onChangeText={(q) => { picked.current = null; setQuery(q); }}
+          onChangeText={(q) => { picked.current = null; setQuery(q); if (chosen?.housenumber || splitHouseNumber(q)) setChosen(null); }}
           onSubmitEditing={search}
           returnKeyType="search"
           autoCorrect={false}
@@ -97,6 +117,22 @@ export function AddressSearch({ near, onFound, style }: {
           ))}
         </View>
       )}
+      {chosen && list.length === 0 && (
+        chosen.housenumber || /\d/.test(chosen.title) ? (
+          <View style={st.chosen} accessibilityLiveRegion="polite">
+            <Text style={{ color: C.green, fontWeight: "900", fontSize: 16 }}>✓</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 15, fontWeight: "800", color: C.navy }} numberOfLines={1}>{chosen.title}</Text>
+              <Text style={T.small} numberOfLines={1}>{[chosen.sub, t("pick.pinThere")].filter(Boolean).join(" · ")}</Text>
+            </View>
+          </View>
+        ) : (
+          <Text style={[T.small, { marginTop: 6 }]}>{t("pick.addNumber", { street: chosen.title })}</Text>
+        )
+      )}
+      {!busy && list.length > 0 && numberMissing(list, query) && (
+        <Text style={[T.small, { color: C.warnText, marginTop: 6 }]}>{t("pick.numberMissing", { address: query.trim() })}</Text>
+      )}
       {!busy && failed && !notFound && (
         <Text style={[T.small, { marginTop: 6 }]}>
           {failed === "none" ? t("pick.noSuggest") : `${t("pick.suggestFailed")} (${failed})`}
@@ -113,4 +149,5 @@ const st = themed(() => StyleSheet.create({
   item: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
   sep: { borderTopWidth: 1, borderTopColor: C.line },
   pin: { color: C.blue, fontSize: 12 },
+  chosen: { marginTop: 6, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: C.greenSoft },
 }));

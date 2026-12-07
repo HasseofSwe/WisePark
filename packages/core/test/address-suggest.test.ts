@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePhoton, photonUrl, shouldSuggest } from "../src/address-suggest.ts";
+import { exactAddress, numberMissing, parsePhoton, photonUrl, rankForQuery, shouldSuggest, splitHouseNumber } from "../src/address-suggest.ts";
 
 // Shaped like a real Photon answer (photon.komoot.io/api, GeoJSON FeatureCollection).
 const sample = {
@@ -39,5 +39,60 @@ describe("address suggestions", () => {
     expect(parsePhoton(sample, 1)).toHaveLength(1);
     expect(parsePhoton(null)).toEqual([]);
     expect(parsePhoton({ features: "x" as unknown })).toEqual([]);
+  });
+});
+
+describe("house numbers", () => {
+  const hit = (title: string, street: string, housenumber?: string, lat = 59.3175, sub = "Södermalm, Stockholm") =>
+    ({ title, sub, lat, lng: 18.06, street, ...(housenumber ? { housenumber } : {}) });
+  const list = [
+    hit("Hornsgatan", "Hornsgatan"),
+    hit("Hornsgatan 2", "Hornsgatan", "2"),
+    hit("Hornsgatan 20A", "Hornsgatan", "20A"),
+    hit("Hornsgatan 20", "Hornsgatan", "20"),
+    hit("Hornstullsstrand 20", "Hornstullsstrand", "20"),
+  ];
+
+  it("splits street and number", () => {
+    expect(splitHouseNumber("Hornsgatan 20")).toEqual({ street: "Hornsgatan", number: "20" });
+    expect(splitHouseNumber(" Hornsgatan 20 b ")).toEqual({ street: "Hornsgatan", number: "20B" });
+    expect(splitHouseNumber("Sankt Eriksgatan 117, Stockholm")).toEqual({ street: "Sankt Eriksgatan", number: "117" });
+    expect(splitHouseNumber("Hornsgatan")).toBeNull();
+    expect(splitHouseNumber("E4 20")).toBeNull();
+  });
+
+  it("puts the typed number first", () => {
+    expect(rankForQuery(list, "Hornsgatan 20").map((x) => x.title)).toEqual([
+      "Hornsgatan 20", "Hornsgatan 20A", "Hornsgatan", "Hornsgatan 2", "Hornstullsstrand 20",
+    ]);
+    expect(rankForQuery(list, "hornsgatan 20a")[0]?.title).toBe("Hornsgatan 20A");
+    expect(rankForQuery(list, "Hornsgatan", 2).map((x) => x.title)).toEqual(["Hornsgatan", "Hornsgatan 2"]);
+  });
+
+  it("picks the exact address by itself, only when it is unambiguous", () => {
+    expect(exactAddress(list, "Hornsgatan 20")?.title).toBe("Hornsgatan 20");
+    expect(exactAddress(list, "hornsgatan 20")?.title).toBe("Hornsgatan 20");
+    expect(exactAddress(list, "Hornsgatan")).toBeNull();
+    expect(exactAddress(list, "Hornsgatan 7")).toBeNull();
+    // Same street name in two towns: let the user choose.
+    const two = [hit("Storgatan 5", "Storgatan", "5", 59.33, "Östermalm, Stockholm"), hit("Storgatan 5", "Storgatan", "5", 59.37, "Solna")];
+    expect(exactAddress(two, "Storgatan 5")).toBeNull();
+    // Same address twice a few metres apart counts as one.
+    expect(exactAddress([hit("Storgatan 5", "Storgatan", "5"), hit("Storgatan 5", "Storgatan", "5", 59.31755)], "Storgatan 5")).not.toBeNull();
+  });
+
+  it("says when the number is missing", () => {
+    expect(numberMissing(list, "Hornsgatan 7")).toBe(true);
+    expect(numberMissing(list, "Hornsgatan 20")).toBe(false);
+    expect(numberMissing(list, "Hornsgatan")).toBe(false);
+  });
+
+  it("keeps street + number from Photon, and asks for more hits with a number", () => {
+    const r = parsePhoton(sample);
+    expect(r[0]).toMatchObject({ street: "Hornsgatan", housenumber: "12" });
+    expect(r[1]).toMatchObject({ street: "Hornsgatan" });
+    expect(r[1]?.housenumber).toBeUndefined();
+    expect(new URL(photonUrl("Hornsgatan 20")).searchParams.get("limit")).toBe("20");
+    expect(new URL(photonUrl("Hornsg")).searchParams.get("limit")).toBe("10");
   });
 });
