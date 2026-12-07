@@ -59,7 +59,7 @@ const LTF = "https://openparking.stockholm.se/LTF-Tolken/v1";
 /** Made-up rules only if explicitly asked for (screenshots, offline demos). */
 const DEMO_RULES_ON = process.env.EXPO_PUBLIC_DEMO_RULES === "1";
 
-async function ltfWithin(kind: string, lat: number, lng: number, radius: number): Promise<LtfCollection> {
+async function ltfFetch(kind: string, lat: number, lng: number, radius: number): Promise<LtfCollection> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
@@ -71,13 +71,51 @@ async function ltfWithin(kind: string, lat: number, lng: number, radius: number)
   }
 }
 
+/**
+ * The city's rules change rarely, so answers are kept a while: fetched with
+ * some margin, they serve any later look within SLACK_M of the same spot
+ * (GPS that settles, a re-check, "Jag har parkerat" right after the start
+ * screen) without asking the server again. Filtered to the asked radius, so
+ * the result is the same as a fresh fetch.
+ */
+const SLACK_M = 30;
+const LTF_TTL_MS = 15 * 60_000;
+const ltfCache: { kind: string; lat: number; lng: number; radius: number; at: number; data: Promise<LtfCollection> }[] = [];
+const metres = (aLat: number, aLng: number, bLat: number, bLng: number) => {
+  const k = Math.PI / 180;
+  const x = (bLng - aLng) * k * Math.cos(((aLat + bLat) / 2) * k);
+  const y = (bLat - aLat) * k;
+  return Math.hypot(x, y) * 6_371_000;
+};
+
+async function ltfWithin(kind: string, lat: number, lng: number, radius: number): Promise<LtfCollection> {
+  const now = Date.now();
+  for (let i = ltfCache.length - 1; i >= 0; i--) if (now - ltfCache[i].at > LTF_TTL_MS) ltfCache.splice(i, 1);
+  let hit = ltfCache.find((c) => c.kind === kind && c.radius >= radius + metres(c.lat, c.lng, lat, lng));
+  if (!hit) {
+    hit = { kind, lat, lng, radius: radius + SLACK_M, at: now, data: ltfFetch(kind, lat, lng, radius + SLACK_M) };
+    const entry = hit;
+    // A failed fetch is not kept: the next look asks again.
+    entry.data.catch(() => { const i = ltfCache.indexOf(entry); if (i >= 0) ltfCache.splice(i, 1); });
+    ltfCache.push(entry);
+    if (ltfCache.length > 40) ltfCache.shift();
+  }
+  const fc = await hit.data;
+  return { ...fc, features: (fc.features ?? []).filter((f) => distanceToFeatureM(lat, lng, f) <= radius + 3) };
+}
+
 /** Rules straight from Stockholm's open traffic regulations (no key needed). */
 async function checkLtf(lat: number, lng: number, accuracy: number): Promise<CheckResult> {
-  const [fc, service, place] = await Promise.all([
+  const placing = placeAt(lat, lng);
+  const [fc, service] = await Promise.all([
     ltfWithin("ptillaten", lat, lng, 60),
     ltfWithin("servicedagar", lat, lng, 60).catch(() => null),
-    placeAt(lat, lng),
   ]);
+  // The phone's address lookup only adds the house number: never let a slow one hold up the answer.
+  let place = await Promise.race([placing, wait(GEOCODE_GRACE_MS).then(() => null)]);
+  // Without any city data the town decides the text ("Vi har inte reglerna för Solna"): worth waiting for.
+  if (!place && !(fc.features ?? []).length && !(service?.features ?? []).length) place = await placing;
+  place ??= { street: UNKNOWN };
   const geo = place.street;
   const pick = pickLtfSegment(fc, lat, lng, accuracy, 30, signUserFor(profile), stockholmDate(new Date()));
   const seg = pick.segment;
@@ -202,16 +240,32 @@ export async function checkLocation(lat: number, lng: number, accuracy: number):
   };
 }
 
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** How long the rules wait for the phone's address lookup once the city data is in. */
+const GEOCODE_GRACE_MS = 500;
+type Place = { street: string; city?: string | null; subregion?: string | null };
+/** Addresses already looked up (about 11 m squares): the same spot is not asked twice. */
+const placeCache = new Map<string, Promise<Place>>();
+
 /** "Dalagatan 34" plus city, via the phone's geocoder. */
-async function placeAt(lat: number, lng: number): Promise<{ street: string; city?: string | null; subregion?: string | null }> {
-  try {
-    const [a] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
-    const street = a?.street ? (a.streetNumber ? `${a.street} ${a.streetNumber}` : a.street) : a?.name || UNKNOWN;
-    return { street, city: a?.city, subregion: a?.subregion };
-  } catch {
-    // web without key / offline
-    return { street: UNKNOWN };
-  }
+function placeAt(lat: number, lng: number): Promise<Place> {
+  const key = `${lat.toFixed(4)},${(lng * 0.5).toFixed(4)}`;
+  const known = placeCache.get(key);
+  if (known) return known;
+  const p = (async (): Promise<Place> => {
+    try {
+      const [a] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+      const street = a?.street ? (a.streetNumber ? `${a.street} ${a.streetNumber}` : a.street) : a?.name || UNKNOWN;
+      return { street, city: a?.city, subregion: a?.subregion };
+    } catch {
+      // web without key / offline: not kept, ask again next time
+      placeCache.delete(key);
+      return { street: UNKNOWN };
+    }
+  })();
+  placeCache.set(key, p);
+  if (placeCache.size > 60) placeCache.delete(placeCache.keys().next().value!);
+  return p;
 }
 
 /** "Dalagatan 34", via the phone's geocoder. */

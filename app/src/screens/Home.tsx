@@ -73,7 +73,8 @@ export function Home({ ctl }: { ctl: Ctl }) {
     } else ctl.showTab("account");
   };
   const car = act?.parkedAt ?? null;
-  const center = car ?? ctl.here?.fix ?? null;
+  // The map shows at once: where the car is, the latest answer, the last known position, or Stockholm.
+  const center = car ?? ctl.here?.fix ?? ctl.mapPos ?? STOCKHOLM;
   const points: MapPoint[] = [
     ...(ctl.here && ans && !act ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "zone" as const, tone: ans.map.tone, label: ans.map.label }] : []),
     ...ctl.st.places.map((p) => ({ lat: p.lat, lng: p.lng, kind: "place" as const, label: p.name })),
@@ -100,7 +101,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
             <Map points={[]} center={pickCenter} onMove={setPickNow} />
             <CenterPin />
           </>
-        ) : center && <Map points={points} center={center} padBottom={300} />}
+        ) : <Map points={points} center={center} padBottom={300} />}
       </View>
 
       <View style={s.top}>
