@@ -148,7 +148,7 @@ export function History({ ctl }: { ctl: Ctl }) {
 
   // ---- list per month ----
   return (
-    <Screen top={<TopBar title={t("hist.title")} onBack={() => ctl.showTab("home")} />}>
+    <Screen top={<TopBar title={t("hist.title")} onBack={() => ctl.showTab("active")} />}>
       {!cur ? (
         <Card><Text style={T.mut}>{t("hist.empty")}</Text></Card>
       ) : (

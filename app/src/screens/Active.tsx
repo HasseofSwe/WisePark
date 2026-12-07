@@ -8,6 +8,7 @@ import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Ring, Screen, Segmented, Sheet,
 import { SpacingCard } from "../ui/SpacingCard";
 import { NotifOffCard } from "../ui/Permission";
 import { openDirections } from "../about";
+import { HubRow } from "../ui/HubRow";
 
 /** Countdown: "2:05:09", or "5 d 3 tim" when more than a day is left. */
 function hms(ms: number, lang: "sv" | "en" = "sv") {
@@ -35,9 +36,20 @@ export function Active({ ctl }: { ctl: Ctl }) {
   const loc = lang === "sv" ? "sv-SE" : "en-GB";
   const hm = (ms: number) => new Date(ms).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" });
   const home = () => ctl.showTab("home");
-  const top = <TopBar title={t("active.title")} onBack={home} />;
+  const top = <TopBar title={t("tabs.parking")} />;
   const stopAndHome = async () => { setEnding(false); await ctl.stop(); home(); };
   const end_ = () => (a && !a.paid && op ? setEnding(true) : stopAndHome());
+
+  const more = (
+    <>
+      <Text style={[T.h3, { marginTop: 14, marginLeft: 4 }]}>{t("park.more")}</Text>
+      <Card>
+        <HubRow first icon="history" title={t("hist.title")} sub={t("park.historySub")} onPress={() => ctl.showTab("history")} />
+        <HubRow icon="disc" title={t("pdisc.title")} sub={t("park.pdiscSub")} onPress={() => ctl.go("pdisc")} />
+        <HubRow icon="house" title={t("boende.title")} sub={t("park.boendeSub")} onPress={() => ctl.go("boende")} />
+      </Card>
+    </>
+  );
 
   if (!a)
     return (
@@ -47,6 +59,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
           <Text style={T.mut}>{t("active.noneSub")}</Text>
           <LinkBtn label={t("active.toMap")} onPress={home} />
         </Card>
+        {more}
       </Screen>
     );
 
@@ -124,6 +137,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
         <LinkBtn label={t("active.findCar")} onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
         <Text style={[T.small, { textAlign: "center", marginTop: 10 }]}>{t("active.bgHint")}</Text>
         {TEST_TOOLS && <LinkBtn label={t("active.simulate")} color={C.mut} onPress={ctl.simulateDeparture} />}
+        {more}
       </Screen>
       {endSheet}
       {extending && (

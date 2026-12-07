@@ -67,7 +67,7 @@ function List({ ctl, onAdd, onHere, onOpen }: { ctl: Ctl; onAdd: () => void; onH
     .map((p) => ({ p, ban: p.rules?.length ? nextPlaceBan(p.rules, now) : null }))
     .sort((a, b) => (a.ban?.start ?? Infinity) - (b.ban?.start ?? Infinity));
   return (
-    <Screen top={<TopBar title={t("places.title")} onBack={() => ctl.showTab("home")} />}>
+    <Screen top={<TopBar title={t("places.title")} />}>
       <Text style={[T.mut, { marginBottom: 10 }]}>{t("pl.intro")}</Text>
       {rows.length === 0 && <Card><Text style={T.mut}>{t("places.empty")}</Text></Card>}
       {rows.map(({ p, ban }) => {

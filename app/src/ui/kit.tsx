@@ -215,8 +215,8 @@ export const T = themed(() => ({
 }));
 
 /* ---- pages and icons ---- */
-export type Tab = "home" | "sign" | "active" | "places" | "account" | "notif" | "history" | "about";
-export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house";
+export type Tab = "home" | "check" | "sign" | "active" | "places" | "account" | "notif" | "history" | "about";
+export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "map";
 export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; color?: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 2.2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
@@ -233,6 +233,7 @@ export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; colo
       {name === "ruler" && (<><Path d="M3 17L17 3l4 4L7 21Z" {...p} /><Path d="M7 13l2 2M10 10l2 2M13 7l2 2" {...p} /></>)}
       {name === "house" && <Path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z" {...p} />}
       {name === "history" && (<><Path d="M3 12a9 9 0 1 0 3-6.7L3 8" {...p} /><Path d="M3 3v5h5M12 7v5l3 2" {...p} /></>)}
+      {name === "map" && (<><Path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2Z" {...p} /><Path d="M9 4v14M15 6v14" {...p} /></>)}
       {name === "bell" && (<><Path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z" {...p} /><Path d="M10 21h4" {...p} /></>)}
     </Svg>
   );

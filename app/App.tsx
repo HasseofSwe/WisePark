@@ -19,7 +19,8 @@ import { LangContext, deviceLang, duration, reasonText, translate, type Key, typ
 import { clearState, initialState, loadState, newId, saveState, userProfile, type AppState, type Place } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
 import { C, applyTheme, themed, type Tab } from "./src/ui/kit";
-import { Menu } from "./src/ui/Menu";
+import { TabBar, groupOf } from "./src/ui/TabBar";
+import { Check } from "./src/screens/Check";
 import { Intro } from "./src/ui/Intro";
 import { Notif } from "./src/screens/Notif";
 import { Home } from "./src/screens/Home";
@@ -746,7 +747,7 @@ export default function App() {
         return true;
       }
       if (tab !== "home") {
-        setTab(tab === "about" ? "account" : "home");
+        setTab(tab === "about" ? "account" : tab === "history" ? "active" : tab === "sign" ? "check" : "home");
         return true;
       }
       return false;
@@ -817,6 +818,7 @@ export default function App() {
     : overlay === "carphoto" ? <CarPhoto ctl={ctl} />
     : overlay === "boende" ? <Boende ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
+    : tab === "check" ? <Check ctl={ctl} />
     : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />
     : tab === "places" ? <Places ctl={ctl} />
@@ -839,9 +841,9 @@ export default function App() {
               </Text>
             )}
             {busy && <ActivityIndicator style={s.busy} color={C.blue} />}
-            {menuOpen && <Menu ctl={ctl} onClose={() => setMenuOpen(false)} />}
             {askPlaces && <PlaceAsk ctl={ctl} />}
           </View>
+          <TabBar ctl={ctl} current={groupOf(tab, overlay)} />
         </SafeAreaView>
       </SafeAreaProvider>
     </LangContext.Provider>

@@ -8,7 +8,7 @@ import { vehicleSummary } from "../ui/VehicleForm";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
-import { AnswerBox, Btn, C, Chip, LinkBtn, MenuButton, RoundBtn, T, themed, isDark } from "../ui/kit";
+import { AnswerBox, Btn, C, Chip, LinkBtn, RoundBtn, T, themed, isDark } from "../ui/kit";
 import { AddressSearch } from "../ui/AddressSearch";
 import { SpacingCard } from "../ui/SpacingCard";
 import * as Location from "expo-location";
@@ -106,7 +106,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
 
       <View style={s.top}>
         <View style={{ flex: 1 }}><Logo height={26} dark={isDark()} /></View>
-        <MenuButton onPress={ctl.openMenu} dot={!!act} label={t("menu.open")} />
+        <RoundBtn icon="user" label={t("tabs.profile")} onPress={() => ctl.showTab("account")} />
       </View>
       {pill && !picking && (
         <Pressable style={s.pill} onPress={() => ctl.go(pill.go)} accessibilityRole="button">
