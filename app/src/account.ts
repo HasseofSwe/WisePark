@@ -89,9 +89,9 @@ export const resetSyncMark = () => { lastPushed = ""; };
 let syncedUid: string | null = null;
 
 /** Saves the phone's data to the account. Returns false if it could not (offline etc.). */
-export async function pushAccount(st: AppState): Promise<boolean> {
+export async function pushAccount(st: AppState, onSaved?: (key: string) => void): Promise<boolean> {
   const key = syncKey(st);
-  if (key === lastPushed) return true;
+  if (key === lastPushed) { onSaved?.(key); return true; }
   const uid = await ensureUser();
   if (!uid) return false;
   const sb = supabase!;
@@ -120,6 +120,7 @@ export async function pushAccount(st: AppState): Promise<boolean> {
     if (failed?.error) throw failed.error;
     lastPushed = key;
     syncedUid = uid;
+    onSaved?.(key);
     return true;
   } catch (e) {
     console.warn("[account] sync failed", e);
@@ -174,9 +175,18 @@ export async function pullIfSignedIn(): Promise<AccountData | null> {
   return pullAccount();
 }
 
-/** Patch for the app state after signing in to an existing account. */
-export function mergedState(st: AppState, remote: AccountData): Partial<AppState> {
-  const m = mergeAccount(accountData(st), remote, st.historyRemoved ?? []);
+/** The phone has changes that never reached the account (app closed, offline). */
+export const hasUnsavedChanges = (st: AppState) => !!st.syncedKey && st.syncedKey !== syncKey(st);
+
+/**
+ * Patch for the app state after signing in to an existing account.
+ * phoneWins: the phone's own changes are newer than the account's (see
+ * hasUnsavedChanges), so its places, cars and settings win; anything only in
+ * the account is still added.
+ */
+export function mergedState(st: AppState, remote: AccountData, phoneWins = false): Partial<AppState> {
+  const mine = accountData(st);
+  const m = phoneWins ? mergeAccount(remote, mine, st.historyRemoved ?? []) : mergeAccount(mine, remote, st.historyRemoved ?? []);
   const localHistory = new Map(st.history.map((h) => [h.start, h]));
   const s = m.settings!;
   const { studVoice, placeExtra: extra, carExtra: cextra, ...notif } = s.notif as Partial<AppState["notif"]> & { studVoice?: boolean; placeExtra?: PlaceExtra; carExtra?: CarExtra };

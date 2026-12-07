@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { nextPlaceBan, type PlaceRule, type Weekday } from "../../../packages/core/src/index.ts";
@@ -181,11 +181,21 @@ function Edit({ ctl, initial, isNew, onDone }: { ctl: Ctl; initial: Place; isNew
   const ban = useMemo(() => (valid.length ? nextPlaceBan(valid, Date.now()) : null), [valid]);
   const hoursKey: Record<number, Key> = { 24: "notif.h24", 12: "notif.h12", 2: "notif.h2" };
   const setRule = (i: number, r: PlaceRule | null) => setP({ ...p, rules: r ? rules.map((x, j) => (j === i ? r : x)) : rules.filter((_, j) => j !== i) });
+  // A saved place keeps its changes however the user leaves (back arrow, Android
+  // back, menu), like every other setting in the app. Only a new place needs "Spara".
+  const done = useRef(false);
   const save = () => {
     const out = { ...p, name: p.name.trim() || p.address || t("pl.newTitle"), rules: valid };
+    done.current = true;
     ctl.savePlace(out);
     return out;
   };
+  const leave = useRef<() => void>(() => {});
+  leave.current = () => {
+    if (isNew || done.current || JSON.stringify(p) === JSON.stringify(initial)) return;
+    save();
+  };
+  useEffect(() => () => leave.current(), []);
   return (
     <Screen top={<TopBar title={t("pl.editTitle")} onBack={onDone} />}>
       <Card>
@@ -221,14 +231,14 @@ function Edit({ ctl, initial, isNew, onDone }: { ctl: Ctl; initial: Place; isNew
         </Row>
         <Row>
           <View style={{ flex: 1 }}><Text style={T.b}>{t("pl.auto")}</Text></View>
-          <Toggle value={p.auto} onChange={(auto) => setP({ ...p, auto })} label={t("pl.auto")} />
+          <Toggle value={p.auto} onChange={(auto) => { setP({ ...p, auto }); if (!isNew) ctl.setPlace(p.id, { auto }); }} label={t("pl.auto")} />
         </Row>
       </Card>
       <Btn label={t("pl.save")} variant="yellow" onPress={() => { save(); onDone(); }} />
       {ctl.carPlace.placeId !== p.id && valid.length > 0 && (
         <LinkBtn label={t("pl.setCar")} onPress={async () => { const out = save(); onDone(); await ctl.setCarAt(out.id, out); }} />
       )}
-      {!isNew && <LinkBtn label={t("pl.delete")} color={C.red} onPress={() => { ctl.setPlace(p.id, null); onDone(); }} />}
+      {!isNew && <LinkBtn label={t("pl.delete")} color={C.red} onPress={() => { done.current = true; ctl.setPlace(p.id, null); onDone(); }} />}
     </Screen>
   );
 }

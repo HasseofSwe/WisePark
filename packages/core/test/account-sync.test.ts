@@ -66,6 +66,16 @@ describe("mergeAccount (signing in on a phone that has data)", () => {
     expect(m).toEqual(phone);
   });
 
+  it("phone's unsaved change wins when the phone is passed as the newer side", () => {
+    // The account still has the place with "Fråga om bevakning" off; the phone switched it on but closed before saving.
+    const remote: AccountData = { ...phone, places: [{ ...phone.places[0]!, auto: false }, { id: "p2", name: "Jobbet", lat: 59.34, lng: 18.06, auto: true }] };
+    const mine: AccountData = { ...phone, places: [{ ...phone.places[0]!, auto: true }] };
+    expect(mergeAccount(mine, remote).places.find((p) => p.id === "p1")?.auto).toBe(false);
+    const m = mergeAccount(remote, mine);
+    expect(m.places.find((p) => p.id === "p1")?.auto).toBe(true);
+    expect(m.places.map((p) => p.id).sort()).toEqual(["p1", "p2"]);
+  });
+
   it("picks a car that exists when the selected one is gone", () => {
     const m = mergeAccount({ ...phone, cars: [], settings: { ...settings, selectedPlate: "GONE1" } },
       { cars: [{ plate: "NEW1" }], places: [], history: [], settings: { ...settings, selectedPlate: "GONE2" } });
