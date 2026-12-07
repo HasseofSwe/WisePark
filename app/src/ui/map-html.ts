@@ -17,9 +17,17 @@ export interface MapPoint {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-/** padBottom: pixels covered by a panel at the bottom, so the centre is shown above it. */
+/** The points as the page's wpSet() takes them (labels escaped). */
+export const mapPointsJson = (points: MapPoint[]) => JSON.stringify(points.map((p) => ({ ...p, label: p.label ? esc(p.label) : "" })));
+
+/**
+ * The page is loaded once. Later points and centre are sent with
+ * wpSet(points, center), so the map never reloads (Leaflet and the tiles
+ * stay): the phone calls it with injectJavaScript, the web iframe gets it as
+ * a message {t:"wp-set", points, center}.
+ * padBottom: pixels covered by a panel at the bottom, so the centre is shown above it.
+ */
 export function mapHtml(points: MapPoint[], center: { lat: number; lng: number }, padBottom = 0): string {
-  const pts = JSON.stringify(points.map((p) => ({ ...p, label: p.label ? esc(p.label) : "" })));
   return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>${LEAFLET_CSS}</style>
 <style>html,body,#m{margin:0;height:100%;background:#e9ece6;touch-action:none}
@@ -29,20 +37,29 @@ export function mapHtml(points: MapPoint[], center: { lat: number; lng: number }
 .leaflet-control-attribution{font-size:9px}</style></head><body><div id="m"></div>
 <script>${LEAFLET_JS.split("</script").join("<\\/script")}</script>
 <script>
-var m=L.map('m',{zoomControl:false,attributionControl:true,dragging:true,touchZoom:true,tap:true}).setView([${center.lat},${center.lng}],16);
+var m=L.map('m',{zoomControl:false,attributionControl:true,dragging:true,touchZoom:true,tap:true});
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
 var pin='<svg class="pin" viewBox="116 74 280 400"><path d="M256 462 C226 400 126 330 126 214 A130 130 0 0 1 386 214 C386 330 286 400 256 462Z" fill="#ffd21f" stroke="#0b1726" stroke-width="10"/><path d="M160 214 Q256 128 352 214 Q256 300 160 214Z" fill="#0b1726"/><circle cx="256" cy="214" r="44" fill="#ffd21f"/><circle cx="256" cy="214" r="19" fill="#0b1726"/><circle cx="272" cy="198" r="9" fill="#fff"/></svg>';
-var b=[];var Z={free:'#16804a',paid:'#0a4ea2',no:'#d8262f'};
-${pts}.forEach(function(p){
-  if(p.kind==='zone'){var c=Z[p.tone]||Z.paid;L.circle([p.lat,p.lng],{radius:45,color:c,weight:3,opacity:.8,fillColor:c,fillOpacity:.18}).addTo(m);
-    L.marker([p.lat,p.lng],{icon:L.divIcon({html:'<div class="zl" style="background:'+c+'">'+p.label+'</div>',className:'',iconSize:[0,0]})}).addTo(m);return;}
-  if(p.kind==='me'&&p.accuracy>8)L.circle([p.lat,p.lng],{radius:p.accuracy,color:'#0a4ea2',weight:1,opacity:.5,fillColor:'#0a4ea2',fillOpacity:.1}).addTo(m);
-  var icon = p.kind==='car' ? L.divIcon({html:pin,className:'',iconSize:[34,44],iconAnchor:[17,44]})
-    : p.kind==='me' ? L.divIcon({html:'<div class="me"></div>',className:'',iconSize:[24,24],iconAnchor:[12,12]})
-    : L.divIcon({html:'<div class="pl">'+p.label+'</div>',className:'',iconSize:null,iconAnchor:[0,10]});
-  L.marker([p.lat,p.lng],{icon:icon}).addTo(m); b.push([p.lat,p.lng]);
-});
-if(${padBottom}>0)m.panBy([0,${Math.round(padBottom / 2)}],{animate:false});
+var Z={free:'#16804a',paid:'#0a4ea2',no:'#d8262f'};var layer=L.layerGroup().addTo(m);var at=null;var pad=${Math.round(padBottom / 2)};
+function wpSet(pts,c){
+  layer.clearLayers();
+  pts.forEach(function(p){
+    if(p.kind==='zone'){var z=Z[p.tone]||Z.paid;L.circle([p.lat,p.lng],{radius:45,color:z,weight:3,opacity:.8,fillColor:z,fillOpacity:.18}).addTo(layer);
+      L.marker([p.lat,p.lng],{icon:L.divIcon({html:'<div class="zl" style="background:'+z+'">'+p.label+'</div>',className:'',iconSize:[0,0]})}).addTo(layer);return;}
+    if(p.kind==='me'&&p.accuracy>8)L.circle([p.lat,p.lng],{radius:p.accuracy,color:'#0a4ea2',weight:1,opacity:.5,fillColor:'#0a4ea2',fillOpacity:.1}).addTo(layer);
+    var icon = p.kind==='car' ? L.divIcon({html:pin,className:'',iconSize:[34,44],iconAnchor:[17,44]})
+      : p.kind==='me' ? L.divIcon({html:'<div class="me"></div>',className:'',iconSize:[24,24],iconAnchor:[12,12]})
+      : L.divIcon({html:'<div class="pl">'+p.label+'</div>',className:'',iconSize:null,iconAnchor:[0,10]});
+    L.marker([p.lat,p.lng],{icon:icon}).addTo(layer);
+  });
+  // Move only when the centre itself changed (not when the user has dragged and only the answer changed).
+  if(c&&(!at||Math.abs(at.lat-c.lat)>1e-6||Math.abs(at.lng-c.lng)>1e-6)){
+    var first=!at;at=c;m.setView([c.lat,c.lng],first?16:m.getZoom(),{animate:false});if(pad>0)m.panBy([0,pad],{animate:false});
+  }
+}
+window.wpSet=wpSet;
+window.addEventListener('message',function(e){try{var d=typeof e.data==='string'?JSON.parse(e.data):e.data;if(d&&d.t==='wp-set')wpSet(d.points,d.center);}catch(_){}});
+wpSet(${mapPointsJson(points)},{lat:${center.lat},lng:${center.lng}});
 m.on('moveend',function(){var c=m.getCenter();var s=JSON.stringify({t:'wp-move',lat:c.lat,lng:c.lng});if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else if(window.parent!==window)window.parent.postMessage(s,'*');});
 </script></body></html>`;
 }

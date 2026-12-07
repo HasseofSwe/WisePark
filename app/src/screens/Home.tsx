@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { boendeState, signDayType, seasonalWarnings, stockholmDate } from "../../../packages/core/src/index.ts";
@@ -13,6 +13,9 @@ import { AddressSearch } from "../ui/AddressSearch";
 import { SpacingCard } from "../ui/SpacingCard";
 import * as Location from "expo-location";
 import { openAppSettings, openDirections } from "../about";
+
+/** The last "choose on the map" request the start screen has opened. */
+let pickHandled = 0;
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
 
@@ -80,16 +83,17 @@ export function Home({ ctl }: { ctl: Ctl }) {
     } else ctl.showTab("account");
   };
   // "Välj platsen på kartan" from the parking view.
-  const lastPick = useRef(ctl.pickReq);
+  // (Module-level: the start screen may mount fresh when that view closes.)
   useEffect(() => {
-    if (ctl.pickReq === lastPick.current) return;
-    lastPick.current = ctl.pickReq;
+    if (ctl.pickReq === pickHandled) return;
+    pickHandled = ctl.pickReq;
     startPicking();
   }, [ctl.pickReq]); // eslint-disable-line react-hooks/exhaustive-deps
   const seekHere = ctl.seek?.for === "here" ? ctl.seek : null;
   const meFix = ctl.here?.fix ?? seekHere?.fix ?? null;
   const car = act?.parkedAt ?? null;
-  const center = car ?? meFix;
+  // The map shows at once: where the car is, the latest answer or GPS fix, the last known position, or Stockholm.
+  const center = car ?? meFix ?? ctl.mapPos ?? STOCKHOLM;
   const points: MapPoint[] = [
     ...(ctl.here && ans && !act && !problem ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "zone" as const, tone: ans.map.tone, label: ans.map.label }] : []),
     ...ctl.st.places.map((p) => ({ lat: p.lat, lng: p.lng, kind: "place" as const, label: p.name })),
@@ -116,7 +120,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
             <Map points={[]} center={pickCenter} onMove={setPickNow} />
             <CenterPin />
           </>
-        ) : center && <Map points={points} center={center} padBottom={300} />}
+        ) : <Map points={points} center={center} padBottom={300} />}
       </View>
 
       <View style={s.top}>

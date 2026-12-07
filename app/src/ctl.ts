@@ -17,6 +17,10 @@ export interface Ctl {
   /** Latest check for where the user is (start screen). */
   here: { fix: Fix; check: CheckResult } | null;
   hereStatus: "idle" | "locating" | "denied" | "ok" | "error";
+  /** Where to centre the map before the first answer (last known position), or null. */
+  mapPos: { lat: number; lng: number } | null;
+  /** After a sign-in: shows it at once, fetches and merges the account in the background. after(hadData) runs when that is done. */
+  signedIn: (email: string, patch: Partial<AppState>, after?: (hadData: boolean) => void) => void;
   /** Check shown on the zone screen (after "Jag har parkerat"). */
   parkCheck: { fix: Fix; check: CheckResult } | null;
   /** Looking for the position ("gps", best fix so far) or the rules for it ("rules").

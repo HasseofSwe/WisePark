@@ -8,7 +8,6 @@ import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Screen, Segmented, Sheet, SumRow, T, TopBar } from "../ui/kit";
 import { SpacingCard } from "../ui/SpacingCard";
 import { Map } from "../ui/Map";
-import type { Fix } from "../ctl";
 
 const PAYMENTS_ENABLED = Platform.OS !== "web";
 
@@ -145,9 +144,7 @@ function Seeking({ ctl }: { ctl: Ctl }) {
   const { t } = useT();
   const sk = ctl.seek;
   const fix = sk?.fix ?? null;
-  // Redraw the map only when the position moves or sharpens noticeably (each redraw reloads it).
-  const [shown, setShown] = useState<Fix | null>(fix);
-  if (fix && (!shown || moved(shown, fix))) setShown(fix);
+  const shown = fix;
   const rules = sk?.stage === "rules";
   const acc = fix ? Math.round(fix.accuracy) : null;
   return (
@@ -171,8 +168,3 @@ function Seeking({ ctl }: { ctl: Ctl }) {
   );
 }
 
-function moved(a: Fix, b: Fix): boolean {
-  const dy = (a.lat - b.lat) * 111_320;
-  const dx = (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180);
-  return Math.hypot(dx, dy) > 8 || b.accuracy < a.accuracy * 0.7 || b.accuracy > a.accuracy * 1.5;
-}
