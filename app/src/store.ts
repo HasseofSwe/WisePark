@@ -138,6 +138,12 @@ export interface AppState {
   /** Scheduled boendeparkering reminders, and what they were planned for. */
   boendeNoticeIds?: string[];
   boendeKey?: string;
+  /**
+   * What was last saved to the account (syncKey). If the app closed before a
+   * change reached the account, the phone's copy must win over the account's
+   * older copy on the next start.
+   */
+  syncedKey?: string;
 }
 
 export const initialState: AppState = {

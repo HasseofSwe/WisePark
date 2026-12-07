@@ -6,7 +6,7 @@ import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { pruneHistory, addDays, boendeReminderPlan, getOperator, stockholmEpoch, stockholmNow, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
-import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
+import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
@@ -163,14 +163,15 @@ export default function App() {
   useEffect(() => {
     if (!loaded || !BACKEND) return;
     pullIfSignedIn()
-      .then((remote) => { if (remote) setSt((cur) => ({ ...cur, ...mergedState(cur, remote) })); })
+      // A change that never reached the account (app closed within seconds) must not be undone by the older copy there.
+      .then((remote) => { if (remote) setSt((cur) => ({ ...cur, ...mergedState(cur, remote, hasUnsavedChanges(cur)) })); })
       .catch((e) => console.warn("[account] fetch on start failed", e))
       .finally(() => setPulled(true));
   }, [loaded]);
   const accountKey = syncKey(st);
   useEffect(() => {
     if (!loaded || !pulled || !BACKEND) return;
-    const id = setTimeout(() => pushAccount(latest.current.st).catch(() => {}), 2000);
+    const id = setTimeout(() => pushAccount(latest.current.st, (syncedKey) => setSt((cur) => (cur.syncedKey === syncedKey ? cur : { ...cur, syncedKey }))).catch(() => {}), 2000);
     return () => clearTimeout(id);
   }, [accountKey, loaded, pulled]); // eslint-disable-line react-hooks/exhaustive-deps
 
