@@ -1,4 +1,7 @@
 import { formatDuration, type Assessment } from "./rules.ts";
+import { addDays } from "./calendar.ts";
+import { stockholmNow } from "./boende-permit.ts";
+import { stockholmEpoch } from "./place-rules.ts";
 
 export interface PlannedReminder {
   kind: "max_duration" | "service_day" | "no_parking" | "paid_starts";
@@ -32,4 +35,21 @@ export function reminderPlan(a: Assessment, street: string, warnBefore = WARN_BE
     });
   }
   return out;
+}
+
+/**
+ * A ban that starts at night (22:00–08:00 Stockholm time) gets a reminder the evening before,
+ * so the car can be moved before bedtime instead of 15 minutes before 00:00.
+ * Returns epoch ms for `hour`:00 that evening, or null when it is not a night ban,
+ * the evening has passed, or it would come too close to the normal reminder.
+ */
+export function eveningBefore(deadlineAt: number, now: number, hour = 20, warnBefore = WARN_BEFORE_MIN): number | null {
+  const local = stockholmNow(new Date(deadlineAt));
+  const h = local.minute / 60;
+  if (!(h >= 22 || h < 8)) return null;
+  const day = h < 8 ? addDays(local.date, -1) : local.date;
+  const at = stockholmEpoch(day, hour * 60);
+  if (at <= now + 5 * 60_000) return null;
+  if (at >= deadlineAt - (warnBefore + 30) * 60_000) return null;
+  return at;
 }

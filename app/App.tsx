@@ -5,7 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { FixWait, pruneHistory, addDays, boendeReminderPlan, getOperator, stockholmEpoch, stockholmNow, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
+import { FixWait, pruneHistory, addDays, boendeReminderPlan, getOperator, stockholmEpoch, stockholmNow, inStuddedSeason, isRedDay, reminderPlan, eveningBefore, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
@@ -423,6 +423,7 @@ export default function App() {
     setOverlay(null);
   }, []);
   const [pickReq, setPickReq] = useState(0);
+  const [extendReq, setExtendReq] = useState(0);
 
   // During parking: keep the distance check for where the car stands (also after a restart).
   useEffect(() => {
@@ -473,7 +474,7 @@ export default function App() {
   }), [t, lang]);
 
   // ---- start watching / paying ----
-  const confirm = useCallback(async ({ pay, openOperator: andOpen, minutes = null }: { pay: boolean; openOperator: boolean; minutes?: number | null }) => {
+  const confirm = useCallback(async ({ pay, openOperator: andOpen, minutes = null, paidIn = null }: { pay: boolean; openOperator: boolean; minutes?: number | null; paidIn?: string | null }) => {
     const pc = parkCheck;
     const plate = latest.current.st.selectedPlate;
     if (!pc?.check.assessment || !plate) return;
@@ -501,8 +502,11 @@ export default function App() {
           : { title: t("rem.moveTitle"), body: t("rem.moveBody", { reason: reasonText(lang, a.deadlineReason ?? ""), time: hm(now + (a.minutesUntilDeadline ?? 0) * 60_000), street }) };
       const deadlineAt = a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
       const endAt = minutes !== null && (deadlineAt === null || now + minutes * 60_000 < deadlineAt) ? now + minutes * 60_000 : null;
-      const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan.map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
+      const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" | "evening" }[] = plan.map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
       if (endAt && ns.soon) reminders.push({ at: endAt - warn * 60_000, ...endText(street, endAt), kind: "end" });
+      // A ban at night: also remind the evening before, 20:00, so the car is moved before bedtime.
+      const evening = deadlineAt && ns.move ? eveningBefore(deadlineAt, now, 20, warn) : null;
+      if (evening) reminders.push({ at: evening, title: t("rem.eveningTitle"), body: t("rem.eveningBody", { reason: reasonText(lang, a.deadlineReason ?? ""), time: hm(deadlineAt!), street }), kind: "evening" });
       reminders.sort((x, y) => x.at - y.at);
       const reminderIds: string[] = [];
       if (reminders.length && (await ensureNotificationPermission())) {
@@ -518,12 +522,15 @@ export default function App() {
           deadlineReason: a.deadlineReason, reminderIds,
           reminders,
           street, zoneCode: a.zoneCode, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
-          ...historyStart(pc, plate, andOpen ? latest.current.operator?.id ?? null : null, lang, t, now, userProfile(latest.current.st).boende),
+          paidSaid: paidIn,
+          ...historyStart(pc, plate, andOpen || paidIn ? latest.current.operator?.id ?? null : null, lang, t, now, userProfile(latest.current.st).boende),
         },
       });
       setParkCheck(null);
       setOverlay(null);
-      setTab("active");
+      // Back to the map, which now shows the parking (the assistant's "Vi bevakar din bil").
+      setTab("home");
+      setMessage(t("park.watchingNow"));
       if (andOpen && Platform.OS !== "web") await openOperator(a.zoneCode);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -892,6 +899,7 @@ export default function App() {
   const ctl: Ctl = {
     st, operator, busy, error, message, here, hereStatus, mapPos, parkCheck, bgRunning, signedIn, seek, retryRules, cancelSeek,
     pickReq, requestPick: () => { cancelSeek(); setTab("home"); setPickReq((n) => n + 1); },
+    extendReq, requestExtend: () => { setOverlay(null); setTab("active"); setExtendReq((n) => n + 1); },
     spacing, recheckSpacing, measureKind, setMeasureKind,
     extend, setManualPlace, manualPlace: manual,
     update, go: setOverlay, showTab, back, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, Text, TextInput, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import * as ImagePicker from "expo-image-picker";
-import { BOENDE_PAYS, boendeReminderPlan, boendeState, dateKey, nextPeriod, normalizePermitRead, parseDateInput, parseKey, shiftKey, stockholmDate, stockholmNow, suggestedTo, daysBetween, type BoendePay, type BoendePeriod, type PermitReadResult } from "../../../packages/core/src/index.ts";
+import { BOENDE_AREAS, BOENDE_PAYS, boendeReminderPlan, boendeState, dateKey, nextPeriod, normalizePermitRead, parseDateInput, parseKey, shiftKey, stockholmDate, stockholmNow, suggestedTo, daysBetween, type BoendePay, type BoendePeriod, type PermitReadResult } from "../../../packages/core/src/index.ts";
 import { useT, type Key, type T as TFn } from "../i18n";
 import type { Ctl } from "../ctl";
 import type { Car } from "../store";
@@ -85,7 +85,7 @@ function StatusBox({ car, lang, t }: { car: Car; lang: string; t: TFn }) {
 
 type Read = { busy: true } | { busy: false; res: PermitReadResult; error?: Key };
 
-function CarBoende({ ctl, car }: { ctl: Ctl; car: Car }) {
+function CarBoende({ ctl, car, part = "all", onEditArea }: { ctl: Ctl; car: Car; part?: "all" | "period" | "status"; onEditArea?: () => void }) {
   const { t, lang } = useT();
   const set = (patch: Partial<Car>) => ctl.update({ cars: ctl.st.cars.map((c) => (c.plate === car.plate ? { ...c, ...patch } : c)) });
   const p = car.boendePeriod ?? null;
@@ -147,7 +147,7 @@ function CarBoende({ ctl, car }: { ctl: Ctl; car: Car }) {
 
   return (
     <>
-      <Card>
+      {part !== "period" && <Card>
         <Row first>
           <View style={{ flex: 1 }}>
             <Text style={[T.b, { letterSpacing: 1 }]}>{plateText(car.plate)}</Text>
@@ -170,11 +170,11 @@ function CarBoende({ ctl, car }: { ctl: Ctl; car: Car }) {
           </>
         )}
         {note && <Text style={[T.small, { color: C.green, marginTop: 6 }]}>{note}</Text>}
-      </Card>
+      </Card>}
 
-      <Card>
+      {part === "all" && <Card>
         <Text style={T.h3}>{t("boende.permit")}</Text>
-        <Row first onPress={() => ctl.showTab("account")}>
+        <Row first onPress={onEditArea ?? (() => ctl.showTab("account"))}>
           <View style={{ flex: 1 }}>
             <Text style={T.b}>{t("boende.area")}</Text>
             <Text style={T.mut}>{car.boende || t("boende.pickArea")}</Text>
@@ -189,9 +189,9 @@ function CarBoende({ ctl, car }: { ctl: Ctl; car: Car }) {
           <TextInput accessibilityLabel={t("boende.code")} style={[inputStyle.input, { width: 86, paddingVertical: 8, textAlign: "center", fontWeight: "800" }]} placeholderTextColor={PLACEHOLDER} placeholder={t("boende.codePlaceholder")} autoCapitalize="characters" value={car.boendeCode ?? ""} onChangeText={(v) => set({ boendeCode: v.slice(0, 12) || null })} />
           {!!car.boendeCode && <Text style={{ color: C.blue, fontWeight: "700" }} onPress={async () => { await copy(); setNote(t("boende.copied")); }}>{t("boende.copy")}</Text>}
         </Row>
-      </Card>
+      </Card>}
 
-      <Card>
+      {part !== "status" && <Card>
         <Text style={T.h3}>{t("boende.pay")}</Text>
         <Segmented options={BOENDE_PAYS.map((id) => ({ id, label: t(`boende.pay.${id}` as Key) }))} value={pay} onChange={setPay} />
         <Text style={[T.mut, { marginTop: 8 }]}>{t(`boende.payTxt.${pay}` as Key)}</Text>
@@ -228,9 +228,9 @@ function CarBoende({ ctl, car }: { ctl: Ctl; car: Car }) {
             <LinkBtn label={t("boende.photo")} onPress={photo} />
           </View>
         )}
-      </Card>
+      </Card>}
 
-      {pay !== "subscription" && (
+      {part !== "status" && pay !== "subscription" && (
         <Card>
           <Text style={T.h3}>{t("boende.reminders")}</Text>
           {(["d3", "d1", "d0"] as const).map((k, i) => {
@@ -252,22 +252,126 @@ function CarBoende({ ctl, car }: { ctl: Ctl; car: Car }) {
   );
 }
 
+/** Bil → Område → Period → Klart, at the top of the guide. */
+function GuideSteps({ n }: { n: number }) {
+  const { t } = useT();
+  const labels = [t("bg.car"), t("bg.area"), t("bg.period"), t("bg.done")];
+  return (
+    <View style={{ paddingHorizontal: 18, paddingBottom: 10 }}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        {labels.map((_, i) => (
+          <View key={i} style={{ flexDirection: "row", alignItems: "center", flex: i < 3 ? 1 : 0 }}>
+            <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: i + 1 <= n ? C.blue : C.border, backgroundColor: i + 1 === n ? C.blue : i + 1 < n ? C.blueSoft : C.card }}>
+              <Text style={{ fontWeight: "800", fontSize: 13, color: i + 1 === n ? "#fff" : i + 1 < n ? C.blue : C.mut }}>{i + 1 < n ? "✓" : i + 1}</Text>
+            </View>
+            {i < 3 && <View style={{ flex: 1, height: 2, backgroundColor: i + 1 < n ? C.blue : C.border }} />}
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 4 }}>
+        {labels.map((l) => <Text key={l} style={[T.small, { fontWeight: "700" }]}>{l}</Text>)}
+      </View>
+    </View>
+  );
+}
+
+const done = (c?: Car | null) => !!c?.boende && !!c.boendePeriod;
+
+/**
+ * Boendeparkering as a guide: 1 Välj bil, 2 Område och boendekod, 3 Period och påminnelser, 4 Klart.
+ * When everything is filled in, the status page (with Förnya) shows instead.
+ */
 export function Boende({ ctl }: { ctl: Ctl }) {
   const { t } = useT();
-  const cars = ctl.st.cars.filter((c) => c.boende !== undefined && c.boende !== null);
-  // The chosen car first.
-  cars.sort((a, b) => (a.plate === ctl.st.selectedPlate ? -1 : b.plate === ctl.st.selectedPlate ? 1 : 0));
-  return (
-    <Screen top={<TopBar title={t("boende.title")} onBack={() => ctl.go(null)} />}>
-      {cars.length === 0 ? (
-        <Card>
-          <Text style={T.body}>{t("boende.none")}</Text>
-          <Btn label={t("boende.toAccount")} onPress={() => ctl.showTab("account")} />
+  const all = ctl.st.cars;
+  const [plate, setPlate] = useState<string | null>(ctl.st.selectedPlate ?? all[0]?.plate ?? null);
+  const car = all.find((c) => c.plate === plate) ?? null;
+  const firstStep = all.length > 1 && !done(car) && !car?.boende ? 1 : !car?.boende ? 2 : !car.boendePeriod ? 3 : 0;
+  const [step, setStep] = useState<number>(firstStep);
+  const set = (patch: Partial<Car>) => car && ctl.update({ cars: ctl.st.cars.map((c) => (c.plate === car.plate ? { ...c, ...patch } : c)) });
+  const close = () => ctl.go(null);
+  const ready = all.filter(done);
+
+  if (step === 0 && car && done(car)) {
+    ready.sort((a, b) => (a.plate === plate ? -1 : b.plate === plate ? 1 : 0));
+    return (
+      <Screen top={<TopBar title={t("boende.title")} onBack={close} />}>
+        {ready.map((c) => <CarBoende key={c.plate} ctl={ctl} car={c} onEditArea={() => { setPlate(c.plate); setStep(2); }} />)}
+        {all.some((c) => !done(c)) && <LinkBtn label={t("bg.otherCar")} onPress={() => setStep(1)} />}
+        <Text style={[T.small, { textAlign: "center" }]}>{t("boende.cleaning")}</Text>
+      </Screen>
+    );
+  }
+
+  const n = step === 0 ? 1 : step;
+  const top = <><TopBar title={t("boende.title")} onBack={n === 1 || (n === 2 && all.length <= 1) ? close : () => setStep(n - 1)} /><GuideSteps n={n} /></>;
+  const h = (title: string, sub: string) => (
+    <>
+      <Text style={{ fontSize: 24, fontWeight: "900", color: C.navy }}>{title}</Text>
+      <Text style={[T.mut, { marginBottom: 10 }]}>{sub}</Text>
+    </>
+  );
+
+  if (n === 1 || !car)
+    return (
+      <Screen top={top}>
+        {h(t("bg.carTitle"), t("bg.carSub"))}
+        {all.length === 0 && <Card><Text style={T.body}>{t("bg.noCar")}</Text></Card>}
+        {all.map((c) => (
+          <Card key={c.plate} onPress={() => setPlate(c.plate)} style={c.plate === plate ? { borderWidth: 2, borderColor: C.blue } : undefined}>
+            <Text style={[T.b, { fontSize: 17, letterSpacing: 1 }]}>{c.plate === plate ? "● " : "○ "}{plateText(c.plate)}</Text>
+            {!!c.boende && <Text style={T.mut}>{c.boende}</Text>}
+          </Card>
+        ))}
+        <LinkBtn label={t("bg.addCar")} onPress={() => ctl.showTab("account")} />
+        {car && <Btn label={t("bg.next")} variant="yellow" onPress={() => setStep(2)} />}
+      </Screen>
+    );
+
+  if (n === 2)
+    return (
+      <Screen top={top}>
+        {h(t("bg.areaTitle"), t("bg.areaSub"))}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {BOENDE_AREAS.map((ar) => {
+            const on = car.boende === ar;
+            return (
+              <Pressable key={ar} onPress={() => set({ boende: ar })} accessibilityRole="button" accessibilityState={{ selected: on }}
+                style={{ borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.card, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 14, minHeight: 40 }}>
+                <Text style={{ fontWeight: "700", color: on ? C.blue : C.navy }}>{ar}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Card style={{ marginTop: 14 }}>
+          <Text style={T.b}>{t("boende.code")}</Text>
+          <Text style={T.small}>{t("bg.codeSub")}</Text>
+          <TextInput accessibilityLabel={t("boende.code")} style={[inputStyle.input, { marginTop: 8, fontWeight: "800" }]} placeholderTextColor={PLACEHOLDER} placeholder={t("boende.codePlaceholder")} autoCapitalize="characters" value={car.boendeCode ?? ""} onChangeText={(v) => set({ boendeCode: v.slice(0, 12) || null })} />
         </Card>
-      ) : (
-        cars.map((c) => <CarBoende key={c.plate} ctl={ctl} car={c} />)
-      )}
-      <Text style={[T.small, { textAlign: "center" }]}>{t("boende.cleaning")}</Text>
+        <Btn label={t("bg.next")} variant="yellow" disabled={!car.boende} onPress={() => setStep(3)} />
+        {!car.boende && <Text style={[T.small, { textAlign: "center", marginTop: 6 }]}>{t("bg.pickArea")}</Text>}
+      </Screen>
+    );
+
+  if (n === 3)
+    return (
+      <Screen top={top}>
+        {h(t("bg.periodTitle"), t("bg.periodSub"))}
+        <CarBoende ctl={ctl} car={car} part="period" />
+        <Btn label={t("bg.save")} variant="yellow" disabled={!car.boendePeriod} onPress={() => setStep(4)} />
+        {!car.boendePeriod && <Text style={[T.small, { textAlign: "center", marginTop: 6 }]}>{t("bg.pickPeriod")}</Text>}
+      </Screen>
+    );
+
+  return (
+    <Screen top={top}>
+      {h(t("bg.doneTitle"), t("bg.doneSub"))}
+      <CarBoende ctl={ctl} car={car} part="status" />
+      <Card>
+        <Text style={T.b}>{t("bg.mapNote")}</Text>
+        <Text style={T.mut}>{t("bg.mapNoteSub", { area: car.boende ?? "" })}</Text>
+      </Card>
+      <Btn label={t("bg.finish")} variant="yellow" onPress={() => { setStep(0); close(); }} />
     </Screen>
   );
 }

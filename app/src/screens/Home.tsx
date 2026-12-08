@@ -8,7 +8,8 @@ import { vehicleSummary } from "../ui/VehicleForm";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
-import { AnswerBox, Btn, C, Chip, LinkBtn, RoundBtn, T, themed, isDark } from "../ui/kit";
+import { AnswerBox, Btn, C, Chip, LinkBtn, RiskLine, RoundBtn, ShortBtn, ShortRow, T, themed, isDark } from "../ui/kit";
+import { Facts, SourceLine, WrongAnswerSheet, diagnostics } from "../ui/Facts";
 import { AddressSearch } from "../ui/AddressSearch";
 import { SpacingCard } from "../ui/SpacingCard";
 import * as Location from "expo-location";
@@ -112,6 +113,17 @@ export function Home({ ctl }: { ctl: Ctl }) {
     : day === "day_before_red" ? { text: t("home.dayBeforeRed"), red: false, go: "season" as const }
     : null);
 
+  // Which kind of answer: green/soon = park, needs the sign (no data, unclear, general rules), or red.
+  const kind: "ok" | "sign" | "no" = !a || chk?.unclear ? "sign" : !a.allowedNow ? "no" : "ok";
+  const permit = chk ? permitNote(chk, prof.boende, t) : null;
+  const placeName = ctl.here ? ctl.st.places.find((p) => Math.abs(p.lat - ctl.here!.fix.lat) < 0.0003 && Math.abs(p.lng - ctl.here!.fix.lng) < 0.0005)?.name : undefined;
+  const nextRem = act ? act.reminders.filter((r) => r.at > Date.now()).sort((x, y) => x.at - y.at)[0] : undefined;
+  const evening = act?.reminders.find((r) => r.kind === "evening" && r.at > Date.now());
+  const risk = act && act.deadlineAt && act.deadlineReason && (act.endAt == null || act.deadlineAt > act.endAt || !!evening)
+    ? `${reasonText(lang, act.deadlineReason)} ${whenText(lang, t, act.deadlineAt)}.` + (evening ? ` ${t("home.eveningNote", { time: whenText(lang, t, evening.at) })}` : "")
+    : null;
+  const [wrong, setWrong] = useState(false);
+
   return (
     <View style={{ flex: 1, backgroundColor: C.map }}>
       <View style={StyleSheet.absoluteFill}>
@@ -139,7 +151,6 @@ export function Home({ ctl }: { ctl: Ctl }) {
       <View style={{ flex: 1 }} pointerEvents="none" />
       {!picking && (
         <View style={s.fabs} pointerEvents="box-none">
-          <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
           <RoundBtn icon="locate" label={t("home.locate")} color={C.blue} onPress={() => ctl.locateHere(true)} />
         </View>
       )}
@@ -157,18 +168,24 @@ export function Home({ ctl }: { ctl: Ctl }) {
         ) : act ? (
           <>
             <Text style={T.mut}>
-              {t("home.parkedAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{act.street}</Text>{act.zoneCode ? ` · ${act.zoneCode}` : ""}
+              {t("home.carAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{act.street}</Text>
             </Text>
             {act.departed ? (
               <AnswerBox tone="no" label={t("active.departedTitle")} big={act.street} style={{ marginTop: 8 }} />
             ) : (act.endAt ?? act.deadlineAt) ? (
-              <AnswerBox tone={act.endAt ? "ok" : "warn"} label={act.endAt ? t("active.parkedUntilLabel") : t("active.moveByLabel")} big={whenText(lang, t, (act.endAt ?? act.deadlineAt)!)} sub={act.deadlineReason ? reasonText(lang, act.deadlineReason) : undefined} style={{ marginTop: 8 }} />
+              <AnswerBox tone={act.endAt ? "ok" : "warn"} label={act.endAt ? t("active.parkedUntilLabel") : t("active.moveByLabel")} big={whenText(lang, t, (act.endAt ?? act.deadlineAt)!)}
+                sub={[act.endAt && act.deadlineAt ? t("home.moveByLate", { time: whenText(lang, t, act.deadlineAt) }) : act.deadlineReason ? reasonText(lang, act.deadlineReason) : "", nextRem ? t("active.remindAt", { time: whenText(lang, t, nextRem.at) }) : ""].filter(Boolean).join(". ")}
+                style={{ marginTop: 8 }} />
             ) : (
               <AnswerBox tone="ok" label={t("status.watching")} big={t("ans.noLimit")} sub={t("home.watching")} style={{ marginTop: 8 }} />
             )}
+            {!act.departed && risk && <RiskLine text={risk} />}
             {!act.departed && <SpacingCard ctl={ctl} compact />}
             <Btn label={t("home.showActive")} variant="yellow" onPress={() => ctl.showTab("active")} />
-            <LinkBtn label={t("active.findCar")} onPress={() => openDirections(act.parkedAt.lat, act.parkedAt.lng)} />
+            <ShortRow>
+              {!act.departed && <ShortBtn icon="plus" label={t("extend.short")} onPress={ctl.requestExtend} />}
+              <ShortBtn icon="pin" label={t("active.findCar")} onPress={() => openDirections(act.parkedAt.lat, act.parkedAt.lng)} />
+            </ShortRow>
           </>
         ) : (
           <>
@@ -182,46 +199,67 @@ export function Home({ ctl }: { ctl: Ctl }) {
             )}
             {ctl.hereStatus === "denied" && (
               <>
-                <Text style={T.body}>{t("home.noLocation")}</Text>
-                <LinkBtn label={t("home.allowLocation")} onPress={allowLocation} />
+                <AnswerBox tone="warn" label={t("home.noLocLabel")} big={t("home.noLocBig")} sub={t("home.noLocation")} />
+                <Btn label={t("home.allowLocation")} variant="yellow" onPress={allowLocation} />
+                <ShortRow>
+                  <ShortBtn icon="pin" label={t("home.pickShort")} onPress={startPicking} />
+                  <ShortBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
+                </ShortRow>
               </>
             )}
             {ctl.here && ans && (
               <>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <Text style={[T.mut, { flex: 1 }]} numberOfLines={1}>
-                    {t("home.youAreAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{street ?? "—"}</Text>{a?.zoneCode ? ` · ${a.zoneCode}` : ""}
+                    {t("home.youAreAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{placeName ?? street ?? "—"}</Text>{a?.zoneCode ? ` · ${a.zoneCode}` : ""}
                   </Text>
                   {ctl.manualPlace && <Chip label={t("home.manual")} />}
                   {chk?.source === "demo" && <Chip label={t("home.demoRules")} tone="yellow" />}
                 </View>
-                <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />
+                <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={kind === "ok" ? permit ?? undefined : ans.sub} style={{ marginTop: 8 }} />
+                {a && kind !== "sign" && <Facts a={a} />}
                 <Pressable onPress={switchCar} accessibilityRole="button" style={[s.carLine, !asked && { backgroundColor: C.yellowSoft }]}>
                   <Text style={[T.small, { flex: 1 }]} numberOfLines={1}>
                     {t("veh.youDrive")} <Text style={{ color: C.navy, fontWeight: "800" }}>{vehicleSummary(prof, t)}</Text>{myCar ? ` · ${myCar.plate}` : ""}
                   </Text>
                   <Text style={{ color: C.blue, fontWeight: "800", fontSize: 13 }}>{asked && ctl.st.cars.length > 1 ? t("veh.switch") : t("veh.edit")} ›</Text>
                 </Pressable>
+                {!problem && <SourceLine check={chk} onWrong={() => setWrong(true)} />}
               </>
             )}
             {ctl.hereStatus === "error" && !ctl.here && <Text style={T.mut}>{t("home.uncertain")}</Text>}
-            {problem
-              ? <>
-                  <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
-                  <LinkBtn label={t("zone.retry")} onPress={() => ctl.locateHere(true)} />
-                </>
-              : chk && !a
-              ? <>
-                  <Btn label={t("home.camera")} variant="yellow" onPress={() => ctl.showTab("sign")} />
-                  <LinkBtn label={t("home.iParked")} onPress={ctl.iParked} />
-                </>
-              : <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />}
+            {ctl.hereStatus !== "denied" && (problem ? (
+              <>
+                <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+                <LinkBtn label={t("zone.retry")} onPress={() => ctl.locateHere(true)} />
+              </>
+            ) : kind === "sign" ? (
+              <>
+                <Btn label={t("home.camera")} variant="yellow" onPress={() => ctl.showTab("sign")} />
+                <LinkBtn label={t("home.parkedAnyway")} onPress={ctl.iParked} />
+              </>
+            ) : kind === "no" ? (
+              <>
+                <Btn label={t("home.otherPlaceBtn")} variant="yellow" onPress={startPicking} />
+                <LinkBtn label={t("home.signSaysOther")} onPress={() => ctl.showTab("sign")} />
+              </>
+            ) : (
+              <>
+                <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+                <Text style={[T.small, { fontWeight: "800", marginTop: 14, marginBottom: -2 }]}>{t("home.what")}</Text>
+                <ShortRow>
+                  <ShortBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
+                  <ShortBtn icon="ruler" label={t("sp.title")} onPress={() => ctl.go("spacing")} />
+                </ShortRow>
+              </>
+            ))}
             {ctl.manualPlace
               ? <LinkBtn label={t("home.useGps")} onPress={() => ctl.locateHere(true)} />
-              : <LinkBtn label={t("home.otherPlace")} onPress={startPicking} />}
+              : ctl.hereStatus !== "denied" && kind !== "no" && <LinkBtn label={t("home.otherPlaceShort")} onPress={startPicking} />}
           </>
         )}
       </View>
+      {wrong && <WrongAnswerSheet onClose={() => setWrong(false)} info={() => diagnostics(chk, ctl.here?.fix, { screen: "home" })} />}
     </View>
   );
 }

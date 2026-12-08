@@ -48,7 +48,10 @@ export interface Ctl {
   back: () => void;
   locateHere: (ask: boolean) => Promise<void>;
   iParked: () => Promise<void>;
-  confirm: (opts: { pay: boolean; openOperator: boolean; minutes?: number | null }) => Promise<void>;
+  confirm: (opts: { pay: boolean; openOperator: boolean; minutes?: number | null; paidIn?: string | null }) => Promise<void>;
+  /** Counts requests to open "Förläng" on Min parkering (from the map). */
+  extendReq: number;
+  requestExtend: () => void;
   extend: (minutes: number, openApp: boolean) => Promise<void>;
   /** Use a place picked on the map instead of GPS. */
   setManualPlace: (lat: number, lng: number) => Promise<void>;

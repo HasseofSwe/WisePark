@@ -216,7 +216,7 @@ export const T = themed(() => ({
 
 /* ---- pages and icons ---- */
 export type Tab = "home" | "check" | "sign" | "active" | "places" | "account" | "notif" | "history" | "about";
-export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "map";
+export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "map" | "coin" | "broom" | "car" | "plus" | "pin" | "open" | "calendar" | "moon" | "check";
 export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; color?: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 2.2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
@@ -234,6 +234,15 @@ export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; colo
       {name === "house" && <Path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z" {...p} />}
       {name === "history" && (<><Path d="M3 12a9 9 0 1 0 3-6.7L3 8" {...p} /><Path d="M3 3v5h5M12 7v5l3 2" {...p} /></>)}
       {name === "map" && (<><Path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2Z" {...p} /><Path d="M9 4v14M15 6v14" {...p} /></>)}
+      {name === "coin" && (<><Circle cx={12} cy={12} r={9} {...p} /><Path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.6 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.1 0-2.1-.5-2.6-1.5M12 6v2M12 16v2" {...p} /></>)}
+      {name === "broom" && <Path d="M14 4l6 6M4 20l7-7M9 11l4 4-3 5-6-6Z" {...p} />}
+      {name === "car" && (<><Path d="M5 16v-5l2-5h10l2 5v5" {...p} /><Path d="M3 16h18v3H3Z" {...p} /></>)}
+      {name === "plus" && (<><Circle cx={12} cy={12} r={9} {...p} /><Path d="M12 8v8M8 12h8" {...p} /></>)}
+      {name === "pin" && (<><Path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12Z" {...p} /><Circle cx={12} cy={9} r={2.5} {...p} /></>)}
+      {name === "open" && <Path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" {...p} />}
+      {name === "calendar" && (<><Rect x={3} y={5} width={18} height={16} rx={2} {...p} /><Path d="M3 10h18M8 3v4M16 3v4" {...p} /></>)}
+      {name === "moon" && <Path d="M20 14A8 8 0 1 1 10 4a6.5 6.5 0 0 0 10 10Z" {...p} />}
+      {name === "check" && <Path d="M5 12l5 5 9-10" {...p} />}
       {name === "bell" && (<><Path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z" {...p} /><Path d="M10 21h4" {...p} /></>)}
     </Svg>
   );
@@ -260,6 +269,54 @@ export function AnswerBox({ tone, label, big, sub, style }: { tone: "ok" | "warn
       <Text style={{ fontSize: 14, fontWeight: "700", color: fg }}>{label}</Text>
       <Text style={s.ansBig} adjustsFontSizeToFit numberOfLines={1}>{big}</Text>
       {sub ? <Text style={{ fontSize: 14, color: C.subText, lineHeight: 20 }}>{sub}</Text> : null}
+    </View>
+  );
+}
+
+/** White outlined shortcut ("Fota skylten", "Förläng"), two side by side under the yellow button. */
+export function ShortBtn({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.short, pressed && { opacity: 0.75 }]}>
+      <Icon name={icon} color={C.blue} size={20} />
+      <Text style={{ flex: 1, fontWeight: "700", fontSize: 14, color: C.navy }} numberOfLines={2}>{label}</Text>
+    </Pressable>
+  );
+}
+export function ShortRow({ children }: { children: ReactNode }) {
+  return <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>{children}</View>;
+}
+
+/** "Steg 2 av 5" with five bars, at the top of "Jag har parkerat". */
+export function Steps({ n, of = 5 }: { n: number; of?: number }) {
+  const { t } = useT();
+  return (
+    <View style={{ paddingHorizontal: 18, paddingBottom: 6 }}>
+      <View style={{ flexDirection: "row", gap: 5 }}>
+        {Array.from({ length: of }, (_, i) => <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < n ? C.blue : C.grey }} />)}
+      </View>
+      <Text style={[T.small, { fontWeight: "700", marginTop: 6 }]}>{t("steps.of", { n, of })}</Text>
+    </View>
+  );
+}
+
+/** One line with an icon: "Avgift 20 kr/tim till 19:00". */
+export function FactRow({ icon, title, value, tone = "blue", first }: { icon: IconName; title: string; value: string; tone?: "blue" | "yellow" | "red" | "green"; first?: boolean }) {
+  const bg = { blue: C.blueSoft, yellow: C.yellowSoft, red: C.redSoft, green: C.greenSoft }[tone];
+  const fg = { blue: C.blue, yellow: C.warnText, red: C.red, green: C.green }[tone];
+  return (
+    <View style={[s.fact, first && { borderTopWidth: 0 }]}>
+      <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}><Icon name={icon} color={fg} size={17} /></View>
+      <Text style={{ flex: 1, fontSize: 14, color: C.navy }}><Text style={{ fontWeight: "800" }}>{title}</Text> {value}</Text>
+    </View>
+  );
+}
+
+/** Yellow (or red) line about something coming: "Städning onsdag 00–06. Vi påminner tisdag 20:00." */
+export function RiskLine({ text, red }: { text: string; red?: boolean }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start", backgroundColor: red ? C.redSoft : C.yellowSoft, borderRadius: 14, padding: 10, marginTop: 8 }}>
+      <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: red ? C.red : C.warnBar, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#fff", fontWeight: "900", fontSize: 13 }}>!</Text></View>
+      <Text style={{ flex: 1, fontSize: 14, color: C.navy }}>{text}</Text>
     </View>
   );
 }
@@ -347,5 +404,7 @@ const s = themed(() => StyleSheet.create({
   backdrop: { backgroundColor: "rgba(5,16,31,0.4)", justifyContent: "flex-end", zIndex: 40 },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, paddingTop: 10, paddingBottom: 26 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.grab, alignSelf: "center", marginBottom: 12 },
+  short: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 10, minHeight: 48 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6, borderTopWidth: 1, borderTopColor: C.line },
   sum: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: C.line },
 }));

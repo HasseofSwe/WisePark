@@ -1,33 +1,36 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
-import { C, Card, Icon, Screen, T, TopBar, themed } from "../ui/kit";
-import { HubRow } from "../ui/HubRow";
+import { C, Icon, Screen, T, TopBar, themed, type IconName } from "../ui/kit";
+import { ProfileBtn } from "../ui/ProfileBtn";
 
-/** Kontrollera: photograph the sign first, then the checks of how the car stands. */
+/** Kontrollera: "Vad vill du kontrollera?" – three tasks instead of a list of tools. */
 export function Check({ ctl }: { ctl: Ctl }) {
   const { t } = useT();
+  const act = ctl.st.active;
+  const task = (icon: IconName, title: string, sub: string, onPress: () => void, main?: boolean) => (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [s.task, pressed && { opacity: 0.85 }]}>
+      <View style={[s.ic, main && { backgroundColor: C.yellow }]}><Icon name={icon} color={main ? C.ink : C.blue} size={26} /></View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.t}>{title}</Text>
+        <Text style={T.mut}>{sub}</Text>
+      </View>
+      <Text style={{ color: C.mut, fontSize: 22 }}>›</Text>
+    </Pressable>
+  );
   return (
-    <Screen top={<TopBar title={t("check.title")} />}>
-      <Pressable onPress={() => ctl.showTab("sign")} accessibilityRole="button" style={({ pressed }) => [s.big, pressed && { opacity: 0.85 }]}>
-        <View style={s.bigIc}><Icon name="camera" color={C.ink} size={30} /></View>
-        <View style={{ flex: 1 }}>
-          <Text style={s.bigT}>{t("sign.title")}</Text>
-          <Text style={s.bigS}>{t("check.signSub")}</Text>
-        </View>
-      </Pressable>
-      <Card>
-        <HubRow first icon="ruler" title={t("sp.title")} sub={t("check.spacingSub")} onPress={() => ctl.go("spacing")} />
-        <HubRow icon="locate" title={t("check.measure")} sub={t("check.measureSub")} onPress={() => ctl.go("measure")} />
-        <HubRow icon="season" title={t("season.title")} sub={t("check.seasonSub")} onPress={() => ctl.go("season")} />
-      </Card>
+    <Screen top={<TopBar title={t("check.title")} right={<ProfileBtn ctl={ctl} />} />}>
+      <Text style={{ fontSize: 22, fontWeight: "900", color: C.navy }}>{t("check.ask")}</Text>
+      <Text style={[T.mut, { marginBottom: 12 }]}>{act ? t("check.forCar", { street: act.street }) : t("check.forHere")}</Text>
+      {task("camera", t("check.signTask"), t("check.signTaskSub"), () => ctl.showTab("sign"), true)}
+      {task("car", t("sp.title"), t("check.spacingSub"), () => ctl.go("spacing"))}
+      {task("calendar", t("up.title"), t("check.upcomingSub"), () => ctl.go("season"))}
     </Screen>
   );
 }
 
 const s = themed(() => StyleSheet.create({
-  big: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: C.yellow, borderRadius: 22, padding: 18, marginBottom: 14 },
-  bigIc: { width: 56, height: 56, borderRadius: 18, backgroundColor: "rgba(255,255,255,0.55)", alignItems: "center", justifyContent: "center" },
-  bigT: { fontSize: 20, fontWeight: "900", color: C.ink },
-  bigS: { fontSize: 14, color: C.ink, opacity: 0.8, marginTop: 2 },
+  task: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: C.card, borderRadius: 20, padding: 16, marginBottom: 10, minHeight: 80, shadowColor: C.ink, shadowOpacity: 0.06, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  ic: { width: 52, height: 52, borderRadius: 16, backgroundColor: C.blueSoft, alignItems: "center", justifyContent: "center" },
+  t: { fontSize: 17, fontWeight: "800", color: C.navy },
 }));

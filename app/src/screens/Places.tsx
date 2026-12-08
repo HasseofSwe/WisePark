@@ -9,7 +9,8 @@ import { banTimeText, banWeek, dayShort, hourText, ruleText } from "../place-tex
 import { newId, type Place } from "../store";
 import { Map } from "../ui/Map";
 import { AddressSearch } from "../ui/AddressSearch";
-import { AnswerBox, Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, Sheet, T, Toggle, TopBar, themed } from "../ui/kit";
+import { AnswerBox, Badge, Btn, C, Card, Chip, LinkBtn, RiskLine, Row, Screen, Segmented, Sheet, T, Toggle, TopBar, themed } from "../ui/kit";
+import { ProfileBtn } from "../ui/ProfileBtn";
 import { PLACEHOLDER, s as inputStyle } from "./styles";
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
@@ -52,7 +53,9 @@ export function Places({ ctl }: { ctl: Ctl }) {
       ctl={ctl}
       onAdd={() => setMode({ kind: "pick" })}
       onHere={async () => {
-        const f = await ctl.fixNow();
+        // Where the car stands (when parked), not where the phone is.
+        const car = ctl.st.active?.parkedAt;
+        const f = car ?? (await ctl.fixNow());
         if (f) await open(f.lat, f.lng);
       }}
       onOpen={(p) => setMode({ kind: "edit", place: p, isNew: false })}
@@ -67,12 +70,12 @@ function List({ ctl, onAdd, onHere, onOpen }: { ctl: Ctl; onAdd: () => void; onH
     .map((p) => ({ p, ban: p.rules?.length ? nextPlaceBan(p.rules, now) : null }))
     .sort((a, b) => (a.ban?.start ?? Infinity) - (b.ban?.start ?? Infinity));
   return (
-    <Screen top={<TopBar title={t("places.title")} />}>
+    <Screen top={<TopBar title={t("places.title")} right={<ProfileBtn ctl={ctl} />} />}>
       <Text style={[T.mut, { marginBottom: 10 }]}>{t("pl.intro")}</Text>
       {rows.length === 0 && <Card><Text style={T.mut}>{t("places.empty")}</Text></Card>}
       {rows.map(({ p, ban }) => {
         const here = ctl.carPlace.placeId === p.id;
-        const soon = ban && ban.start - now < 72 * 3_600_000;
+        const soon = ban && ban.start - now < 48 * 3_600_000;
         return (
           <Card key={p.id} onPress={() => onOpen(p)}>
             <View style={{ flexDirection: "row", gap: 12 }}>
@@ -84,13 +87,18 @@ function List({ ctl, onAdd, onHere, onOpen }: { ctl: Ctl; onAdd: () => void; onH
                 </View>
                 {!!p.address && <Text style={T.mut}>{p.address}</Text>}
                 {(p.rules ?? []).map((r, i) => <Text key={i} style={T.mut}>{ruleText(lang, r)}</Text>)}
-                <Text style={{ fontSize: 15, fontWeight: "800", marginTop: 2, color: ban && (soon || ban.now) ? C.red : C.navy }}>
-                  {!ban ? t("pl.noRules")
-                    : ban.now ? t("pl.bannedNow", { time: banTimeText(lang, ban.end, now) })
-                    : t(here ? "pl.moveBy" : "pl.nextBan", { time: banTimeText(lang, ban.start, now) })}
-                </Text>
+                {!(ban && (soon || ban.now)) && (
+                  <Text style={{ fontSize: 14, fontWeight: "700", marginTop: 2, color: C.mut }}>
+                    {!ban ? t("pl.noRules") : t(here ? "pl.moveBy" : "pl.nextBan", { time: banTimeText(lang, ban.start, now) })}
+                  </Text>
+                )}
               </View>
             </View>
+            {ban && (soon || ban.now) ? (
+              <RiskLine red={ban.now} text={ban.now ? t("pl.bannedNow", { time: banTimeText(lang, ban.end, now) }) : `${t("pl.riskBan", { time: banTimeText(lang, ban.start, now) })} ${t("pl.riskMove")}`} />
+            ) : (
+              <Text style={{ backgroundColor: C.soft, borderRadius: 12, padding: 10, marginTop: 8, fontSize: 14, color: C.mut, overflow: "hidden" }}>{ban ? t("pl.nothingWeek") : t("pl.noRulesHint")}</Text>
+            )}
           </Card>
         );
       })}

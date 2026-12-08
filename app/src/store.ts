@@ -92,7 +92,7 @@ export interface ActiveParking {
   deadlineAt: number | null;
   deadlineReason: string | null;
   reminderIds: string[];
-  reminders: { at: number; title: string; body: string; kind?: "end" | "move" | "paid" }[];
+  reminders: { at: number; title: string; body: string; kind?: "end" | "move" | "paid" | "evening" }[];
   /** End time the user chose (paid time in their app). Null = until the rules say move. */
   endAt?: number | null;
   street: string;
@@ -109,6 +109,8 @@ export interface ActiveParking {
   paidRules?: Rule[];
   /** Residents' permit applies: no fee. */
   noFee?: boolean;
+  /** The user said they started the parking in this app (name). We never know it was paid. */
+  paidSaid?: string | null;
 }
 
 export interface AppState {
