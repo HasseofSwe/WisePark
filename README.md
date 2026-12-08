@@ -4,6 +4,8 @@ https://wisepark.app
 
 Parkeringsapp: upptäcker parkering, visar vilka regler som gäller där bilen står och påminner innan det blir böter. Betalning sker via en etablerad partner bakom ett eget Payment Adapter-lager.
 
+Arkitektur, regler och läge: [docs/ARKITEKTUR.md](docs/ARKITEKTUR.md).
+
 ## Struktur
 
 | Mapp | Innehåll |
