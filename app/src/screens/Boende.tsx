@@ -40,7 +40,7 @@ function DateField({ label, value, onChange, lang, t }: { label: string; value: 
     if (k) onChange(k);
     setText(null);
   };
-  const step = (n: number) => value && onChange(shiftKey(value, n));
+  const step = (n: number) => onChange(value ? shiftKey(value, n) : dateKey(stockholmDate(new Date())));
   const arrow = (n: number, a11y: string) => (
     <Pressable onPress={() => step(n)} accessibilityRole="button" accessibilityLabel={a11y} hitSlop={6}
       style={{ width: 40, height: 46, borderRadius: 12, backgroundColor: C.grey, alignItems: "center", justifyContent: "center" }}>
@@ -336,7 +336,7 @@ export function Boende({ ctl }: { ctl: Ctl }) {
           {BOENDE_AREAS.map((ar) => {
             const on = car.boende === ar;
             return (
-              <Pressable key={ar} onPress={() => set({ boende: ar })} accessibilityRole="button" accessibilityState={{ selected: on }}
+              <Pressable key={ar} onPress={() => set({ boende: ar })} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on}
                 style={{ borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.card, borderRadius: 99, paddingVertical: 8, paddingHorizontal: 14, minHeight: 40 }}>
                 <Text style={{ fontWeight: "700", color: on ? C.blue : C.navy }}>{ar}</Text>
               </Pressable>

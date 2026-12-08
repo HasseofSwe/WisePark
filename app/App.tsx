@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, AppState as RNAppState, BackHandler, useColorScheme, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -839,9 +839,12 @@ export default function App() {
     setMessage(t("account.deleted"));
   }, [lang, t]);
 
+  // Tapping the tab you are on brings that tab back to its first page (e.g. closes the place editor).
+  const [tabReset, setTabReset] = useState(0);
   const showTab = useCallback((x: Tab) => {
     setOverlay(null);
     setTab((cur) => {
+      if (x === cur && x !== "home") setTabReset((n) => n + 1);
       if (x !== cur && !TOP_TABS.includes(x)) backTo.current[x] = cur;
       return x;
     });
@@ -953,7 +956,7 @@ export default function App() {
           <StatusBar style={dark ? "light" : "dark"} />
           <View key={dark ? "dark" : "light"} style={s.column}>
             {/* Lyfter innehållet över tangentbordet (Android är edge-to-edge, så fönstret krymper inte av sig självt). */}
-            <KeyboardAvoidingView style={{ flex: 1 }} behavior={KB_BEHAVIOR}>{screen}</KeyboardAvoidingView>
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior={KB_BEHAVIOR}><Fragment key={overlay ? "o" : `t${tabReset}`}>{screen}</Fragment></KeyboardAvoidingView>
             {overlay !== "measure" && <TabBar ctl={ctl} current={groupOf(tab, overlay)} />}
             {(error || message) && (
               <Text style={[s.toast, error ? { backgroundColor: C.red } : null]} onPress={ctl.clearMessages}>

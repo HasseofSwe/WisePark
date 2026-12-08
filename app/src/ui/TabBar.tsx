@@ -34,7 +34,7 @@ export function TabBar({ ctl, current }: { ctl: Ctl; current: TabGroup | null })
         const sel = x.id === current;
         const color = sel ? C.blue : C.mut;
         return (
-          <Pressable key={x.id} onPress={() => ctl.showTab(x.tab)} style={s.tab} accessibilityRole="tab" accessibilityState={{ selected: sel }}>
+          <Pressable key={x.id} onPress={() => ctl.showTab(x.tab)} style={s.tab} accessibilityRole="tab" accessibilityState={{ selected: sel }} aria-selected={sel}>
             <View>
               <Icon name={x.icon} color={color} size={24} />
               {x.id === "parking" && on && <View style={s.dot} />}

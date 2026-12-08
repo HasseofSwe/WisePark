@@ -193,7 +193,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
   return (
     <View style={{ flexDirection: "row", gap: 6 }}>
       {options.map((o) => (
-        <Pressable key={o.id} onPress={() => onChange(o.id)} style={[s.seg, o.id === value && s.segOn]} accessibilityRole="button" accessibilityState={{ selected: o.id === value }}>
+        <Pressable key={o.id} onPress={() => onChange(o.id)} style={[s.seg, o.id === value && s.segOn]} accessibilityRole="button" accessibilityState={{ selected: o.id === value }} aria-selected={o.id === value}>
           <Text style={{ fontWeight: "700", color: o.id === value ? C.blue : C.navy }}>{o.label}</Text>
         </Pressable>
       ))}

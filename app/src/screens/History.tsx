@@ -157,7 +157,7 @@ export function History({ ctl }: { ctl: Ctl }) {
             {months.map((m) => {
               const on = m.key === cur.key;
               return (
-                <Pressable key={m.key} onPress={() => setMonth(m.key)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                <Pressable key={m.key} onPress={() => setMonth(m.key)} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on}
                   style={{ borderRadius: 99, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: on ? C.blueFill : C.grey }}>
                   <Text style={{ fontWeight: "700", fontSize: 14, color: on ? "#fff" : C.navy }}>{monthName(m.key)}</Text>
                 </Pressable>

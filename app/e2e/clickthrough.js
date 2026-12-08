@@ -4,6 +4,7 @@
  *
  *   cd app && EXPO_OFFLINE=1 npx expo export -p web --output-dir /tmp/webout
  *   node e2e/clickthrough.js /tmp/webout
+ *   STATE="pågående parkering" PORT=8801 node e2e/clickthrough.js /tmp/webout   (ett läge, går att köra parallellt)
  *
  * Nätet stängs av: stadens data (LTF) och OpenStreetMap kommer från testfixturer,
  * allt annat (Supabase, AI) svarar tomt. Kör före varje merge.
@@ -35,6 +36,8 @@ const STATES = {
 };
 /** Buttons whose job is to leave the app or need the phone (camera, other apps): an attempt counts as working. */
 const SKIP = [/^Ta bort|Radera|Logga ut|Ta bort allt/i];
+/** Buttons that may legitimately show the same screen again with test data (map already centred, same answer on re-check). */
+const SAME_OK = [/^Visa var jag är$/, /^Kolla igen$/, /^Sök$/, /^Spara$/];
 
 async function open(browser, state) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 59.31779, longitude: 18.05723, accuracy: 8 }, permissions: ["geolocation"], locale: "sv-SE", timezoneId: "Europe/Stockholm" });
@@ -70,6 +73,8 @@ async function controls(pg) {
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight * 3) continue;
       if (el.getAttribute("aria-disabled") === "true" || el.disabled) continue;
+      // Already chosen tab/option: tapping it again is allowed to do nothing.
+      if (el.getAttribute("aria-selected") === "true" || el.getAttribute("aria-checked") === "true") continue;
       const name = (el.getAttribute("aria-label") || el.innerText || "").trim().replace(/\s+/g, " ").slice(0, 80);
       if (!name) continue;
       const k = name;
@@ -126,11 +131,12 @@ async function clickByName(pg, c) {
             const left = await run.pg.evaluate(() => window.__left);
             await clickByName(run.pg, c);
             clicks++;
+            if (clicks % 25 === 0) console.error(`… ${clicks} tryck (${stateName})`);
             const after = await snap(run.pg);
             const leftAfter = await run.pg.evaluate(() => window.__left);
             const where = `[${stateName}] ${[...route.map((r) => r.name), c.name].join(" → ")}`;
             if (run.errs.length) problems.push(`KRASCH ${where}: ${run.errs[0]}`);
-            else if (before === after && leftAfter === left) problems.push(`GÖR INGET ${where}`);
+            else if (before === after && leftAfter === left && !SAME_OK.some((r) => r.test(c.name))) problems.push(`GÖR INGET ${where}`);
             else if (route.length < MAX_DEPTH) queue.push([...route, c]);
           } catch (e) {
             problems.push(`FEL [${stateName}] ${[...route.map((r) => r.name), c.name].join(" → ")}: ${e.message.split("\n")[0]}`);

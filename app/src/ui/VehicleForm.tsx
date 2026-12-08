@@ -13,7 +13,7 @@ function Tile({ on, label, onPress, big }: { on: boolean; label: string; onPress
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityState={{ selected: on }}
+      accessibilityState={{ selected: on }} aria-selected={on}
       style={{ width: "47%", minHeight: big ? 72 : 40, paddingHorizontal: 10, borderRadius: 16, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field, alignItems: "center", justifyContent: "center" }}
     >
       {big && <Text style={{ fontSize: 24 }}>{big}</Text>}
@@ -47,7 +47,7 @@ export function VehicleForm({ value, onChange }: { value: Value; onChange: (v: V
             {BOENDE_AREAS.map((a) => {
               const on = value.boende === a;
               return (
-                <Pressable key={a} onPress={() => onChange({ ...value, boende: a })} accessibilityRole="button" accessibilityState={{ selected: on }}
+                <Pressable key={a} onPress={() => onChange({ ...value, boende: a })} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on}
                   style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field }}>
                   <Text style={{ fontWeight: "700", color: C.navy }}>{a}</Text>
                 </Pressable>
