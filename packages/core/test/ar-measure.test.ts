@@ -53,3 +53,28 @@ describe("AR ground distance", () => {
     expect(measuredGround([0, 0, 0], [70, 0, 0], 10).plausible).toBe(false);
   });
 });
+
+import { crossCheck, measureTarget } from "../src/index.ts";
+describe("AR is tied to a map object", () => {
+  const hz = [
+    { kind: "crossing", distanceM: 9, name: undefined },
+    { kind: "crossing", distanceM: 4, name: undefined },
+    { kind: "bus_stop", distanceM: 12, name: "Torget" },
+  ];
+  it("picks the nearest object of the chosen kind", () => {
+    expect(measureTarget(hz, "crossing")?.distanceM).toBe(4);
+    expect(measureTarget(hz, "bus_stop")?.name).toBe("Torget");
+    expect(measureTarget(hz, "junction")).toBeNull();
+    expect(measureTarget(null, "crossing")).toBeNull();
+  });
+  it("camera and map agree: use the camera", () => {
+    expect(crossCheck(6.2, 7)).toEqual({ distanceM: 6.2, agree: true });
+  });
+  it("they disagree: warn and take the shorter, never the 70 m", () => {
+    expect(crossCheck(30, 7)).toEqual({ distanceM: 7, agree: false });
+    expect(crossCheck(1, 12)).toEqual({ distanceM: 1, agree: false });
+  });
+  it("no map object: camera only", () => {
+    expect(crossCheck(5, null)).toEqual({ distanceM: 5, agree: true });
+  });
+});

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { AR_MAX_REACH_M, measuredGround, SPACING_RULES, type HazardKind } from "../../../packages/core/src/index.ts";
+import { AR_MAX_REACH_M, crossCheck, measuredGround, measureTarget, SPACING_RULES, type HazardKind } from "../../../packages/core/src/index.ts";
 import { arDrop, arReset, arSupported, ArView, useAr } from "../ar";
 import { useT, type Key } from "../i18n";
 import type { Ctl } from "../ctl";
@@ -17,6 +17,7 @@ export function Measure({ ctl }: { ctl: Ctl }) {
   const ar = useAr();
   const kind = ctl.measureKind;
   const limit = SPACING_RULES[kind].limitM;
+  const target = measureTarget(ctl.spacing.check?.hazards, kind);
   const back = () => { arReset(); ctl.go("spacing"); };
 
   useEffect(() => {
@@ -46,7 +47,13 @@ export function Measure({ ctl }: { ctl: Ctl }) {
 
   const what = t(`sp.what.${kind}` as Key);
   const res = ar.points.length === 2 ? measuredGround(ar.points[0], ar.points[1], limit) : null;
-  const good = res ? res.missingM === 0 : false;
+  const cc = res ? crossCheck(res.distanceM, target?.distanceM) : null;
+  const finalM = cc?.distanceM ?? 0;
+  const missM = Math.max(0, Math.round((limit - finalM) * 10) / 10);
+  const good = res ? missM === 0 : false;
+  const targetText = target
+    ? t("ar.target", { what, m: target.distanceM, name: target.name ? ` (${target.name})` : "" })
+    : t("ar.noTarget", { what });
   const hintText = ar.lost ? t("ar.lost") : ar.hint === "tracking" ? t("ar.tracking") : ar.hint === "tooFar" ? t("ar.tooFar", { m: AR_MAX_REACH_M }) : null;
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
@@ -73,14 +80,16 @@ export function Measure({ ctl }: { ctl: Ctl }) {
             <AnswerBox
               tone={good ? "ok" : "no"}
               label={good ? t("ar.okLabel") : t("ar.noLabel")}
-              big={t("ar.big", { m: res.distanceM.toFixed(1).replace(".", ",") })}
-              sub={good ? t("ar.okSub", { limit }) : t("ar.noSub", { limit, miss: res.missingM.toFixed(1).replace(".", ",") })}
+              big={t("ar.big", { m: finalM.toFixed(1).replace(".", ",") })}
+              sub={good ? t("ar.okSub", { limit }) : t("ar.noSub", { limit, miss: missM.toFixed(1).replace(".", ",") })}
             />
+            {cc && !cc.agree && <Text style={[T.body, { fontWeight: "700", marginTop: 8 }]}>{t("ar.disagree", { cam: res.distanceM.toFixed(1).replace(".", ","), map: target!.distanceM })}</Text>}
             <Text style={[T.small, { marginTop: 8 }]}>{t("ar.note")}</Text>
             <Btn label={t("ar.again")} variant="yellow" onPress={arReset} />
           </>
         ) : (
           <>
+            <Text style={[T.small, { fontWeight: "700", marginBottom: 4 }]}>{targetText}</Text>
             {hintText && <Text style={[T.body, { fontWeight: "700", marginBottom: 6 }]}>{hintText}</Text>}
             <Text style={T.body}>{!ar.aim ? t("ar.searching") : ar.points.length === 0 ? t("ar.stepA") : t("ar.stepB", { what })}</Text>
             <Btn label={t("ar.set")} variant="yellow" disabled={!ar.aim} onPress={arDrop} />

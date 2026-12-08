@@ -57,3 +57,23 @@ export function measuredGround(a: ArPoint, b: ArPoint, limitM: number): { distan
     plausible: Number.isFinite(d) && distanceM <= AR_MAX_DISTANCE_M,
   };
 }
+
+/** The map object a camera measurement is tied to: nearest hazard of the chosen kind, by map data. */
+export function measureTarget<H extends { kind: string; distanceM: number }>(hazards: readonly H[] | null | undefined, kind: string): H | null {
+  return [...(hazards ?? [])].filter((h) => h.kind === kind).sort((a, b) => a.distanceM - b.distanceM)[0] ?? null;
+}
+
+export interface CrossCheck {
+  /** Distance to base the verdict on: the shorter of camera and map when they disagree (cautious). */
+  distanceM: number;
+  /** Camera and map agree within tolerance. */
+  agree: boolean;
+}
+
+/** GPS is off by a few metres, the camera by decimetres. If they differ more than this, say so instead of picking silently. */
+export function crossCheck(cameraM: number, mapM: number | null | undefined): CrossCheck {
+  if (mapM == null) return { distanceM: cameraM, agree: true };
+  const tol = Math.max(5, mapM * 0.5);
+  const agree = Math.abs(cameraM - mapM) <= tol;
+  return { distanceM: agree ? cameraM : Math.min(cameraM, mapM), agree };
+}
