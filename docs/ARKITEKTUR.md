@@ -1,13 +1,13 @@
 # WisePark – arkitektur och läge
 
-> Kopia av Claude-dokumentet [WisePark – arkitektur och läge](https://claude.ai/artifact/Lo7YrdP7qnTbnJ6YvR2Wkd) (8 dec 2026). Dokumentet är huvudkällan; den här filen uppdateras när något stort ändras.
+> Kopia av Claude-dokumentet [WisePark – arkitektur och läge](https://claude.ai/artifact/Lo7YrdP7qnTbnJ6YvR2Wkd) (9 dec 2026). Dokumentet är huvudkällan; den här filen uppdateras när något stort ändras.
 > Ny chatt: "Läs WisePark – arkitektur och läge först: https://claude.ai/artifact/Lo7YrdP7qnTbnJ6YvR2Wkd. Uppgift: …"
 
-WisePark är en parkeringsassistent för Stockholms stad som säger om du får stå där bilen står och påminner innan det blir böter. Version 0.9.2 finns som test-APK; målet är butikslansering 2027.
+WisePark är en parkeringsassistent för hela Sverige som säger om du får stå där bilen står och påminner innan det blir böter. Skyltfoto (AI läser, regelmotorn beslutar) fungerar överallt; Stockholms stads data ger extra säkerhet där den finns. Version 0.9.2 finns som test-APK; målet är butikslansering 2027, hela Sverige från start.
 
 ## Vad WisePark är
 
-Personlig parkeringsassistent. När appen öppnas ser användaren direkt: var är jag, får jag stå här, vad ska jag göra nu. Appen läser stadens regler där bilen står, läser skyltar med AI, påminner innan det blir böter och öppnar användarens egen betalapp (EasyPark, Parkster m.fl.).
+Personlig parkeringsassistent. När appen öppnas ser användaren direkt: var är jag, får jag stå här, vad ska jag göra nu. Appen läser skyltar med AI överallt, läser kommunens regler där kommundata finns (i dag Stockholms stad), påminner innan det blir böter och öppnar användarens egen betalapp (EasyPark, Parkster m.fl.).
 
 - **Ägare:** Hassan. Sidoverksamhet. Skriv till honom på svenska, kort och utan teknikord.
 - **Säljare i butikerna:** Kashei AB i första versionen. Eget AB senare om efterfrågan finns.
@@ -16,9 +16,9 @@ Personlig parkeringsassistent. När appen öppnas ser användaren direkt: var ä
 
 ## Mål
 
-**2027 – lanseringsåret:** WisePark i App Store och Google Play, Stockholms stad. Väntelista först (lansering vid 100 anmälningar i Stockholm), en hel testvecka på riktiga gator före lansering.
+**2027 – lanseringsåret:** WisePark i App Store och Google Play, hela Sverige (beslut 9 dec). Skyltfoto är grunden överallt, kommundata läggs till där den finns. Väntelista först (tröskeln 100 anmälningar är satt för Stockholm och ska ses över), en hel testvecka på riktiga gator före lansering. Premium börjar på 59 kr/mån och höjs med tiden, aldrig sänkt.
 
-**Lång sikt:** hela Stockholms län, sedan Sverige (RDT-data), sedan Norden. Betalning via partner, på sikt egen operatör.
+**Lång sikt:** kommundata för fler kommuner via RDT när den fungerar, sedan Norden. Betalning via partner, på sikt egen operatör.
 
 ## Fasta regler
 
@@ -35,7 +35,7 @@ Personlig parkeringsassistent. När appen öppnas ser användaren direkt: var ä
 3. AI läser bara av skylten. Koden avgör enligt Trafikförordningen.
 4. Appen visar bara det som fungerar i dag. Inga "kommer snart".
 5. Uppgiftsstyrt: en ny användare ska direkt förstå vad hen ska göra.
-6. Täckning: bara Stockholms stad. Säg det tydligt.
+6. Täckning: hela Sverige via skyltfoto. Kommundata finns bara i Stockholms stad (inte Solna, Sundbyberg); säg tydligt var den finns. Utan skyltfoto eller kommundata aldrig grönt, be användaren fota skylten.
 7. Svenska och engelska nu, arabiska senare.
 8. Inte i 1.0: betalning i appen, P-vakt, böter-garanti, bestridande, platsbyte, valet.
 
@@ -65,5 +65,16 @@ Personlig parkeringsassistent. När appen öppnas ser användaren direkt: var ä
 6. `npm.cmd install`
 7. `npx.cmd eas-cli@28.0.0 build -p android --profile preview`
 8. Öppna länken på telefonen och installera.
+
+## Ändringar som beslutet om hela Sverige kräver (inget byggt, väntar på OK)
+
+- Täckningstexter (om-sidan, källtext, integritetspolicy, onboarding, butik): inte längre "Stockholms stad" som enda täckning.
+- `packages/core/src/area.ts` känner bara Stockholms län: behöver "har vi kommundata här" för hela landet och gult "fota skylten" när data saknas.
+- Kodgranskningens fixar (AI-kvot, skyltcache) före lansering: skyltfoto blir huvudväg och kostnaden växer.
+- Regelmotor och skyltkatalog (30 skyltar): granska mot skyltar utanför Stockholm. Städnatt, datumparkering, dubbdäckgator och boendeparkering är lokala.
+- Boende- och betalappstexter med "Stockholms stad"/"webbappen för Stockholm" görs neutrala eller per kommun.
+- Kartans reservläge är Stockholm; ska vara användarens plats.
+- Testbank och testvecka även i minst två andra städer.
+- 1.0-specen ("endast Stockholm") ändras. Väntelistans tröskel och butikstext ses över.
 
 Läget, roadmap, beslutsloggen, risker och länkar finns i Claude-dokumentet.
