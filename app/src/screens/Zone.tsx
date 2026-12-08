@@ -56,7 +56,8 @@ export function Zone({ ctl }: { ctl: Ctl }) {
         <Card>
           <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
           <Text style={[T.mut, { marginTop: 10 }]}>{t("zone.uncertainBody")}</Text>
-          <Btn label={t("zone.retry")} variant="yellow" onPress={ctl.iParked} />
+          <Btn label={t("home.camera")} variant="yellow" onPress={() => ctl.showTab("sign")} />
+          <LinkBtn label={t("zone.retry")} onPress={ctl.iParked} />
         </Card>
       </Screen>
     );

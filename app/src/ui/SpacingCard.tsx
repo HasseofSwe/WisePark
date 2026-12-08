@@ -6,16 +6,23 @@ import { AnswerBox, C, LinkBtn, T } from "./kit";
 
 export const hazardWhat = (t: TFn, h: Hazard) => t(`sp.what.${h.kind}` as Key);
 
-/** "ca 7 m till övergångsstället" or "Inget för nära". */
-export function spacingAnswer(ctl: Ctl, t: TFn): { tone: "ok" | "warn"; label: string; big: string; sub: string } | null {
+/**
+ * "ca 7 m till övergångsstället", "Nära gränsen" or "Inget för nära enligt kartan".
+ * The map is a warning only: yellow when something is close, blue information otherwise, never green.
+ */
+export function spacingAnswer(ctl: Ctl, t: TFn): { tone: "info" | "warn"; label: string; big: string; sub: string } | null {
   const c = ctl.spacing.check;
   if (!c) return null;
-  const w = c.verdict.worst;
-  if (!w) return { tone: "ok", label: t("sp.okLabel"), big: t("sp.okBig"), sub: t("sp.okSub") };
+  const v = c.verdict;
+  const w = v.worst;
+  if (v.status === "nothing_found") return { tone: "info", label: t("sp.noneLabel"), big: t("sp.noneBig"), sub: t("sp.noneSub") };
+  if (!w) return { tone: "info", label: t("sp.infoLabel"), big: t("sp.infoBig"), sub: t("sp.infoSub") };
+  const big = t("sp.warnBig", { m: w.distanceM, what: hazardWhat(t, w) });
+  if (v.status === "near_limit") return { tone: "warn", label: t("sp.nearLabel"), big, sub: t("sp.nearSub", { limit: w.limitM }) };
   const sub = w.kind === "bus_stop" ? t("sp.busSub")
     : w.kind === "crossing" ? `${t("sp.minSub", { limit: w.limitM })} ${t("sp.crossingBefore")}`
     : t("sp.minSub", { limit: w.limitM });
-  return { tone: "warn", label: t("sp.warnLabel"), big: t("sp.warnBig", { m: w.distanceM, what: hazardWhat(t, w) }), sub };
+  return { tone: "warn", label: t("sp.warnLabel"), big, sub };
 }
 
 /**
@@ -28,7 +35,8 @@ export function SpacingCard({ ctl, compact }: { ctl: Ctl; compact?: boolean }) {
   const ans = spacingAnswer(ctl, t);
   const open = () => ctl.go("spacing");
   if (compact) {
-    if (!ans || ans.tone === "ok") return null;
+    // On the map and during parking: only when something is close.
+    if (!ans || ans.tone !== "warn") return null;
     return (
       <Text onPress={open} accessibilityRole="button" style={{ marginTop: 8, backgroundColor: C.yellowSoft, color: C.warnText, borderRadius: 12, padding: 10, fontSize: 14, fontWeight: "700", overflow: "hidden" }}>
         ! {ans.big}. {t("sp.minSub", { limit: sp.check!.verdict.worst!.limitM })}

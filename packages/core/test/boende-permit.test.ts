@@ -21,7 +21,8 @@ describe("boendeparkering period", () => {
     expect(boendeState(p, { y: 2026, m: 12, d: 19 })).toEqual({ kind: "expired", daysAgo: 1 });
     expect(boendeState(p, { y: 2026, m: 11, d: 1 })).toEqual({ kind: "upcoming", startsIn: 18 });
     expect(boendePaidOn(p, { y: 2026, m: 12, d: 19 })).toBe(false);
-    expect(boendePaidOn(null, today)).toBe(true);
+    // No saved period: never treated as paid (the app shows the fee + a note instead).
+    expect(boendePaidOn(null, today)).toBe(false);
     expect(boendePaidOn({ pay: "subscription", from: "2026-01-01" }, today)).toBe(true);
   });
   it("reminders 3 d / 1 d at 18:00 and the morning of", () => {

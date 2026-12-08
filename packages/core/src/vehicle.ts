@@ -18,6 +18,8 @@ export interface VehicleProfile {
   boende?: string | null;
   /** The boende area when its saved period is not paid right now (expired or not started). */
   boendeUnpaid?: string | null;
+  /** The user has a permit for this area but saved no period: we can't tell it is paid, so the fee applies. */
+  boendeNoPeriod?: string | null;
 }
 
 /** The profile as the sign and city rules see it. */

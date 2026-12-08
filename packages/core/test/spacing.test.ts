@@ -36,15 +36,24 @@ describe("nearbyHazards", () => {
     expect(spacingVerdict(h).worst?.kind).toBe("bus_stop");
   });
 
-  it("far from everything: ok", () => {
+  it("far from everything: blue info, never green", () => {
     const h = nearbyHazards(osm, 59.33257, 18.0380);
     const v = spacingVerdict(h);
-    expect(v.tone).toBe("ok");
+    expect(v.tone).toBe("info");
     expect(v.worst).toBeNull();
   });
 
-  it("empty data: ok", () => {
-    expect(spacingVerdict(nearbyHazards({ elements: [] }, 59.3, 18.0)).tone).toBe("ok");
+  it("empty data: blue info 'nothing found', never green", () => {
+    const v = spacingVerdict(nearbyHazards({ elements: [] }, 59.3, 18.0));
+    expect(v.tone).toBe("info");
+    expect(v.status).toBe("nothing_found");
+  });
+
+  it("just over the limit is yellow 'near limit'", () => {
+    const hz = (distanceM: number) => ({ kind: "crossing" as const, distanceM, limitM: 10, lat: 0, lng: 0 });
+    expect(spacingVerdict([hz(12)])).toMatchObject({ tone: "warn", status: "near_limit" });
+    expect(spacingVerdict([hz(9)])).toMatchObject({ tone: "warn", status: "too_close" });
+    expect(spacingVerdict([hz(16)])).toMatchObject({ tone: "info", status: "nothing_near" });
   });
 });
 

@@ -103,13 +103,13 @@ export function boendeState(p: BoendePeriod | null | undefined, today: CalDate):
 }
 
 /**
- * Does the permit count right now? No saved period (or a subscription) = yes, as before.
- * A saved period that has not started or has run out = no: the hourly fee applies,
- * so the app never says "free" on a permit that is not paid.
+ * Does the permit count right now? Only a subscription or a saved period that covers today.
+ * No saved period = no: the app does not know the permit is paid, so the hourly fee applies
+ * and the app asks for the period. It never says "free" on a permit it cannot see is paid.
  */
 export function boendePaidOn(p: BoendePeriod | null | undefined, today: CalDate): boolean {
   const s = boendeState(p, today);
-  return s.kind === "none" || s.kind === "subscription" || s.kind === "active";
+  return s.kind === "subscription" || s.kind === "active";
 }
 
 export interface BoendeReminder {

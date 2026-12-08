@@ -15,8 +15,26 @@ describe("car-check", () => {
   });
 
   it("ok when everything is fine and far enough", () => {
-    const v = carVerdict(base([{ kind: "crossing", status: "ok", estimate_m: 11, text: "" }, ok("kerb"), ok("direction")]));
+    const v = carVerdict(base([{ kind: "crossing", status: "ok", estimate_m: 13, text: "" }, ok("kerb"), ok("direction")]));
     expect(v).toEqual({ verdict: "ok", worst: null });
+  });
+
+  it("just over the limit in a photo is unsure, not ok", () => {
+    const v = carVerdict(base([{ kind: "crossing", status: "ok", estimate_m: 11, text: "" }, ok("kerb")]));
+    expect(v.verdict).toBe("unsure");
+    expect(v.worst?.kind).toBe("crossing");
+  });
+
+  it("map within the limit but photo says ok: unsure with the conflict", () => {
+    const v = carVerdict(base([{ kind: "crossing", status: "ok", estimate_m: 14, text: "" }]), [{ kind: "crossing", distanceM: 7 }]);
+    expect(v.verdict).toBe("unsure");
+    expect(v.conflict).toEqual({ kind: "crossing", mapM: 7, photoM: 14 });
+    const n = carVerdict(base([ok("kerb")]), [{ kind: "bus_stop", distanceM: 12 }]);
+    expect(n.conflict).toEqual({ kind: "bus_stop", mapM: 12, photoM: null });
+  });
+
+  it("map far away does not change an ok photo", () => {
+    expect(carVerdict(base([ok("kerb")]), [{ kind: "crossing", distanceM: 30 }]).verdict).toBe("ok");
   });
 
   it("wheel on the pavement is a problem; unsure only when nothing is wrong", () => {

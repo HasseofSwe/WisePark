@@ -249,10 +249,11 @@ export function RoundBtn({ icon, label, onPress, color }: { icon: IconName; labe
 }
 
 /** The big answer box: "Du får stå här / till mån 23:59". */
-export function AnswerBox({ tone, label, big, sub, style }: { tone: "ok" | "warn" | "no"; label: string; big: string; sub?: string; style?: StyleProp<ViewStyle> }) {
-  const bg = { ok: C.greenSoft, warn: C.yellowSoft, no: C.redSoft }[tone];
-  const bar = { ok: C.green, warn: C.warnBar, no: C.red }[tone];
-  const fg = { ok: C.green, warn: C.warnText, no: C.red }[tone];
+/** ok = green (allowed), warn = yellow (check), no = red, info = blue (information only, never an approval). */
+export function AnswerBox({ tone, label, big, sub, style }: { tone: "ok" | "warn" | "no" | "info"; label: string; big: string; sub?: string; style?: StyleProp<ViewStyle> }) {
+  const bg = { ok: C.greenSoft, warn: C.yellowSoft, no: C.redSoft, info: C.blueSoft }[tone];
+  const bar = { ok: C.green, warn: C.warnBar, no: C.red, info: C.blue }[tone];
+  const fg = { ok: C.green, warn: C.warnText, no: C.red, info: C.blue }[tone];
   return (
     <View style={[s.ans, { backgroundColor: bg }, style]}>
       <View style={[s.ansBar, { backgroundColor: bar }]} />

@@ -49,7 +49,7 @@ export function CarPhoto({ ctl }: { ctl: Ctl }) {
 
   const ai = shot.ai;
   const res = ai?.ok ? ai.data : null;
-  const v = res ? carVerdict(res.check) : null;
+  const v = res ? carVerdict(res.check, (ctl.spacing.check?.hazards ?? []).map((h) => ({ kind: h.kind, distanceM: h.distanceM }))) : null;
   const measure = (k: CarItemKind) => {
     ctl.setMeasureKind(k === "junction" || k === "bus_stop" ? k : "crossing");
     ctl.go("measure");
@@ -70,10 +70,10 @@ export function CarPhoto({ ctl }: { ctl: Ctl }) {
             <AnswerBox tone="warn" label={t("car.unreadableLabel")} big={t("car.unreadableBig")} sub={res.check.problem ?? undefined} />
           ) : (
             <AnswerBox
-              tone={v.verdict === "ok" ? "ok" : v.verdict === "move" ? "no" : "warn"}
+              tone={v.verdict === "ok" ? "info" : v.verdict === "move" ? "no" : "warn"}
               label={t(v.verdict === "ok" ? "car.okLabel" : v.verdict === "move" ? "car.moveLabel" : "car.unsureLabel")}
-              big={v.verdict === "ok" ? t("car.okBig") : v.worst?.text || res.check.summary}
-              sub={v.verdict === "ok" ? res.check.summary : v.worst?.text && res.check.summary !== v.worst.text ? res.check.summary : undefined}
+              big={v.verdict === "ok" ? t("car.okBig") : v.conflict ? t("car.conflictBig") : v.worst?.text || res.check.summary}
+              sub={v.verdict === "ok" ? res.check.summary : v.conflict ? (v.conflict.photoM === null ? t("car.conflictNoPhoto", { map: v.conflict.mapM, what: t(`sp.what.${v.conflict.kind}` as Key) }) : t("car.conflict", { map: v.conflict.mapM, what: t(`sp.what.${v.conflict.kind}` as Key), photo: v.conflict.photoM })) : v.worst?.text && res.check.summary !== v.worst.text ? res.check.summary : undefined}
             />
           )
         )}

@@ -155,17 +155,33 @@ export function nearbyHazards(osm: OsmData, lat: number, lng: number): Hazard[] 
 }
 
 export interface SpacingVerdict {
-  /** ok = nothing within its limit; warn = something within its limit, check it. */
-  tone: "ok" | "warn";
+  /**
+   * The map is a warning only, never an approval (GPS and OpenStreetMap are off by metres, and
+   * OpenStreetMap misses crossings): "warn" = something within or near its limit; "info" = nothing
+   * near on the map, but the driver must still look. Never green.
+   */
+  tone: "info" | "warn";
+  /**
+   * too_close: something within its limit. near_limit: something less than NEAR_MARGIN_M over its limit.
+   * nothing_near: hazards on the map, all well over their limits. nothing_found: nothing at all on the map.
+   */
+  status: "too_close" | "near_limit" | "nothing_near" | "nothing_found";
   /** The hazard to show first (nearest relative to its limit), or null. */
   worst: Hazard | null;
   /** Everything within its limit. */
   within: Hazard[];
 }
 
+/** GPS (a few metres) + the crossing drawn as one point in the middle of the road: a map distance this close over the limit may be under it. */
+export const NEAR_MARGIN_M = 5;
+
 export function spacingVerdict(hazards: Hazard[]): SpacingVerdict {
-  const within = hazards.filter((h) => h.distanceM < h.limitM).sort((a, b) => a.distanceM / a.limitM - b.distanceM / b.limitM);
-  return { tone: within.length ? "warn" : "ok", worst: within[0] ?? null, within };
+  const rel = (h: Hazard) => h.distanceM / h.limitM;
+  const within = hazards.filter((h) => h.distanceM < h.limitM).sort((a, b) => rel(a) - rel(b));
+  if (within.length) return { tone: "warn", status: "too_close", worst: within[0]!, within };
+  const near = hazards.filter((h) => h.distanceM < h.limitM + NEAR_MARGIN_M).sort((a, b) => rel(a) - rel(b));
+  if (near.length) return { tone: "warn", status: "near_limit", worst: near[0]!, within: [] };
+  return { tone: "info", status: hazards.length ? "nothing_near" : "nothing_found", worst: null, within: [] };
 }
 
 /** AR measurement: distance between two points in metres, and how far is left to the limit. */
