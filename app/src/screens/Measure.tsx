@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { AR_MAX_REACH_M, arLimit, arVerdict, measuredGround, type ArKind, type ArSide } from "../../../packages/core/src/index.ts";
+import { AR_MAX_REACH_M, arLimit, arVerdict, crossCheck, measuredGround, measureTarget, type ArKind, type ArSide } from "../../../packages/core/src/index.ts";
 import { arDrop, arReset, arSupported, ArView, useAr } from "../ar";
 import { useT, type Key } from "../i18n";
 import type { Ctl } from "../ctl";
@@ -23,6 +23,7 @@ export function Measure({ ctl }: { ctl: Ctl }) {
   const kind: ArKind = (KINDS as string[]).includes(ctl.measureKind) ? (ctl.measureKind as ArKind) : "crossing";
   const [side, setSide] = useState<ArSide>("ahead");
   const limit = arLimit(kind, side);
+  const target = measureTarget(ctl.spacing.check?.hazards, kind);
   const back = () => { arReset(); ctl.go("spacing"); };
 
   useEffect(() => {
@@ -52,8 +53,13 @@ export function Measure({ ctl }: { ctl: Ctl }) {
 
   const what = t(`sp.what.${kind}` as Key);
   const res = ar.points.length === 2 && limit !== null ? measuredGround(ar.points[0], ar.points[1], limit) : null;
-  const v = res && limit !== null ? arVerdict(res.distanceM, limit) : null;
-  const m = res ? res.distanceM.toFixed(1).replace(".", ",") : "";
+  const cc = res ? crossCheck(res.distanceM, target?.distanceM) : null;
+  const finalM = cc?.distanceM ?? 0;
+  const v = res && limit !== null ? arVerdict(finalM, limit) : null;
+  const m = res ? finalM.toFixed(1).replace(".", ",") : "";
+  const targetText = target
+    ? t("ar.mapTarget", { what, m: target.distanceM, name: target.name ? ` (${target.name})` : "" })
+    : t("ar.noMapTarget", { what });
   const margin = v ? v.marginM.toFixed(1).replace(".", ",") : "";
   const hintText = ar.lost ? t("ar.lost") : ar.hint === "tracking" ? t("ar.tracking") : ar.hint === "tooFar" ? t("ar.tooFar", { m: AR_MAX_REACH_M }) : null;
   const step = !ar.aim ? t("ar.searching")
@@ -94,11 +100,13 @@ export function Measure({ ctl }: { ctl: Ctl }) {
                 : v.verdict === "near_limit" ? t("ar.nearSub", { limit, margin })
                 : t("ar.clearSub", { limit, what })}
             />
+            {cc && !cc.agree && <Text style={[T.body, { fontWeight: "700", marginTop: 8 }]}>{t("ar.disagree", { cam: res.distanceM.toFixed(1).replace(".", ","), map: target!.distanceM })}</Text>}
             <Text style={[T.small, { marginTop: 8 }]}>{t("ar.margin", { margin })}</Text>
             <Btn label={t("ar.again")} variant="yellow" onPress={arReset} />
           </>
         ) : (
           <>
+            <Text style={[T.small, { fontWeight: "700", marginBottom: 4 }]}>{targetText}</Text>
             {hintText && <Text style={[T.body, { fontWeight: "700", marginBottom: 6 }]}>{hintText}</Text>}
             <Text style={T.body}>{step}</Text>
             <Btn label={t("ar.set")} variant="yellow" disabled={!ar.aim} onPress={arDrop} />
