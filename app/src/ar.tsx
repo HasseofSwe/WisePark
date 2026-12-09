@@ -48,7 +48,7 @@ export async function arSupported(): Promise<boolean> {
 // ---- shared state between the AR scene and the React Native screen ----
 /** hint: why there is no aim right now (shown to the user). lost: tracking broke after a point was set. */
 export type ArHint = "searching" | "tooFar" | "tracking" | null;
-interface ArState { aim: V3 | null; points: V3[]; hint: ArHint; lost: boolean }
+interface ArState { aim: V3 | null; points: V3[]; hint: ArHint; lost: boolean; seen?: string }
 const EMPTY: ArState = { aim: null, points: [], hint: "searching", lost: false };
 let state: ArState = EMPTY;
 /** null = no tracking report yet (ARCore gives no plane hits while not tracking, so hits are still safe). */
@@ -83,11 +83,12 @@ function onHit(e: import("@reactvision/react-viro").ViroCameraARHitTest) {
   }
   const r = pickArAim(e.hitTestResults?.map((h) => ({ type: h.type, position: h.transform?.position as V3 })), e.cameraOrientation.position as V3);
   const p = r.ok ? r.point : null;
+  const seen = (e.hitTestResults ?? []).map((h) => h.type.replace("ExistingPlaneUsingExtent", "PlaneExt").replace("EstimatedHorizontalPlane", "EstPlane")).join(",") || "inga träffar";
   const hint: ArHint = r.ok ? null : r.why === "tooFar" ? "tooFar" : "searching";
   const a = state.aim;
-  if (!p && !a && hint === state.hint) return;
+  if (!p && !a && hint === state.hint && seen === state.seen) return;
   if (p && a && Math.hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]) < 0.01) return;
-  set({ ...state, aim: p, hint });
+  set({ ...state, aim: p, hint, seen });
 }
 
 /** Points live in ARCore's world coordinates. If tracking is lost they can jump, so a half-done measurement is thrown away. */

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { TEST_TOOLS } from "../api";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { AR_MAX_REACH_M, arLimit, arVerdict, crossCheck, measuredGround, measureTarget, type ArKind, type ArSide } from "../../../packages/core/src/index.ts";
@@ -107,6 +108,7 @@ export function Measure({ ctl }: { ctl: Ctl }) {
         ) : (
           <>
             <Text style={[T.small, { fontWeight: "700", marginBottom: 4 }]}>{targetText}</Text>
+            {TEST_TOOLS && <Text style={T.small}>{`AR: ${ar.seen ?? "väntar"} · spårning: ${ar.hint ?? "ok"}`}</Text>}
             {hintText && <Text style={[T.body, { fontWeight: "700", marginBottom: 6 }]}>{hintText}</Text>}
             <Text style={T.body}>{step}</Text>
             <Btn label={t("ar.set")} variant="yellow" disabled={!ar.aim} onPress={arDrop} />

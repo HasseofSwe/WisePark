@@ -10,9 +10,20 @@ describe("AR aim picking", () => {
     expect(r.ok && r.point).toEqual([0, 0, -2]);
   });
 
-  it("never uses feature points, estimated planes or depth points (the 70 m bug)", () => {
-    const hits = [hit("FeaturePoint", 0, 3, -70), hit("EstimatedHorizontalPlane", 0, 0, -1), hit("DepthPoint", 0, 0, -1)];
-    expect(pickArAim(hits, cam)).toEqual({ ok: false, why: "noGround" });
+  it("never uses feature points (the 70 m bug)", () => {
+    expect(pickArAim([hit("FeaturePoint", 0, 0, -1), hit("FeaturePoint", 0, 3, -70)], cam)).toEqual({ ok: false, why: "noGround" });
+  });
+
+  it("indoors, before any plane is found: uses the phone's ground estimate when close, marked rough", () => {
+    const r = pickArAim([hit("EstimatedHorizontalPlane", 0, 0, -2), hit("DepthPoint", 0, 0, -1)], cam);
+    expect(r.ok && r.rough).toBe(true);
+    expect(pickArAim([hit("DepthPoint", 0, 0, -6)], cam)).toEqual({ ok: false, why: "tooFar" });
+  });
+
+  it("a detected plane beats a closer estimate", () => {
+    const r = pickArAim([hit("DepthPoint", 0, 0, -1), hit("ExistingPlane", 0, 0, -3)], cam);
+    expect(r.ok && r.point).toEqual([0, 0, -3]);
+    expect(r.ok && r.rough).toBe(false);
   });
 
   it("skips a far feature point listed first and uses the plane behind it", () => {
