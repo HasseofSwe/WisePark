@@ -16,7 +16,7 @@ Personlig parkeringsassistent. När appen öppnas ser användaren direkt: var ä
 
 ## Mål
 
-**2027 – lanseringsåret:** WisePark i App Store och Google Play, hela Sverige (beslut 9 dec). Skyltfoto är grunden överallt, kommundata läggs till där den finns. Väntelista först (tröskeln 100 anmälningar är satt för Stockholm och ska ses över), en hel testvecka på riktiga gator före lansering. Premium börjar på 59 kr/mån och höjs med tiden, aldrig sänkt.
+**2027 – lanseringsåret:** WisePark i App Store och Google Play, hela Sverige (beslut 9 dec). Skyltfoto är grunden överallt, kommundata läggs till där den finns. Väntelista först (lansering vid 100 anmälningar, gäller hela Sverige, beslut 9 dec), en hel testvecka på riktiga gator före lansering. Premium börjar på 59 kr/mån och höjs med tiden, aldrig sänkt. Tidiga användare behåller sitt pris (beslut 9 dec).
 
 **Lång sikt:** kommundata för fler kommuner via RDT när den fungerar, sedan Norden. Betalning via partner, på sikt egen operatör.
 
@@ -75,6 +75,6 @@ Personlig parkeringsassistent. När appen öppnas ser användaren direkt: var ä
 - Boende- och betalappstexter med "Stockholms stad"/"webbappen för Stockholm" görs neutrala eller per kommun.
 - Kartans reservläge är Stockholm; ska vara användarens plats.
 - Testbank och testvecka även i minst två andra städer.
-- 1.0-specen ("endast Stockholm") ändras. Väntelistans tröskel och butikstext ses över.
+- 1.0-specen ("endast Stockholm") ändras. Butikstext och väntelistetext ändras till hela Sverige.
 
 Läget, roadmap, beslutsloggen, risker och länkar finns i Claude-dokumentet.
