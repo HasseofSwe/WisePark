@@ -21,29 +21,36 @@ export const AR_MIN_DROP_M = 0.3;
 /** A street measurement longer than this is not believable: ask the user to measure again. */
 export const AR_MAX_DISTANCE_M = 40;
 
-/** Detected ground only. FeaturePoint, EstimatedHorizontalPlane and DepthPoint are too unreliable for a verdict. */
+/** Detected ground planes: the reliable hits. */
 const PLANE_TYPES = ["ExistingPlaneUsingExtent", "ExistingPlane"];
+/**
+ * Fallback when no plane is detected yet (plain floors, poor light, indoors): the phone's own ground estimate.
+ * Only close to the phone, where it is good enough. FeaturePoint is never used: it can sit anywhere, also 70 m away.
+ */
+const FALLBACK_TYPES = ["EstimatedHorizontalPlane", "DepthPoint"];
+export const AR_FALLBACK_REACH_M = 5;
 
 export type ArAim =
-  | { ok: true; point: ArPoint; reachM: number }
+  | { ok: true; point: ArPoint; reachM: number; /** true = from the fallback estimate, not a detected plane */ rough: boolean }
   | { ok: false; why: "noGround" | "tooFar" };
 
 export function pickArAim(hits: readonly ArHit[] | null | undefined, camera: ArPoint): ArAim {
   let tooFar = false;
-  const good: { point: ArPoint; reachM: number; inside: boolean }[] = [];
+  const good: { point: ArPoint; reachM: number; inside: boolean; rough: boolean }[] = [];
   for (const h of hits ?? []) {
-    if (!PLANE_TYPES.includes(h.type)) continue;
+    const rough = FALLBACK_TYPES.includes(h.type);
+    if (!rough && !PLANE_TYPES.includes(h.type)) continue;
     const p = h.position;
     if (!p || p.length < 3 || !p.every(Number.isFinite)) continue;
     if (camera[1] - p[1] < AR_MIN_DROP_M) continue;
     const reachM = Math.hypot(p[0] - camera[0], p[1] - camera[1], p[2] - camera[2]);
-    if (reachM > AR_MAX_REACH_M) { tooFar = true; continue; }
-    good.push({ point: [p[0], p[1], p[2]], reachM, inside: h.type === "ExistingPlaneUsingExtent" });
+    if (reachM > (rough ? AR_FALLBACK_REACH_M : AR_MAX_REACH_M)) { tooFar = true; continue; }
+    good.push({ point: [p[0], p[1], p[2]], reachM, inside: h.type === "ExistingPlaneUsingExtent", rough });
   }
-  // Prefer a hit inside the plane's measured area, then the nearest.
-  good.sort((a, b) => Number(b.inside) - Number(a.inside) || a.reachM - b.reachM);
+  // Detected planes first, then a hit inside the plane's measured area, then the nearest.
+  good.sort((a, b) => Number(a.rough) - Number(b.rough) || Number(b.inside) - Number(a.inside) || a.reachM - b.reachM);
   const best = good[0];
-  if (best) return { ok: true, point: best.point, reachM: best.reachM };
+  if (best) return { ok: true, point: best.point, reachM: best.reachM, rough: best.rough };
   return { ok: false, why: tooFar ? "tooFar" : "noGround" };
 }
 
