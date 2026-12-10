@@ -80,3 +80,15 @@ describe("sign with the user's vehicle", () => {
     expect(assess(signRules(no, today, null, signUserFor({ vehicle: "elbil" })), { weekday: 3, minute: 600 }).allowedNow).toBe(false);
   });
 });
+
+import { boendeCityOf, BOENDE_CITIES } from "../src/vehicle.ts";
+describe("boende cities", () => {
+  it("maps saved values to a picker city", () => {
+    expect(boendeCityOf("Södermalm")).toBe("stockholm");
+    expect(boendeCityOf("Solna")).toBe("solna");
+    expect(boendeCityOf("Solna Hagalund")).toBe("solna");
+    expect(boendeCityOf("Uppsala")).toBe("other");
+    expect(boendeCityOf("")).toBeNull();
+    expect(BOENDE_CITIES.filter((c) => c.hasData).map((c) => c.id)).toEqual(["stockholm"]);
+  });
+});
