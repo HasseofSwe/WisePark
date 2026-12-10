@@ -1,6 +1,7 @@
 /** "Vad kör du?" + permits. Used in the intro and per car under Konto. */
-import { Pressable, Text, View } from "react-native";
-import { BOENDE_AREAS, VEHICLE_KINDS, type VehicleKind } from "../../../packages/core/src/index.ts";
+import { useState } from "react";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { BOENDE_CITIES, boendeCityOf, VEHICLE_KINDS, type VehicleKind } from "../../../packages/core/src/index.ts";
 import { useT, type Key, type T as TFn } from "../i18n";
 import type { Car } from "../store";
 import { C, T, Toggle } from "./kit";
@@ -40,20 +41,51 @@ export function VehicleForm({ value, onChange }: { value: Value; onChange: (v: V
         <Text style={[T.body, { flex: 1 }]}>{t("veh.boende")}</Text>
         <Toggle value={boendeOn} onChange={(v) => onChange({ ...value, boende: v ? "" : null })} label={t("veh.boende")} />
       </View>
-      {boendeOn && (
+      {boendeOn && <BoendePicker value={value.boende ?? ""} onChange={(b) => onChange({ ...value, boende: b })} />}
+    </View>
+  );
+}
+
+function Chip({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }}
+      style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field }}>
+      <Text style={{ fontWeight: "700", color: C.navy }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Stad -> område. Cities without data take free text; Stockholm has a searchable list. */
+function BoendePicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { t } = useT();
+  const [city, setCity] = useState<string | null>(boendeCityOf(value));
+  const [q, setQ] = useState("");
+  const c = BOENDE_CITIES.find((x) => x.id === city);
+  const inputStyle = { borderWidth: 2, borderColor: C.border, backgroundColor: C.field, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, color: C.navy } as const;
+  const list = c ? c.areas.filter((a) => a.toLowerCase().includes(q.trim().toLowerCase())) : [];
+  return (
+    <View>
+      <Text style={[T.mut, { marginBottom: 8 }]}>{t("veh.boendeCity")}</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {BOENDE_CITIES.map((x) => <Chip key={x.id} on={city === x.id} label={x.id === "other" ? t("veh.boendeOtherCity") : x.name} onPress={() => { setCity(x.id); setQ(""); if (boendeCityOf(value) !== x.id) onChange(x.hasData || x.id === "other" ? "" : x.name); }} />)}
+      </View>
+      {c?.hasData && (
         <>
-          <Text style={[T.mut, { marginBottom: 8 }]}>{t("veh.boendeArea")}</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {BOENDE_AREAS.map((a) => {
-              const on = value.boende === a;
-              return (
-                <Pressable key={a} onPress={() => onChange({ ...value, boende: a })} accessibilityRole="button" accessibilityState={{ selected: on }}
-                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field }}>
-                  <Text style={{ fontWeight: "700", color: C.navy }}>{a}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <Text style={[T.mut, { marginTop: 12, marginBottom: 6 }]}>{t("veh.boendeArea")}</Text>
+          <TextInput value={q} onChangeText={setQ} placeholder={t("veh.boendeSearch")} accessibilityLabel={t("veh.boendeSearch")} style={inputStyle} />
+          <ScrollView style={{ maxHeight: 190, marginTop: 8 }} nestedScrollEnabled>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {list.map((a) => <Chip key={a} on={value === a} label={a} onPress={() => onChange(a)} />)}
+              {!list.length && <Text style={T.small}>{t("veh.boendeNoHit")}</Text>}
+            </View>
+          </ScrollView>
+        </>
+      )}
+      {c && !c.hasData && (
+        <>
+          <Text style={[T.mut, { marginTop: 12, marginBottom: 6 }]}>{t("veh.boendeOther")}</Text>
+          <TextInput value={value} onChangeText={onChange} placeholder={t("veh.boendeOtherPh")} accessibilityLabel={t("veh.boendeOther")} style={inputStyle} />
+          <Text style={[T.small, { marginTop: 6 }]}>{t("veh.boendeOtherNote")}</Text>
         </>
       )}
     </View>

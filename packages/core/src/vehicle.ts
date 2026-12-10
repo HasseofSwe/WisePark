@@ -83,3 +83,22 @@ export function withBoende(rules: Rule[]): Rule[] {
 
 /** Boendeområden in Stockholm's data (PARKING_DISTRICT), for the picker. */
 export const BOENDE_AREAS = ["Norrmalm", "Vasastaden", "Östermalm", "Kungsholmen", "Södermalm", "Gamla stan", "Djurgården", "Hjorthagen", "Gärdet", "Essingeöarna", "Hammarby sjöstad", "Liljeholmen", "Bromma", "Hägersten", "Årsta", "Johanneshov", "Enskede", "Hammarbyhöjden", "Midsommarkransen", "Aspudden", "Telefonplan"];
+
+/** Cities for the boende picker. hasData = we have residents' rules there; others are saved as free text. */
+export const BOENDE_CITIES: { id: string; name: string; hasData: boolean; areas: string[] }[] = [
+  { id: "stockholm", name: "Stockholm", hasData: true, areas: BOENDE_AREAS },
+  { id: "solna", name: "Solna", hasData: false, areas: [] },
+  { id: "sundbyberg", name: "Sundbyberg", hasData: false, areas: [] },
+  { id: "nacka", name: "Nacka", hasData: false, areas: [] },
+  { id: "lidingo", name: "Lidingö", hasData: false, areas: [] },
+  { id: "other", name: "Annan stad", hasData: false, areas: [] },
+];
+
+/** Which picker city a saved boende value belongs to. */
+export function boendeCityOf(value: string | null | undefined): string | null {
+  const v = (value ?? "").trim();
+  if (!v) return null;
+  if (BOENDE_AREAS.includes(v)) return "stockholm";
+  const c = BOENDE_CITIES.find((x) => x.id !== "stockholm" && x.id !== "other" && v.toLowerCase().startsWith(x.name.toLowerCase()));
+  return c ? c.id : "other";
+}
