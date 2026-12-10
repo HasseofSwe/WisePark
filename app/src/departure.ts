@@ -11,6 +11,7 @@
  */
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
+import { CHANNEL_REMINDERS, ensureChannels } from "./channels";
 import { initialDepartureState, updateDeparture, type DepartureNotice, type DepartureReason, type LatLng } from "../../packages/core/src/index.ts";
 
 const CATEGORY = "wp-departure";
@@ -50,9 +51,10 @@ export async function notifyDeparture(notice: DepartureNotice, inSeconds = 0): P
   } catch {
     // Categories unsupported: tapping the push still opens the app.
   }
+  await ensureChannels();
   return Notifications.scheduleNotificationAsync({
     content: { title: notice.title, body: notice.body, categoryIdentifier: CATEGORY, data: { kind: "departure" } },
-    trigger: inSeconds > 0 ? { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: inSeconds } : null,
+    trigger: inSeconds > 0 ? { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: inSeconds, channelId: CHANNEL_REMINDERS } : { channelId: CHANNEL_REMINDERS },
   });
 }
 

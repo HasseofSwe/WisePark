@@ -6,9 +6,10 @@
  */
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
+import { CHANNEL_ONGOING } from "./channels";
 
 const ID = "wp-ongoing";
-const CHANNEL = "ongoing";
+const CHANNEL = CHANNEL_ONGOING;
 let channelReady = false;
 
 export async function showOngoing(title: string, body: string): Promise<void> {

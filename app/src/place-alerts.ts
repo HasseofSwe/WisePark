@@ -9,6 +9,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { nextPlaceBan, placeReminderTimes, type PlaceRule } from "../../packages/core/src/index.ts";
+import { CHANNEL_REMINDERS, ensureChannels } from "./channels";
 import { duration, translate, type Lang } from "./i18n";
 import { banTimeText, ruleText } from "./place-text";
 
@@ -53,12 +54,13 @@ export async function armCarPlace(place: ArmPlace | null, hours: number[], lang:
     next = { placeId: place.id, banStart: ban.start, banEnd: ban.end, ids: [] };
     const granted = (await Notifications.getPermissionsAsync().catch(() => ({ granted: false }))).granted;
     if (granted) {
+      await ensureChannels().catch(() => {});
       for (const r of placeReminderTimes(ban, hours, now)) {
         const title = translate(lang, "rem.placeTitle", { time: banTimeText(lang, ban.start, now) });
         const body = translate(lang, "rem.placeBody", { place: place.name, rule: ruleText(lang, ban.rule), left: duration(lang, r.hours * 60) });
         const id = await Notifications.scheduleNotificationAsync({
           content: { title, body, data: { kind: "place-reminder", placeId: place.id } },
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round((r.at - Date.now()) / 1000)) },
+          trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: Math.max(1, Math.round((r.at - Date.now()) / 1000)), channelId: CHANNEL_REMINDERS },
         }).catch(() => null);
         if (id) next.ids.push(id);
       }
