@@ -10,6 +10,7 @@ import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { reminderPlan, type Assessment, type PlannedReminder } from "../../packages/core/src/index.ts";
 import { BACKEND, supabase } from "./api";
+import { CHANNEL_REMINDERS, ensureChannels, ensurePermission } from "./channels";
 
 Notifications.setNotificationHandler({
   // The ongoing parking sits quietly in the notification bar: no banner or sound.
@@ -19,8 +20,7 @@ Notifications.setNotificationHandler({
 });
 
 export async function ensureNotificationPermission(): Promise<boolean> {
-  const current = await Notifications.getPermissionsAsync();
-  const granted = current.granted || (await Notifications.requestPermissionsAsync()).granted;
+  const granted = await ensurePermission();
   if (granted && !remoteReady) await registerRemotePush();
   return granted;
 }
@@ -70,12 +70,13 @@ export async function scheduleReminders(
   text: (r: PlannedReminder) => { title: string; body: string } = (r) => r,
 ): Promise<string[]> {
   const ids: string[] = [];
+  await ensureChannels();
   for (const r of reminderPlan(a, street)) {
     const { title, body } = text(r);
     ids.push(
       await Notifications.scheduleNotificationAsync({
         content: { title, body },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: r.inMinutes * 60 },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: r.inMinutes * 60, channelId: CHANNEL_REMINDERS },
       }),
     );
   }
@@ -112,5 +113,6 @@ export async function scheduleAt(at: number, title: string, body: string, data?:
   if (seconds < 1) return null;
   const server = await scheduleOnServer(at, title, body, data);
   if (server) return server;
-  return Notifications.scheduleNotificationAsync({ content: { title, body, ...(data ? { data } : {}) }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds } });
+  await ensureChannels();
+  return Notifications.scheduleNotificationAsync({ content: { title, body, ...(data ? { data } : {}) }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds, channelId: CHANNEL_REMINDERS } });
 }

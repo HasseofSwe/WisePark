@@ -13,6 +13,7 @@ import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
+import { ensureChannels } from "./src/channels";
 import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
 import { markDepartedHandled, syncBackground } from "./src/background";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
@@ -152,6 +153,9 @@ export default function App() {
   const backTo = useRef<Partial<Record<Tab, Tab>>>({});
   // The brand screen is shown on the very first start only; after that the map comes straight away.
   const [intro, setIntro] = useState(true);
+  // Android 13+: the permission dialog only appears once a channel exists, so create them at start.
+  useEffect(() => { if (Platform.OS !== "web") ensureChannels().catch(() => {}); }, []);
+
   useEffect(() => {
     if (!loaded) return;
     if (st.onboarded) return setIntro(false);

@@ -15,6 +15,7 @@ import {
   initialDepartureState, initialParkDetect, initialStudWatch, matchPlace, nearestPlace, updateDeparture, updateParkDetect, updateStudWatch,
   type DepartureState, type LatLng, type ParkDetectState, type PlaceRule, type StudWatchState,
 } from "../../packages/core/src/index.ts";
+import { CHANNEL_REMINDERS, ensureChannels } from "./channels";
 import { translate, type Lang } from "./i18n";
 import { armCarPlace, readCarPlace } from "./place-alerts";
 import { banTimeText } from "./place-text";
@@ -48,7 +49,8 @@ async function write(s: BgState) {
 }
 
 async function push(title: string, body: string, data: Record<string, unknown>) {
-  await Notifications.scheduleNotificationAsync({ content: { title, body, data, categoryIdentifier: data.kind === "departure" ? "wp-departure" : undefined }, trigger: null });
+  await ensureChannels().catch(() => {});
+  await Notifications.scheduleNotificationAsync({ content: { title, body, data, categoryIdentifier: data.kind === "departure" ? "wp-departure" : undefined }, trigger: { channelId: CHANNEL_REMINDERS } });
 }
 
 TaskManager.defineTask(BG_TASK, async ({ data, error }) => {
