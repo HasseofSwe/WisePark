@@ -1,0 +1,60 @@
+/**
+ * "Glöm inte att starta/stänga av parkeringen" (Android): the native module WpDrive watches
+ * when the user leaves or enters a vehicle (Google Activity Recognition) and posts a local
+ * notification even when the app is closed. iPhone and web: nothing (yet).
+ */
+import { PermissionsAndroid, Platform } from "react-native";
+import { requireNativeModule } from "expo-modules-core";
+
+type Native = {
+  hasPermission(): boolean;
+  start(): Promise<boolean>;
+  stop(): void;
+  isEnabled(): boolean;
+  setParkingActive(on: boolean): void;
+  setTexts(json: string): void;
+  getLog(): string;
+  clearLog(): void;
+};
+
+let mod: Native | null | undefined;
+function native(): Native | null {
+  if (Platform.OS !== "android") return null;
+  if (mod === undefined) {
+    try { mod = requireNativeModule<Native>("WpDrive"); } catch { mod = null; }
+  }
+  return mod;
+}
+
+export const driveWatchAvailable = () => native() !== null;
+
+/** Asks for the activity permission (once) and starts watching. Returns false when it can't run. */
+export async function enableDriveWatch(): Promise<boolean> {
+  const m = native();
+  if (!m) return false;
+  if (!m.hasPermission()) {
+    const r = await PermissionsAndroid.request("android.permission.ACTIVITY_RECOGNITION" as never).catch(() => "denied");
+    if (r !== PermissionsAndroid.RESULTS.GRANTED) return false;
+  }
+  return m.start().catch(() => false);
+}
+
+export function disableDriveWatch() { try { native()?.stop(); } catch { /* ignore */ } }
+
+/** Keeps the native side in step with the app: is a parking active, and the notification texts. */
+export function syncDriveWatch(opts: { on: boolean; parkingActive: boolean; texts: { parkTitle: string; parkBody: string; stopTitle: string; stopBody: string } }) {
+  const m = native();
+  if (!m) return;
+  try {
+    m.setParkingActive(opts.parkingActive);
+    m.setTexts(JSON.stringify(opts.texts));
+    // Register again at every start so a lost registration heals itself.
+    if (opts.on && m.hasPermission()) m.start().catch(() => {});
+    else if (!opts.on && m.isEnabled()) m.stop();
+  } catch { /* ignore */ }
+}
+
+export function driveLog(): string[] {
+  try { return JSON.parse(native()?.getLog() ?? "[]"); } catch { return []; }
+}
+export function clearDriveLog() { try { native()?.clearLog(); } catch { /* ignore */ } }

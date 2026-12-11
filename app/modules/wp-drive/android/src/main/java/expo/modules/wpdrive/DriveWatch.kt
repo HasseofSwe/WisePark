@@ -1,0 +1,120 @@
+package expo.modules.wpdrive
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.ActivityRecognition
+import com.google.android.gms.location.ActivityTransition
+import com.google.android.gms.location.ActivityTransitionRequest
+import com.google.android.gms.location.DetectedActivity
+import org.json.JSONArray
+
+/**
+ * Watches "in a vehicle" with Google's Activity Recognition transitions. It works with the app closed:
+ * the system calls TransitionReceiver, which posts a local notification. No location permission is used.
+ *  - leaving the vehicle, no parking active  -> "don't forget to start the parking"
+ *  - entering the vehicle, parking active    -> "don't forget to stop the parking"
+ */
+object DriveWatch {
+  private const val PREFS = "wp_drive"
+  private const val CHANNEL = "wp_drive_events"
+  private const val MIN_GAP_MS = 10 * 60 * 1000L
+
+  private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  fun hasPermission(c: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+      ContextCompat.checkSelfPermission(c, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+
+  private fun pending(c: Context): PendingIntent {
+    val i = Intent(c, TransitionReceiver::class.java).setPackage(c.packageName)
+    val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+    return PendingIntent.getBroadcast(c, 4711, i, flags)
+  }
+
+  fun register(c: Context, onDone: (Boolean) -> Unit = {}) {
+    if (!hasPermission(c)) { log(c, "register: no permission"); onDone(false); return }
+    val transitions = listOf(ActivityTransition.ACTIVITY_TRANSITION_ENTER, ActivityTransition.ACTIVITY_TRANSITION_EXIT).map {
+      ActivityTransition.Builder().setActivityType(DetectedActivity.IN_VEHICLE).setActivityTransition(it).build()
+    }
+    try {
+      ActivityRecognition.getClient(c).requestActivityTransitionUpdates(ActivityTransitionRequest(transitions), pending(c))
+        .addOnSuccessListener { log(c, "register: ok"); onDone(true) }
+        .addOnFailureListener { log(c, "register: failed ${it.message}"); onDone(false) }
+    } catch (e: SecurityException) { log(c, "register: security ${e.message}"); onDone(false) }
+  }
+
+  fun unregister(c: Context) {
+    try { ActivityRecognition.getClient(c).removeActivityTransitionUpdates(pending(c)) } catch (_: Exception) {}
+    log(c, "unregister")
+  }
+
+  fun setEnabled(c: Context, on: Boolean) { prefs(c).edit().putBoolean("enabled", on).apply() }
+  fun isEnabled(c: Context) = prefs(c).getBoolean("enabled", false)
+  fun setParkingActive(c: Context, on: Boolean) { prefs(c).edit().putBoolean("active", on).apply() }
+  fun setTexts(c: Context, json: String) { prefs(c).edit().putString("texts", json).apply() }
+
+  /** Called by TransitionReceiver for each transition. */
+  fun onTransition(c: Context, entered: Boolean) {
+    val p = prefs(c)
+    log(c, if (entered) "event: start driving" else "event: left vehicle")
+    if (!p.getBoolean("enabled", false)) { log(c, "  skipped: off"); return }
+    val active = p.getBoolean("active", false)
+    val kind = if (entered) "stop" else "park"
+    if (entered && !active) { log(c, "  skipped: no parking active"); return }
+    if (!entered && active) { log(c, "  skipped: parking already active"); return }
+    val now = System.currentTimeMillis()
+    if (now - p.getLong("last_$kind", 0L) < MIN_GAP_MS) { log(c, "  skipped: too soon"); return }
+    p.edit().putLong("last_$kind", now).apply()
+    notify(c, kind)
+  }
+
+  private fun notify(c: Context, kind: String) {
+    val nm = NotificationManagerCompat.from(c)
+    if (!nm.areNotificationsEnabled()) { log(c, "  skipped: notifications off"); return }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val ch = NotificationChannel(CHANNEL, "Bilresor", NotificationManager.IMPORTANCE_HIGH)
+      (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
+    }
+    val t = texts(c, kind)
+    val launch = c.packageManager.getLaunchIntentForPackage(c.packageName)?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP) }
+    val tap = PendingIntent.getActivity(c, 1, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val n = NotificationCompat.Builder(c, CHANNEL)
+      .setSmallIcon(c.applicationInfo.icon)
+      .setContentTitle(t.first).setContentText(t.second)
+      .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
+      .setAutoCancel(true).setContentIntent(tap).build()
+    try { nm.notify(if (kind == "park") 7101 else 7102, n); log(c, "  notified: $kind") } catch (e: SecurityException) { log(c, "  notify denied") }
+  }
+
+  private fun texts(c: Context, kind: String): Pair<String, String> {
+    val sv = Pair(if (kind == "park") "Glöm inte att starta parkeringen" else "Glöm inte att stänga av parkeringen",
+      if (kind == "park") "Tryck för att öppna WisePark och se vad som gäller här." else "Du verkar börja åka. Stoppa parkeringen i din parkeringsapp.")
+    val raw = prefs(c).getString("texts", null) ?: return sv
+    return try {
+      val o = org.json.JSONObject(raw)
+      Pair(o.getString("${kind}Title"), o.getString("${kind}Body"))
+    } catch (_: Exception) { sv }
+  }
+
+  fun log(c: Context, line: String) {
+    val p = prefs(c)
+    val arr = try { JSONArray(p.getString("log", "[]")) } catch (_: Exception) { JSONArray() }
+    val stamp = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+    arr.put("$stamp $line")
+    val keep = JSONArray()
+    for (i in maxOf(0, arr.length() - 60) until arr.length()) keep.put(arr.get(i))
+    p.edit().putString("log", keep.toString()).apply()
+  }
+
+  fun getLog(c: Context): String = prefs(c).getString("log", "[]") ?: "[]"
+  fun clearLog(c: Context) { prefs(c).edit().remove("log").apply() }
+}

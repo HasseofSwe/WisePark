@@ -11,6 +11,7 @@ import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedCh
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
+import { syncDriveWatch } from "./src/drive-watch";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
@@ -492,6 +493,17 @@ export default function App() {
     if (ongoing) showOngoing(ongoing.title, ongoing.body);
     else hideOngoing();
   }, [ongoingKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Du har klivit ur bilen / börjar åka" (Android): tell the native watcher whether a parking is active and the texts.
+  const parkingActive = !!st.active && !st.active.departed;
+  useEffect(() => {
+    if (!loaded) return;
+    syncDriveWatch({
+      on: st.detectParking,
+      parkingActive,
+      texts: { parkTitle: t("drive.parkTitle"), parkBody: t("drive.parkBody"), stopTitle: t("drive.stopTitle"), stopBody: t("drive.stopBody") },
+    });
+  }, [loaded, st.detectParking, parkingActive, t]);
 
   // Tapping the ongoing-parking notification opens the parking page.
   useEffect(() => {

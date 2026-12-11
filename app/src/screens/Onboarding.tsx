@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 import * as Location from "expo-location";
 import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
+import { driveWatchAvailable, enableDriveWatch } from "../drive-watch";
 import { ensureNotificationPermission } from "../reminders";
 import { Logo } from "../ui/Logo";
 import { Badge, Btn, C, Card, Screen, Segmented, T, isDark } from "../ui/kit";
@@ -67,6 +68,12 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
               <Badge text="🔔" />
               <Text style={[T.body, { flex: 1 }]}>{t("onb.permNotif")}</Text>
             </View>
+            {driveWatchAvailable() && (
+              <View style={{ flexDirection: "row", gap: 12, alignItems: "center", paddingVertical: 6 }}>
+                <Badge text="🚗" />
+                <Text style={[T.body, { flex: 1 }]}>{t("onb.permDrive")}</Text>
+              </View>
+            )}
           </Card>
         </SwipeCard>
         {dots}
@@ -76,6 +83,7 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
           onPress={async () => {
             await Location.requestForegroundPermissionsAsync().catch(() => null);
             await ensureNotificationPermission().catch(() => false);
+            if (driveWatchAvailable() && (await enableDriveWatch())) ctl.update({ detectParking: true });
             onDone();
           }}
         />
