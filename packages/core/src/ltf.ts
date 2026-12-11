@@ -8,8 +8,10 @@
  *  - START_WEEKDAY: Swedish weekday. Together with the times it says when
  *    parking is ALLOWED, e.g. fredag 06:00 until fredag 00:00 a week later,
  *    which means forbidden fredag 00:00–06:00 (OTHER_INFO "Servicetid …").
- *  - DAY_TYPE: "vardag utom vardag före sön- och helgdag" etc. Parking is
- *    allowed only in START_TIME–END_TIME on those days.
+ *  - DAY_TYPE: "vardag utom vardag före sön- och helgdag" etc. A window in
+ *    which parking is permitted on those days. Meaning outside it is not
+ *    documented, so no ban is inferred (found 2026-12-11: the old reading
+ *    showed "not allowed" on free, allowed taxa 3 streets). Flagged unclear.
  *  - PARKING_RATE: free text, "taxa 3: 20 kr/tim vardagar 7-19, 15 kr/tim
  *    dag före helgdag 11-17, Boende: …" or "avgiftsfri".
  */
@@ -178,19 +180,10 @@ export function ltfRules(seg: LtfSegment, today: CalDate): Rule[] {
       if (end < start) add({ kind: service ? "service_day" : "no_parking", note, window: { days: [wd], start: end, end: start } });
       continue;
     }
-    const dt = str(pr.DAY_TYPE);
-    if (dt) {
-      const cls = dayClasses(dt.replace(/utom.*$/i, "").trim() === "vardag" ? "vardag" : dt);
-      const txt = `Parkering tillåten bara ${dt} ${String(Math.floor(start / 60)).padStart(2, "0")}–${String(Math.floor(end / 60)).padStart(2, "0")}`;
-      for (const d of week) {
-        if (cls?.includes(d.cls)) {
-          if (start > 0) add({ kind: "no_parking", note: txt, window: { days: [d.wd], start: 0, end: start } });
-          if (end > start && end < 1440) add({ kind: "no_parking", note: txt, window: { days: [d.wd], start: end, end: 1440 } });
-        } else {
-          add({ kind: "no_parking", note: txt, window: { days: [d.wd], start: 0, end: 1440 } });
-        }
-      }
-    }
+    // DAY_TYPE + times (e.g. "vardag utom vardag före sön- och helgdag" 06-19) is a "parkering tillåten"
+    // window. It says when parking is permitted on those days, NOT that parking is forbidden outside it:
+    // outside the window the general rules apply. We make no rule from it (see ltfDayTypeText: the street
+    // is flagged "unclear" so the user is asked to check the sign), instead of inventing a ban.
   }
   return rules;
 }
@@ -238,6 +231,14 @@ function usable(f: LtfFeature, user?: SignUser): boolean {
   return !!user && kinds.length > 0 && fitsUser(kinds, user);
 }
 
+/** "vardag utom vardag före sön- och helgdag 06–19" for a DAY_TYPE feature, else "". */
+export function ltfDayTypeText(f: LtfFeature): string {
+  const p = f.properties, dt = str(p.DAY_TYPE), s = num(p.START_TIME), e = num(p.END_TIME);
+  if (!dt) return "";
+  const h = (m: number) => String(Math.floor(m / 60)).padStart(2, "0");
+  return s !== null && e !== null ? `${dt} ${h(hhmm(s))}–${h(hhmm(e))}` : dt;
+}
+
 /** Picks the street segment the user is on from a ptillaten/within response. */
 export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accuracyM: number, maxDistanceM = 30, user?: SignUser, today?: CalDate): LtfPick {
   const all = (fc.features ?? []).filter((f) => !today || ltfInSeason(f, today)).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((a, b) => a.d - b.d);
@@ -263,7 +264,7 @@ export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accu
   const known = (f: LtfFeature) => {
     const p = f.properties;
     if (p.START_TIME === undefined && p.END_TIME === undefined) return true;
-    if (p.DAY_TYPE) return true;
+    if (p.DAY_TYPE) return false;
     return !!WEEKDAYS[str(p.START_WEEKDAY).toLowerCase()];
   };
   return {
@@ -273,7 +274,7 @@ export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accu
       street, zoneCode: rate.zoneCode, rateText, features: same,
       spotFor: spotKinds(best.f) ?? undefined,
       unclear: !rate.understood || !same.every(known),
-      unclearWhat: rate.unknown[0] ?? (same.filter((f) => !known(f)).map((f) => str(f.properties.OTHER_INFO) || str(f.properties.VF_PLATS_TYP))[0] || undefined),
+      unclearWhat: rate.unknown[0] ?? (same.filter((f) => !known(f)).map((f) => ltfDayTypeText(f) || str(f.properties.OTHER_INFO) || str(f.properties.VF_PLATS_TYP))[0] || undefined),
     },
   };
 }

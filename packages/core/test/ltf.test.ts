@@ -53,6 +53,23 @@ describe("pickLtfSegment + rules on a real Södermalm sample", () => {
   });
 });
 
+describe("Krukmakargatan: DAY_TYPE window is not a ban (reported 2026-12-11)", () => {
+  const pick = () => pickLtfSegment(sample, 59.3174, 18.05645, 8, 30, undefined, { y: 2026, m: 12, d: 11 });
+  it("taxa 3 street is allowed outside the 06-19 window and on Saturday, but flagged unclear", () => {
+    const p = pick();
+    expect(p.segment?.street).toBe("Krukmakargatan");
+    const rules = ltfRules(p.segment!, { y: 2026, m: 12, d: 11 });
+    for (const [weekday, minute] of [[5, 20 * 60], [6, 12 * 60], [7, 12 * 60], [3, 21 * 60], [3, 12 * 60]] as const) {
+      const a = assess(rules, { weekday, minute });
+      expect(a.allowedNow, `${weekday} ${minute}`).toBe(true);
+    }
+    // Only the servicetid (Wed 00-06) forbids.
+    expect(assess(rules, { weekday: 3, minute: 180 }).allowedNow).toBe(false);
+    expect(p.segment?.unclear).toBe(true);
+    expect(p.segment?.unclearWhat).toBe("vardag utom vardag före sön- och helgdag 06–19");
+  });
+});
+
 describe("general rules fallback", () => {
   const svc = {
     features: [
