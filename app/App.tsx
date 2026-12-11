@@ -5,49 +5,28 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { FixWait, pruneHistory, addDays, boendeReminderPlan, getOperator, stockholmEpoch, stockholmNow, inStuddedSeason, isRedDay, reminderPlan, stockholmDate, upcomingHolidays, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
+import { FixWait, reminderPlan } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
-import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
-import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
-import { markDepartedHandled, syncBackground } from "./src/background";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
-import { clearState, initialState, loadState, newId, saveState, userProfile, type AppState, type Place } from "./src/store";
+import { clearState, initialState, loadState, newId, saveState, userProfile, type AppState } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
 import { C, applyTheme, themed, type Tab } from "./src/ui/kit";
 import { TabBar, groupOf } from "./src/ui/TabBar";
-import { Check } from "./src/screens/Check";
 import { Intro } from "./src/ui/Intro";
-import { Notif } from "./src/screens/Notif";
 import { Home } from "./src/screens/Home";
 import { Zone } from "./src/screens/Zone";
 import { Active } from "./src/screens/Active";
-import { PDisc } from "./src/screens/PDisc";
-import { Seasonal } from "./src/screens/Seasonal";
-import { Places } from "./src/screens/Places";
 import { Account } from "./src/screens/Account";
-import { OperatorPicker } from "./src/screens/Operator";
 import { Sign } from "./src/screens/Sign";
 import { Onboarding } from "./src/screens/Onboarding";
 import { keepPhoto } from "./src/photos";
-import { historyEntry, historyStart } from "./src/history";
-import { History } from "./src/screens/History";
 import { About } from "./src/screens/About";
-import { armCarPlace, readCarPlace, type CarPlace } from "./src/place-alerts";
-import { banTimeText } from "./src/place-text";
-import { watchStudded } from "./src/stud-voice";
-import { PlaceAsk } from "./src/screens/Places";
-import { checkSpacing } from "./src/spacing";
-import { Spacing } from "./src/screens/Spacing";
-import { Measure } from "./src/screens/Measure";
-import { CarPhoto } from "./src/screens/CarPhoto";
-import { Boende, dayLabel } from "./src/screens/Boende";
-import type { HazardKind } from "../packages/core/src/index.ts";
 
 const uuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
   const r = (Math.random() * 16) | 0;
@@ -173,28 +152,7 @@ export default function App() {
   const [parkCheck, setParkCheck] = useState<Ctl["parkCheck"]>(null);
   const parkCheckRef = useRef<Ctl["parkCheck"]>(null);
   parkCheckRef.current = parkCheck;
-  const [bgRunning, setBgRunning] = useState(false);
-  const [spacing, setSpacing] = useState<Ctl["spacing"]>({ status: "idle", check: null });
-  const [measureKind, setMeasureKind] = useState<HazardKind>("crossing");
-  const spacingFor = useRef("");
-  /** Distance to crossings etc. Runs beside the rule check, never blocks it. */
-  const runSpacing = useCallback(async (lat: number, lng: number, force = false) => {
-    const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
-    if (!force && spacingFor.current === key) return;
-    spacingFor.current = key;
-    setSpacing({ status: "checking", check: null });
-    try {
-      const check = await checkSpacing(lat, lng);
-      if (spacingFor.current === key) setSpacing({ status: "done", check });
-    } catch {
-      if (spacingFor.current === key) setSpacing({ status: "error", check: null });
-    }
-  }, []);
-  /** After picking an operator from the zone screen, continue to pay. */
-  const payAfterPick = useRef(false);
-
   const t = useCallback((k: Key, v?: Record<string, string | number>) => translate(lang, k, v), [lang]);
-  const operator = getOperator(st.operatorId);
 
   // ---- load / save ----
   useEffect(() => {
@@ -285,17 +243,10 @@ export default function App() {
   }, [accountKey, loaded, pulled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const update = useCallback((patch: Partial<AppState>) => setSt((cur) => ({ ...cur, ...patch })), []);
-  const setActive = useCallback((fn: (a: AppState["active"]) => AppState["active"]) => setSt((cur) => ({ ...cur, active: fn(cur.active) })), []);
 
   // Latest values for listeners registered once.
-  const latest = useRef({ st, operator, t, carPlaceId: null as string | null });
-  latest.current = { st, operator, t, carPlaceId: latest.current.carPlaceId };
-
-  const notice = useCallback((street: string, op: Operator | null): DepartureNotice => ({
-    title: t("active.departedTitle"),
-    body: t("active.departedBody", { street }),
-    actionLabel: op ? t("push.stopIn", { app: op.name }) : t("push.openApp"),
-  }), [t]);
+  const latest = useRef({ st, t });
+  latest.current = { st, t };
 
   // ---- where am I (start screen) ----
   const [manual, setManual] = useState(false);
@@ -367,13 +318,12 @@ export default function App() {
   const seekRun = useRef(0);
   const lookupRules = useCallback(async (f: Fix, run: number) => {
     setSeek({ for: "park", stage: "rules", fix: f });
-    runSpacing(f.lat, f.lng);
     const check = await checkLocation(f.lat, f.lng, f.accuracy);
     if (seekRun.current !== run) return;
     setParkCheck({ fix: f, check });
     setHere({ fix: f, check });
     setHereStatus("ok");
-  }, [runSpacing]);
+  }, []);
   const iParked = useCallback(async () => {
     setError(null);
     setMessage(null);
@@ -428,20 +378,6 @@ export default function App() {
   }, []);
   const [pickReq, setPickReq] = useState(0);
 
-  // During parking: keep the distance check for where the car stands (also after a restart).
-  useEffect(() => {
-    const p = st.active?.parkedAt;
-    if (loaded && p) runSpacing(p.lat, p.lng);
-  }, [loaded, st.active?.parkedAt?.lat, st.active?.parkedAt?.lng, runSpacing]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const recheckSpacing = useCallback(async () => {
-    const p = latest.current.st.active?.parkedAt ?? parkCheckRef.current?.fix ?? manualFix.current ?? null;
-    if (p) return runSpacing(p.lat, p.lng, true);
-    const f = await currentFix(true).catch(() => "denied" as const);
-    if (f === "denied") return setSpacing({ status: "error", check: null });
-    await runSpacing(f.lat, f.lng, true);
-  }, [runSpacing]);
-
   /** "Jag har parkerat här" after a sign photo: park with the sign's answer at the photo's place. */
   const parkWithCheck = useCallback(async (check: CheckResult, place?: { lat: number; lng: number }) => {
     setError(null);
@@ -462,33 +398,17 @@ export default function App() {
     setOverlay("zone");
   }, [t]);
 
-  const openOperator = useCallback(async (zone: string | null, op: Operator | null = latest.current.operator) => {
-    if (!op) return setOverlay("operator");
-    try {
-      await openOperatorApp(op, zone);
-    } catch {
-      setError(t("err.openApp", { app: op.name }));
-    }
-  }, [t]);
-
-  const endText = useCallback((street: string, endAt: number) => ({
-    title: t("rem.endTitle"),
-    body: t("rem.endBody", { street, time: new Date(endAt).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" }) }),
-  }), [t, lang]);
-
   // ---- start watching / paying ----
-  const confirm = useCallback(async ({ pay, openOperator: andOpen, minutes = null }: { pay: boolean; openOperator: boolean; minutes?: number | null }) => {
+  const confirm = useCallback(async () => {
     const pc = parkCheck;
     const plate = latest.current.st.selectedPlate;
     if (!pc?.check.assessment || !plate) return;
     const a = pc.check.assessment;
     const street = pc.check.streetName ?? "gatan";
-    // Browsers only allow opening a new tab directly in the tap, so open first.
-    const opening = andOpen && Platform.OS === "web" ? openOperator(a.zoneCode) : null;
     setBusy(true);
     try {
       const vehicleId = await ensureVehicle(plate);
-      const res = await startParking({ ...pc.fix, licensePlate: plate, vehicleId, pay: pay && Platform.OS !== "web", idempotencyKey: uuid() });
+      const res = await startParking({ ...pc.fix, licensePlate: plate, vehicleId, pay: false, idempotencyKey: uuid() });
       if (res.status !== "active") {
         setMessage(res.message);
         return;
@@ -497,16 +417,13 @@ export default function App() {
       const hm = (ms: number) => new Date(ms).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
       const ns = latest.current.st.notif;
       const warn = ns.soonMinutes;
-      const plan = reminderPlan(a, street, warn).filter((r) =>
-        r.kind === "paid_starts" || r.kind === "max_duration" ? ns.soon : ns.move);
+      const plan = reminderPlan(a, street, warn).filter((r) => r.kind !== "paid_starts" && r.kind !== "max_duration" && ns.move);
       const text = (r: (typeof plan)[number]) =>
         r.kind === "paid_starts"
           ? { title: t("rem.paidTitle"), body: t("rem.paidBody", { street, in: duration(lang, warn) }) }
           : { title: t("rem.moveTitle"), body: t("rem.moveBody", { reason: reasonText(lang, a.deadlineReason ?? ""), time: hm(now + (a.minutesUntilDeadline ?? 0) * 60_000), street }) };
       const deadlineAt = a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
-      const endAt = minutes !== null && (deadlineAt === null || now + minutes * 60_000 < deadlineAt) ? now + minutes * 60_000 : null;
       const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan.map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
-      if (endAt && ns.soon) reminders.push({ at: endAt - warn * 60_000, ...endText(street, endAt), kind: "end" });
       reminders.sort((x, y) => x.at - y.at);
       const reminderIds: string[] = [];
       if (reminders.length && (await ensureNotificationPermission())) {
@@ -518,50 +435,22 @@ export default function App() {
       update({
         active: {
           sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: now,
-          deadlineAt, endAt,
+          deadlineAt, endAt: null,
           deadlineReason: a.deadlineReason, reminderIds,
           reminders,
           street, zoneCode: a.zoneCode, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
-          ...historyStart(pc, plate, andOpen ? latest.current.operator?.id ?? null : null, lang, t, now, userProfile(latest.current.st).boende),
         },
       });
       setParkCheck(null);
       setOverlay(null);
       setTab("active");
-      if (andOpen && Platform.OS !== "web") await openOperator(a.zoneCode);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
-      await opening;
     }
-  }, [parkCheck, openOperator, t, lang, update, endText]);
+  }, [parkCheck, t, lang, update]);
 
-
-  // ---- förläng ----
-  const extend = useCallback(async (minutes: number, openApp: boolean) => {
-    const a = latest.current.st.active;
-    if (!a) return;
-    if (openApp) await openOperator(a.zoneCode);
-    const now = Date.now();
-    const base = Math.max(now, a.endAt ?? a.deadlineAt ?? now);
-    let endAt: number | null = base + minutes * 60_000;
-    if (a.deadlineAt !== null && endAt >= a.deadlineAt) endAt = null;
-    const ns = latest.current.st.notif;
-    await cancelReminders(a.reminderIds, a.sessionId).catch(() => {});
-    const reminders = a.reminders.filter((r) => r.kind !== "end" && r.at > now);
-    if (endAt && ns.soon) reminders.push({ at: endAt - ns.soonMinutes * 60_000, ...endText(a.street, endAt), kind: "end" });
-    reminders.sort((x, y) => x.at - y.at);
-    const ids: string[] = [];
-    if (await ensureNotificationPermission()) for (const r of reminders) {
-      if (r.at <= now) continue;
-      const id = await scheduleAt(r.at, r.title, r.body);
-      if (id) ids.push(id);
-    }
-    setActive((cur) => (cur ? { ...cur, endAt, reminders, reminderIds: ids } : cur));
-    const until = endAt ?? a.deadlineAt;
-    if (until) setMessage(t("extend.done", { time: new Date(until).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" }) }));
-  }, [openOperator, endText, setActive, t, lang]);
 
   const stop = useCallback(async () => {
     const a = latest.current.st.active;
@@ -570,7 +459,7 @@ export default function App() {
     try {
       const r = await stopParking(a.sessionId, a.partnerSessionId);
       await cancelReminders(a.departureNoticeId ? [...a.reminderIds, a.departureNoticeId] : a.reminderIds, a.sessionId);
-      setSt((cur) => ({ ...cur, active: null, history: pruneHistory([historyEntry(a, Date.now(), r.totalSek, cur.signPhotos), ...cur.history], Date.now()) }));
+      setSt((cur) => ({ ...cur, active: null }));
       setMessage(r.totalSek !== undefined ? t("active.endedCost", { cost: r.totalSek.toFixed(2) }) : t("active.ended"));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -579,30 +468,6 @@ export default function App() {
     }
   }, [t]);
 
-  const pickOperator = useCallback((op: Operator) => {
-    update({ operatorId: op.id });
-    setOverlay(parkCheck ? "zone" : null);
-    if (payAfterPick.current) payAfterPick.current = false;
-  }, [parkCheck, update]);
-
-  // ---- "Du har åkt" ----
-  const simulateDeparture = useCallback(async () => {
-    const a = latest.current.st.active;
-    if (!a) return;
-    const id = (await ensureNotificationPermission()) ? await notifyDeparture(notice(a.street, latest.current.operator), 10) : null;
-    await markDepartedHandled();
-    setActive((cur) => (cur ? { ...cur, departed: true, departureNoticeId: id } : cur));
-    if (Platform.OS !== "web") setMessage(id ? t("active.simulated") : t("active.notifOff"));
-  }, [notice, setActive, t]);
-
-  const stillParked = useCallback(() => {
-    setActive((cur) => (cur ? { ...cur, departed: false, departureNoticeId: null, watchSince: Date.now() } : cur));
-    setMessage(null);
-  }, [setActive]);
-
-  // Background task (installed app): keep its config in sync.
-  const placeHours = useMemo(() => [st.notif.place24 && 24, st.notif.place12 && 12, st.notif.place2 && 2].filter((h): h is number => !!h), [st.notif.place24, st.notif.place12, st.notif.place2]);
-  const studVoiceOn = st.studded && st.studVoice && inStuddedSeason(stockholmDate(new Date()));
   // The parking in the notification bar (Android): street and until when.
   const ongoing = useMemo(() => {
     const a = st.active;
@@ -616,181 +481,24 @@ export default function App() {
       body: until === null ? t("ongoing.noLimit") : a.endAt ? t("ongoing.until", { time }) : t("ongoing.moveBy", { time }),
     };
   }, [st.active, lang, t]);
-  const bgKey = JSON.stringify([st.active?.startedAt, st.active?.departed, st.active?.street, st.detectParking, st.places, lang, st.operatorId, st.notif.parked, st.notif.departure, placeHours, studVoiceOn, ongoing]);
+  const ongoingKey = JSON.stringify(ongoing);
   useEffect(() => {
     if (!loaded || Platform.OS === "web") return;
-    const a = st.active;
-    const n = a ? notice(a.street, operator) : null;
-    syncBackground({
-      parking: a && !a.departed && n && st.notif.departure ? { parkedAt: a.parkedAt, since: a.watchSince, title: n.title, body: n.body, actionLabel: n.actionLabel } : null,
-      detect: { enabled: st.detectParking && st.notif.parked, title: t("push.parkedTitle"), body: t("push.parkedBody") },
-      places: st.places.map((p) => ({ ...p, auto: p.auto && st.notif.parked, title: t("push.placeTitle", { place: p.name }), body: t("push.placeBody") })),
-      lang,
-      placeHours,
-      studVoice: studVoiceOn,
-      ongoing,
-    }).then((running) => {
-      setBgRunning(running);
-      // The background service shows the parking itself; otherwise post our own.
-      if (ongoing && !running) showOngoing(ongoing.title, ongoing.body);
-      else hideOngoing();
-    }, () => setBgRunning(false));
-  }, [bgKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (ongoing) showOngoing(ongoing.title, ongoing.body);
+    else hideOngoing();
+  }, [ongoingKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Foreground fallback (Expo Go / web): watch while the app is open.
-  useEffect(() => {
-    const a = st.active;
-    if (!a || a.departed || bgRunning || !st.notif.departure) return;
-    let cancelled = false;
-    let stopWatching = () => {};
-    watchDeparture(a.parkedAt, a.watchSince, async () => {
-      if (cancelled) return;
-      const cur = latest.current.st.active;
-      const id = await notifyDeparture(notice(cur?.street ?? "", latest.current.operator)).catch(() => null);
-      setActive((x) => (x ? { ...x, departed: true, departureNoticeId: id } : x));
-      setTab("active");
-    }).then((s) => (cancelled ? s() : (stopWatching = s)));
-    return () => {
-      cancelled = true;
-      stopWatching();
-    };
-  }, [st.active?.sessionId, st.active?.departed, st.active?.watchSince, bgRunning, st.notif.departure]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Studded tyres: speak the warning while the app is open (when there is no background task).
-  useEffect(() => {
-    if (!loaded || !studVoiceOn || bgRunning) return;
-    let stop = () => {};
-    let cancelled = false;
-    watchStudded(lang).then((s) => (cancelled ? s() : (stop = s)));
-    return () => {
-      cancelled = true;
-      stop();
-    };
-  }, [loaded, studVoiceOn, bgRunning, lang]);
-
-  // ---- Mina platser: where the car stands, reminders before the ban there ----
-  const [carPlace, setCarPlace] = useState<CarPlace>({ placeId: null, banStart: null, banEnd: null, ids: [] });
-  const [askPlaces, setAskPlaces] = useState<[string, string] | null>(null);
-  latest.current.carPlaceId = carPlace.placeId;
-  useEffect(() => {
-    if (!loaded) return;
-    readCarPlace().then(setCarPlace);
-    const sub = RNAppState.addEventListener("change", (x) => { if (x === "active") readCarPlace().then(setCarPlace); });
-    return () => sub.remove();
-  }, [loaded]);
-  const setCarAt = useCallback(async (placeId: string | null, given?: Place) => {
-    const place = given ?? (placeId ? latest.current.st.places.find((p) => p.id === placeId) ?? null : null);
-    if (place && placeHours.length && Platform.OS !== "web") await ensureNotificationPermission();
-    const r = await armCarPlace(place, placeHours, lang);
-    setCarPlace(r);
-    if (place && r.banStart) setMessage(t("pl.armed", { place: place.name, time: banTimeText(lang, r.banStart) }));
-  }, [placeHours, lang, t]);
-  // Rules or reminder settings changed for the place the car stands at: plan again.
-  const carRulesKey = JSON.stringify([carPlace.placeId, st.places.find((p) => p.id === carPlace.placeId)?.rules, placeHours]);
-  const armedKey = useRef<string | null>(null);
-  useEffect(() => {
-    if (!loaded || !carPlace.placeId) return;
-    if (armedKey.current === null) { armedKey.current = carRulesKey; return; }
-    if (armedKey.current === carRulesKey) return;
-    armedKey.current = carRulesKey;
-    const place = latest.current.st.places.find((p) => p.id === carPlace.placeId) ?? null;
-    armCarPlace(place, placeHours, lang).then(setCarPlace);
-  }, [carRulesKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Pushes: departure → open parking app; "Har du parkerat?" / saved place → check rules.
+  // Tapping the ongoing-parking notification opens the parking page.
   useEffect(() => {
     if (Platform.OS === "web") return;
-    const off = onDepartureTapped(() => {
-      setActive((x) => (x ? { ...x, departed: true } : x));
-      setTab("active");
-      openOperator(latest.current.st.active?.zoneCode ?? null);
-    });
-    const recv = Notifications.addNotificationReceivedListener((n) => {
-      if (n.request.content.data?.kind === "departure") {
-        setActive((x) => (x ? { ...x, departed: true } : x));
-        setTab("active");
-      }
-    });
     const resp = Notifications.addNotificationResponseReceivedListener((r) => {
-      const kind = r.notification.request.content.data?.kind;
-      if (kind === "parked" || kind === "place") {
-        setTab("home");
-        iParked();
-      } else if (kind === "place-ask") {
-        const d = r.notification.request.content.data as { a?: string; b?: string };
-        if (d.a && d.b) setAskPlaces([d.a, d.b]);
-        setOverlay(null);
-        setTab("places");
-      } else if (kind === "ongoing") {
+      if (r.notification.request.content.data?.kind === "ongoing") {
         setOverlay(null);
         setTab(latest.current.st.active ? "active" : "home");
-      } else if (kind === "boende") {
-        setTab("home");
-        setOverlay("boende");
-      } else if (kind === "place-armed" || kind === "place-reminder") {
-        readCarPlace().then(setCarPlace);
-        setOverlay(null);
-        setTab("places");
       }
     });
-    return () => {
-      off();
-      recv.remove();
-      resp.remove();
-    };
-  }, [iParked, openOperator, setActive]);
-
-  // Seasonal: a push the evening before the next holiday (red times apply tomorrow).
-  useEffect(() => {
-    if (!loaded || Platform.OS === "web") return;
-    let cancelled = false;
-    (async () => {
-      const prev = latest.current.st.seasonalNoticeId;
-      if (prev) await cancelReminders([prev], "seasonal").catch(() => {});
-      let id: string | null = null;
-      if (st.notif.seasonal) {
-        const today = stockholmDate(new Date());
-        const next = upcomingHolidays(today, 30).find((h) => !isRedDay(addDays(h.date, -1)));
-        if (next) {
-          const eve = addDays(next.date, -1);
-          const at = new Date(eve.y, eve.m - 1, eve.d, 18, 0).getTime();
-          const name = lang === "sv" ? next.sv : next.en;
-          if (at > Date.now()) id = await scheduleAt(at, t("rem.holidayTitle", { name }), t("rem.holidayBody"));
-        }
-      }
-      if (!cancelled) update({ seasonalNoticeId: id });
-    })();
-    return () => { cancelled = true; };
-  }, [loaded, st.notif.seasonal, lang]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Boendeparkering: reminders before each car's paid period runs out.
-  // Re-planned only when a period, the area or the settings change.
-  const boendeKey = JSON.stringify([
-    st.cars.filter((c) => c.boende != null && c.boendePeriod).map((c) => [c.plate, c.boende, c.boendePeriod]),
-    st.notif.boende3, st.notif.boende1, st.notif.boende0, lang,
-  ]);
-  useEffect(() => {
-    if (!loaded || Platform.OS === "web" || latest.current.st.boendeKey === boendeKey) return;
-    let cancelled = false;
-    (async () => {
-      const prev = latest.current.st.boendeNoticeIds ?? [];
-      if (prev.length) await cancelReminders(prev, "boende").catch(() => {});
-      const ids: string[] = [];
-      const n = latest.current.st.notif;
-      const now = stockholmNow(new Date());
-      for (const c of latest.current.st.cars) {
-        if (c.boende == null || !c.boendePeriod?.to) continue;
-        for (const r of boendeReminderPlan(c.boendePeriod, { d3: n.boende3, d1: n.boende1, d0: n.boende0 }, now)) {
-          const title = t(r.kind === "d3" ? "boende.remTitle3" : r.kind === "d1" ? "boende.remTitle1" : "boende.remTitle0");
-          const body = t("boende.remBody", { plate: c.plate.replace(/^([A-Z]{3})(.+)$/, "$1 $2"), area: c.boende || "", date: dayLabel(c.boendePeriod.to, lang) });
-          const id = await scheduleAt(stockholmEpoch(r.date, r.hour * 60), title, body, { kind: "boende" }).catch(() => null);
-          if (id) ids.push(id);
-        }
-      }
-      if (!cancelled) update({ boendeNoticeIds: ids, boendeKey });
-    })();
-    return () => { cancelled = true; };
-  }, [loaded, boendeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => resp.remove();
+  }, []);
 
   // ---- places ----
   const fixNow = useCallback(async () => {
@@ -806,22 +514,6 @@ export default function App() {
       return null;
     }
   }, [t]);
-  const savePlace = useCallback((p: Place) => {
-    setSt((cur) => ({ ...cur, places: cur.places.some((x) => x.id === p.id) ? cur.places.map((x) => (x.id === p.id ? p : x)) : [...cur.places, p] }));
-  }, []);
-
-  const setPlace = useCallback((id: string, patch: Partial<Place> | null) => {
-    if (patch === null && latest.current.carPlaceId === id) armCarPlace(null, [], lang).then(setCarPlace);
-    setSt((cur) => ({ ...cur, places: patch === null ? cur.places.filter((p) => p.id !== id) : cur.places.map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
-  }, [lang]);
-
-  const startPDisc = useCallback(async (leaveBy: number, remindAt: number) => {
-    const hm = new Date(leaveBy).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
-    if (latest.current.st.notif.pdisc && (await ensureNotificationPermission())) await scheduleAt(remindAt, t("rem.pdiscTitle"), t("rem.pdiscBody", { time: hm }));
-    setMessage(t("pdisc.started", { time: new Date(remindAt).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" }) }));
-    setOverlay(null);
-  }, [lang, t]);
-
   const deleteAll = useCallback(async () => {
     try {
       await deleteAccount();
@@ -856,7 +548,7 @@ export default function App() {
         return true;
       }
       if (overlay) {
-        setOverlay(parkCheck && overlay === "operator" ? "zone" : overlay === "measure" || overlay === "carphoto" ? "spacing" : null);
+        setOverlay(null);
         return true;
       }
       if (tab !== "home") {
@@ -894,13 +586,11 @@ export default function App() {
   }, []);
 
   const ctl: Ctl = {
-    st, operator, busy, error, message, here, hereStatus, mapPos, parkCheck, bgRunning, signedIn, seek, retryRules, cancelSeek,
+    st, busy, error, message, here, hereStatus, mapPos, parkCheck, signedIn, seek, retryRules, cancelSeek,
     pickReq, requestPick: () => { cancelSeek(); setTab("home"); setPickReq((n) => n + 1); },
-    spacing, recheckSpacing, measureKind, setMeasureKind,
-    extend, setManualPlace, manualPlace: manual,
-    update, go: setOverlay, showTab, back, locateHere, iParked, confirm, stop, openOperator: (z) => openOperator(z), pickOperator,
-    simulateDeparture, stillParked, fixNow, savePlace, setPlace, carPlace, setCarAt, placeHours,
-    askPlaces, answerAsk: async (id) => { setAskPlaces(null); await setCarAt(id); }, startPDisc, deleteAll, addSignPhoto, parkWithCheck,
+    setManualPlace, manualPlace: manual,
+    update, go: setOverlay, showTab, back, locateHere, iParked, confirm, stop, fixNow,
+    deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
   };
 
@@ -925,20 +615,9 @@ export default function App() {
     );
 
   const screen = overlay === "zone" ? <Zone ctl={ctl} />
-    : overlay === "pdisc" ? <PDisc ctl={ctl} />
-    : overlay === "season" ? <Seasonal ctl={ctl} />
-    : overlay === "operator" ? <OperatorPicker ctl={ctl} />
-    : overlay === "spacing" ? <Spacing ctl={ctl} />
-    : overlay === "measure" ? <Measure ctl={ctl} />
-    : overlay === "carphoto" ? <CarPhoto ctl={ctl} />
-    : overlay === "boende" ? <Boende ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
-    : tab === "check" ? <Check ctl={ctl} />
     : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />
-    : tab === "places" ? <Places ctl={ctl} />
-    : tab === "notif" ? <Notif ctl={ctl} />
-    : tab === "history" ? <History ctl={ctl} />
     : tab === "about" ? <About ctl={ctl} />
     : <Account ctl={ctl} />;
 
@@ -950,14 +629,13 @@ export default function App() {
           <View key={dark ? "dark" : "light"} style={s.column}>
             {/* Lyfter innehållet över tangentbordet (Android är edge-to-edge, så fönstret krymper inte av sig självt). */}
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={KB_BEHAVIOR}>{screen}</KeyboardAvoidingView>
-            {overlay !== "measure" && <TabBar ctl={ctl} current={groupOf(tab, overlay)} />}
+            {<TabBar ctl={ctl} current={groupOf(tab, overlay)} />}
             {(error || message) && (
               <Text style={[s.toast, error ? { backgroundColor: C.red } : null]} onPress={ctl.clearMessages}>
                 {error ?? message}
               </Text>
             )}
             {busy && <ActivityIndicator style={s.busy} color={C.blue} />}
-            {askPlaces && <PlaceAsk ctl={ctl} />}
           </View>
         </SafeAreaView>
       </SafeAreaProvider>
@@ -965,10 +643,10 @@ export default function App() {
   );
 }
 
-/** The four bottom tabs (Karta, Min parkering, Kontrollera, Mina platser): no back arrow. */
-const TOP_TABS: Tab[] = ["home", "active", "check", "places"];
+/** The three bottom tabs (Karta, Min parkering, Fota skylt): no back arrow. */
+const TOP_TABS: Tab[] = ["home", "active", "sign"];
 /** Back from a page when we don't know where it was opened from (e.g. a notification). */
-const DEFAULT_BACK: Partial<Record<Tab, Tab>> = { sign: "check", history: "active", about: "account", notif: "account", account: "home" };
+const DEFAULT_BACK: Partial<Record<Tab, Tab>> = { about: "account", account: "home" };
 
 const KB_BEHAVIOR = Platform.OS === "web" ? undefined : "padding";
 

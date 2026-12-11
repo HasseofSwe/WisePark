@@ -215,7 +215,7 @@ export const T = themed(() => ({
 }));
 
 /* ---- pages and icons ---- */
-export type Tab = "home" | "check" | "sign" | "active" | "places" | "account" | "notif" | "history" | "about";
+export type Tab = "home" | "sign" | "active" | "account" | "about";
 export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "map";
 export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; color?: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 2.2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };

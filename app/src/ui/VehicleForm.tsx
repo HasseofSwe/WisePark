@@ -1,6 +1,6 @@
 /** "Vad kör du?" + permits. Used in the intro and per car under Konto. */
 import { Pressable, Text, View } from "react-native";
-import { BOENDE_AREAS, VEHICLE_KINDS, type VehicleKind } from "../../../packages/core/src/index.ts";
+import { VEHICLE_KINDS, type VehicleKind } from "../../../packages/core/src/index.ts";
 import { useT, type Key, type T as TFn } from "../i18n";
 import type { Car } from "../store";
 import { C, T, Toggle } from "./kit";
@@ -25,7 +25,6 @@ function Tile({ on, label, onPress, big }: { on: boolean; label: string; onPress
 export function VehicleForm({ value, onChange }: { value: Value; onChange: (v: Value) => void }) {
   const { t } = useT();
   const vehicle = value.vehicle ?? "personbil";
-  const boendeOn = value.boende !== undefined && value.boende !== null;
   return (
     <View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
@@ -36,26 +35,6 @@ export function VehicleForm({ value, onChange }: { value: Value; onChange: (v: V
         <Text style={[T.body, { flex: 1 }]}>{t("veh.prh")}</Text>
         <Toggle value={!!value.prh} onChange={(v) => onChange({ ...value, prh: v })} label={t("veh.prh")} />
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 }}>
-        <Text style={[T.body, { flex: 1 }]}>{t("veh.boende")}</Text>
-        <Toggle value={boendeOn} onChange={(v) => onChange({ ...value, boende: v ? "" : null })} label={t("veh.boende")} />
-      </View>
-      {boendeOn && (
-        <>
-          <Text style={[T.mut, { marginBottom: 8 }]}>{t("veh.boendeArea")}</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-            {BOENDE_AREAS.map((a) => {
-              const on = value.boende === a;
-              return (
-                <Pressable key={a} onPress={() => onChange({ ...value, boende: a })} accessibilityRole="button" accessibilityState={{ selected: on }}
-                  style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field }}>
-                  <Text style={{ fontWeight: "700", color: C.navy }}>{a}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </>
-      )}
     </View>
   );
 }

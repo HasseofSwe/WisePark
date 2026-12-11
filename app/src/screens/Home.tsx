@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
-import { boendeState, signDayType, seasonalWarnings, stockholmDate } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote, whenText } from "../answer";
 import { currentCar, userProfile } from "../store";
 import { vehicleSummary } from "../ui/VehicleForm";
@@ -10,7 +9,6 @@ import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
 import { AnswerBox, Btn, C, Chip, LinkBtn, RoundBtn, T, themed, isDark } from "../ui/kit";
 import { AddressSearch } from "../ui/AddressSearch";
-import { SpacingCard } from "../ui/SpacingCard";
 import * as Location from "expo-location";
 import { openAppSettings, openDirections } from "../about";
 
@@ -56,9 +54,6 @@ export function Home({ ctl }: { ctl: Ctl }) {
     setPickNow({ lat: c.lat, lng: c.lng });
     setPicking(true);
   };
-  const today = stockholmDate(new Date());
-  const day = signDayType(today);
-  const studded = seasonalWarnings(today, { studdedTyres: ctl.st.studded }).some((w) => w.kind === "studded_ban");
   const act = ctl.st.active;
   const a = ctl.here?.check.assessment ?? null;
   const street = ctl.here?.check.streetName;
@@ -96,21 +91,9 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const center = car ?? meFix ?? ctl.mapPos ?? STOCKHOLM;
   const points: MapPoint[] = [
     ...(ctl.here && ans && !act && !problem ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "zone" as const, tone: ans.map.tone, label: ans.map.label }] : []),
-    ...ctl.st.places.map((p) => ({ lat: p.lat, lng: p.lng, kind: "place" as const, label: p.name })),
     ...(meFix ? [{ lat: meFix.lat, lng: meFix.lng, kind: "me" as const, accuracy: meFix.accuracy > 30 ? meFix.accuracy : undefined }] : []),
     ...(car ? [{ ...car, kind: "car" as const }] : []),
   ];
-
-  // Boendeparkering that has run out, or runs out today/tomorrow, comes first.
-  const bState = myCar?.boende != null ? boendeState(myCar.boendePeriod, today) : null;
-  const boendePill = bState?.kind === "expired" ? { text: t("boende.pillExpired"), red: true, go: "boende" as const }
-    : bState?.kind === "active" && bState.daysLeft <= 1 ? { text: t("boende.pillSoon", { when: t(bState.daysLeft === 0 ? "boende.today" : "boende.tomorrow") }), red: false, go: "boende" as const }
-    : null;
-  const pill = boendePill ?? (studded
-    ? { text: t("season.studdedTitle"), red: true, go: "season" as const }
-    : day === "red" ? { text: t("home.dayRed"), red: false, go: "season" as const }
-    : day === "day_before_red" ? { text: t("home.dayBeforeRed"), red: false, go: "season" as const }
-    : null);
 
   return (
     <View style={{ flex: 1, backgroundColor: C.map }}>
@@ -127,15 +110,6 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <View style={{ flex: 1 }}><Logo height={26} dark={isDark()} /></View>
         <RoundBtn icon="user" label={t("tabs.profile")} onPress={() => ctl.showTab("account")} />
       </View>
-      {pill && !picking && (
-        <Pressable style={s.pill} onPress={() => ctl.go(pill.go)} accessibilityRole="button">
-          <View style={[s.pillDot, { backgroundColor: pill.red ? C.red : C.yellow }]}>
-            <Text style={{ color: pill.red ? "#fff" : C.ink, fontWeight: "900", fontSize: 12 }}>!</Text>
-          </View>
-          <Text style={{ fontSize: 13, fontWeight: "600", color: C.navy, flexShrink: 1 }} numberOfLines={1}>{pill.text}</Text>
-        </Pressable>
-      )}
-
       <View style={{ flex: 1 }} pointerEvents="none" />
       {!picking && (
         <View style={s.fabs} pointerEvents="box-none">
@@ -159,14 +133,11 @@ export function Home({ ctl }: { ctl: Ctl }) {
             <Text style={T.mut}>
               {t("home.parkedAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{act.street}</Text>{act.zoneCode ? ` · ${act.zoneCode}` : ""}
             </Text>
-            {act.departed ? (
-              <AnswerBox tone="no" label={t("active.departedTitle")} big={act.street} style={{ marginTop: 8 }} />
-            ) : (act.endAt ?? act.deadlineAt) ? (
-              <AnswerBox tone={act.endAt ? "ok" : "warn"} label={act.endAt ? t("active.parkedUntilLabel") : t("active.moveByLabel")} big={whenText(lang, t, (act.endAt ?? act.deadlineAt)!)} sub={act.deadlineReason ? reasonText(lang, act.deadlineReason) : undefined} style={{ marginTop: 8 }} />
+            {act.deadlineAt ? (
+              <AnswerBox tone="warn" label={t("active.moveByLabel")} big={whenText(lang, t, act.deadlineAt)} sub={act.deadlineReason ? reasonText(lang, act.deadlineReason) : undefined} style={{ marginTop: 8 }} />
             ) : (
               <AnswerBox tone="ok" label={t("status.watching")} big={t("ans.noLimit")} sub={t("home.watching")} style={{ marginTop: 8 }} />
             )}
-            {!act.departed && <SpacingCard ctl={ctl} compact />}
             <Btn label={t("home.showActive")} variant="yellow" onPress={() => ctl.showTab("active")} />
             <LinkBtn label={t("active.findCar")} onPress={() => openDirections(act.parkedAt.lat, act.parkedAt.lng)} />
           </>
@@ -229,8 +200,6 @@ export function Home({ ctl }: { ctl: Ctl }) {
 const shadow = { shadowColor: C.ink, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 };
 const s = themed(() => StyleSheet.create({
   top: { position: "absolute", top: 10, left: 12, right: 12, zIndex: 5, flexDirection: "row", alignItems: "center", backgroundColor: C.glass, borderRadius: 18, paddingVertical: 8, paddingHorizontal: 12, ...shadow },
-  pill: { position: "absolute", top: 76, left: 12, maxWidth: "85%", zIndex: 5, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.card, borderRadius: 99, paddingVertical: 7, paddingLeft: 8, paddingRight: 12, minHeight: 36, ...shadow },
-  pillDot: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   fabs: { alignItems: "flex-end", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 18, shadowColor: C.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
   carLine: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.soft },

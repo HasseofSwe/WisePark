@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import * as Location from "expo-location";
-import { OPERATORS } from "../../../packages/core/src/index.ts";
 import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
 import { ensureNotificationPermission } from "../reminders";
@@ -21,7 +20,7 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
 
   const dots = (
     <View style={{ flexDirection: "row", gap: 6, justifyContent: "center", marginBottom: 14 }}>
-      {[0, 1, 2, 3, 4].map((i) => (
+      {[0, 1, 2, 3].map((i) => (
         <View key={i} style={{ width: i === step ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i === step ? C.blue : C.toggleOff }} />
       ))}
     </View>
@@ -40,9 +39,9 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
     ctl.update({ vehicleDefault: info, cars: st.cars.map((c) => (c.plate === st.selectedPlate ? { ...c, ...info } : c)) });
     setStep(3);
   };
-  // Swiping left = same as "Nästa" (an empty plate is skipped, a typed one is checked); right = back.
+  // Swiping left = same as "Nästa" (the plate is checked); right = back.
   // The last step needs a tap, because it asks for permissions.
-  const next = [() => setStep(1), () => (plate.trim() ? savePlate() : (setErr(null), setStep(2))), saveVehicle, () => setStep(4), undefined][step];
+  const next = [() => setStep(1), savePlate, saveVehicle, undefined][step];
   const back = step > 0 ? () => { setErr(null); setStep(step - 1); } : undefined;
 
   return (
@@ -97,7 +96,6 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
           </SwipeCard>
           {dots}
           <Btn label={t("onb.next")} onPress={savePlate} />
-          <Btn label={t("onb.skip")} variant="grey" onPress={() => setStep(2)} />
         </Screen>
       );
 
@@ -112,35 +110,6 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
           </SwipeCard>
           {dots}
           <Btn label={t("onb.next")} onPress={saveVehicle} />
-        </Screen>
-      );
-
-    if (step === 3)
-      return (
-        <Screen>
-          <SwipeCard>
-            <Text style={[T.big, { marginTop: 40 }]}>{t("op.title")}</Text>
-            <Text style={[T.mut, { marginTop: 6, marginBottom: 16 }]}>{t("op.body")}</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
-              {OPERATORS.map((op) => {
-                const on = ctl.st.operatorId === op.id;
-                return (
-                  <Pressable
-                    key={op.id}
-                    onPress={() => ctl.update({ operatorId: op.id })}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on }}
-                    style={{ width: "47%", minHeight: 64, borderRadius: 16, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field, alignItems: "center", justifyContent: "center" }}
-                  >
-                    <Text style={{ fontWeight: "800", fontSize: 16, color: C.navy }}>{op.name}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </SwipeCard>
-          {dots}
-          <Btn label={t("onb.next")} onPress={() => setStep(4)} />
-          <Btn label={t("onb.noApp")} variant="grey" onPress={() => { ctl.update({ operatorId: null }); setStep(4); }} />
         </Screen>
       );
 
