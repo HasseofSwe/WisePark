@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { Platform, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import { BACKEND } from "../api";
-import { ensureUser, mergedState, pullAccount, pushAccount, sendEmailCode, signOut, verifyEmailCode, type EmailMode } from "../account";
+import { ensureUser, pushAccount, sendEmailCode, signOut, verifyEmailCode, type EmailMode } from "../account";
 import { registerRemotePush, resetRemotePush } from "../reminders";
 import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
-import { StudVoiceRows } from "../ui/StudVoice";
-import { Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
+import { Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, T, TopBar } from "../ui/kit";
 import { PLACEHOLDER, s as inputStyle } from "./styles";
 import { VehicleForm, vehicleSummary } from "../ui/VehicleForm";
 import type { Car } from "../store";
@@ -35,7 +34,6 @@ export function Account({ ctl }: { ctl: Ctl }) {
   const [changingEmail, setChangingEmail] = useState(false);
   // Came from the reset-password link: open "Nytt lösenord".
   useEffect(() => { if (st.askNewPassword && st.email) setSettingPw(true); }, [st.askNewPassword, st.email]);
-  const loc = lang === "sv" ? "sv-SE" : "en-GB";
 
   function addCar() {
     const p = plate.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -176,15 +174,6 @@ export function Account({ ctl }: { ctl: Ctl }) {
             {editCar === c.plate && (
               <View style={{ paddingBottom: 12 }}>
                 <VehicleForm value={c} onChange={(v) => setCar(c.plate, { ...v, boende: v.boende === "" ? "" : v.boende })} />
-                {c.boende != null && (
-                  <Row onPress={() => ctl.go("boende")}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={T.b}>{t("boende.title")}</Text>
-                      <Text style={T.mut}>{t("boende.setup")}</Text>
-                    </View>
-                    <Text style={T.mut}>›</Text>
-                  </Row>
-                )}
                 <Text style={[T.small, { color: C.red, marginTop: 10, paddingVertical: 6 }]} accessibilityRole="button" onPress={() => removeCar(c.plate)}>{t("car.remove", { plate: c.plate })}</Text>
               </View>
             )}
@@ -215,54 +204,6 @@ export function Account({ ctl }: { ctl: Ctl }) {
             <Segmented options={[{ id: "system", label: t("theme.system") }, { id: "light", label: t("theme.light") }, { id: "dark", label: t("theme.dark") }]} value={st.theme ?? "system"} onChange={(v: "system" | "light" | "dark") => ctl.update({ theme: v })} />
           </View>
         </Row>
-        <Row onPress={() => ctl.showTab("notif")}>
-          <View style={{ flex: 1 }}>
-            <Text style={T.b}>{t("notif.title")}</Text>
-          </View>
-          <Text style={T.mut}>›</Text>
-        </Row>
-        <Row onPress={() => ctl.go("operator")}>
-          <View style={{ flex: 1 }}>
-            <Text style={T.b}>{t("account.operator")}</Text>
-            <Text style={T.mut}>{ctl.operator?.name ?? t("account.operatorNone")}</Text>
-          </View>
-          <Text style={T.mut}>›</Text>
-        </Row>
-        <Row>
-          <View style={{ flex: 1 }}>
-            <Text style={T.b}>{t("account.studded")}</Text>
-            <Text style={T.mut}>{t("account.studdedSub")}</Text>
-          </View>
-          <Toggle value={st.studded} onChange={(v) => ctl.update({ studded: v })} label={t("account.studded")} />
-        </Row>
-        <StudVoiceRows ctl={ctl} />
-        {Platform.OS !== "web" && (
-          <Row>
-            <View style={{ flex: 1 }}>
-              <Text style={T.b}>{t("account.detect")}</Text>
-              <Text style={T.mut}>{t("account.detectSub")}</Text>
-            </View>
-            <Toggle value={st.detectParking} onChange={(v) => ctl.update({ detectParking: v })} label={t("account.detect")} />
-          </Row>
-        )}
-      </Card>
-
-      <Card>
-        <Text style={T.h3}>{t("account.history")}</Text>
-        {st.history.length === 0 && <Text style={T.mut}>{t("account.historyEmpty")}</Text>}
-        {st.history.slice(0, 3).map((h, i) => (
-          <Row key={h.start} first={i === 0} onPress={() => ctl.showTab("history")}>
-            <View style={{ flex: 1 }}>
-              <Text style={T.b}>{h.street}</Text>
-              <Text style={T.small}>
-                {new Date(h.start).toLocaleString(loc, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}–{new Date(h.end).toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit" })}
-                {h.zone ? ` · ${h.zone}` : ""}
-              </Text>
-            </View>
-            <Text style={T.mut}>›</Text>
-          </Row>
-        ))}
-        {st.history.length > 0 && <LinkBtn label={t("hist.showAll")} onPress={() => ctl.showTab("history")} />}
       </Card>
 
       <Card>

@@ -2,7 +2,7 @@
   "expo": {
     "name": "WisePark",
     "slug": "wisepark",
-    "version": "0.9.2",
+    "version": "0.10.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -17,16 +17,12 @@
       "bundleIdentifier": "app.wisepark",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "WisePark använder din plats för att visa parkeringsreglerna där du har parkerat.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "WisePark använder din plats i bakgrunden för att påminna dig om att stoppa parkeringen när du kör iväg och för att känna av när du har parkerat.",
-        "UIBackgroundModes": [
-          "location"
-        ],
-        "NSCameraUsageDescription": "WisePark använder kameran för att fota parkeringsskyltar och mäta avståndet från bilen till övergångsställen och korsningar."
+        "NSCameraUsageDescription": "WisePark använder kameran för att fota parkeringsskyltar."
       }
     },
     "android": {
       "package": "app.wisepark",
-      "versionCode": 14,
+      "versionCode": 15,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundColor": "#0b1726"
@@ -34,9 +30,6 @@
       "permissions": [
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION",
-        "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_LOCATION",
         "POST_NOTIFICATIONS",
         "CAMERA"
       ]
@@ -45,30 +38,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "WisePark använder din plats för att visa parkeringsreglerna där du har parkerat.",
-          "locationAlwaysAndWhenInUsePermission": "WisePark använder din plats i bakgrunden för att påminna dig om att stoppa parkeringen när du kör iväg och för att känna av när du har parkerat.",
-          "isAndroidBackgroundLocationEnabled": true,
-          "isAndroidForegroundServiceEnabled": true
+          "locationWhenInUsePermission": "WisePark använder din plats för att visa parkeringsreglerna där du har parkerat."
         }
       ],
       "expo-notifications",
-      "expo-localization",
-      "expo-task-manager",
-      [
-        "@reactvision/react-viro",
-        {
-          "provider": "none",
-          "telemetry": false,
-          "android": {
-            "xRMode": [
-              "AR"
-            ]
-          },
-          "ios": {
-            "cameraUsagePermission": "WisePark använder kameran för att mäta avståndet från bilen till övergångsställen och korsningar."
-          }
-        }
-      ]
+      "expo-localization"
     ],
     "web": {
       "output": "single",
