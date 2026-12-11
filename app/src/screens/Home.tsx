@@ -10,6 +10,7 @@ import { Logo } from "../ui/Logo";
 import { AnswerBox, Btn, C, Chip, LinkBtn, RoundBtn, T, themed, isDark } from "../ui/kit";
 import { AddressSearch } from "../ui/AddressSearch";
 import * as Location from "expo-location";
+import { BACKEND } from "../api";
 import { openAppSettings, openDirections } from "../about";
 
 /** The last "choose on the map" request the start screen has opened. */
@@ -38,6 +39,8 @@ import type { MapPoint } from "../ui/map-html";
 export function Home({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const [picking, setPicking] = useState(false);
+  /** The bottom panel can be folded down so the map is visible; only "Jag har parkerat" stays. */
+  const [folded, setFolded] = useState(false);
   /** Location refused for good (Android "Don't ask again"): only the phone's settings can turn it on. */
   const allowLocation = async () => {
     if (Platform.OS !== "web") {
@@ -48,11 +51,21 @@ export function Home({ ctl }: { ctl: Ctl }) {
   };
   const [pickCenter, setPickCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [pickNow, setPickNow] = useState<{ lat: number; lng: number } | null>(null);
+  // The picker starts where the user is: last answer/fix, else the map's position, then a fresh GPS reading replaces it.
   const startPicking = () => {
-    const c = ctl.here?.fix ?? STOCKHOLM;
+    const c = ctl.here?.fix ?? ctl.mapPos ?? STOCKHOLM;
     setPickCenter({ lat: c.lat, lng: c.lng });
     setPickNow({ lat: c.lat, lng: c.lng });
     setPicking(true);
+    if (Platform.OS === "web" && !(globalThis as { navigator?: { geolocation?: unknown } }).navigator?.geolocation) return;
+    Location.getForegroundPermissionsAsync().then(async (p) => {
+      if (!p.granted) return;
+      const f = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
+      if (!f) return;
+      const here = { lat: f.coords.latitude, lng: f.coords.longitude };
+      setPickCenter(here);
+      setPickNow(here);
+    }).catch(() => {});
   };
   const act = ctl.st.active;
   const a = ctl.here?.check.assessment ?? null;
@@ -75,7 +88,8 @@ export function Home({ ctl }: { ctl: Ctl }) {
     if (cars.length > 1 && asked) {
       const i = cars.findIndex((c) => c.plate === myCar?.plate);
       ctl.update({ selectedPlate: cars[(i + 1) % cars.length].plate });
-    } else ctl.showTab("account");
+    } else if (BACKEND && !ctl.st.email) ctl.go("car");
+    else ctl.showTab("account");
   };
   // "Välj platsen på kartan" from the parking view.
   // (Module-level: the start screen may mount fresh when that view closes.)
@@ -119,8 +133,12 @@ export function Home({ ctl }: { ctl: Ctl }) {
       )}
 
       <View style={s.sheet}>
-        <View style={s.grab} />
-        {picking ? (
+        <Pressable onPress={() => setFolded((f) => !f)} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} hitSlop={12} style={{ paddingVertical: 4 }}>
+          <View style={s.grab} />
+        </Pressable>
+        {folded && !picking && !act ? (
+          <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+        ) : picking ? (
           <>
             <Text style={T.h1}>{t("pick.title")}</Text>
             <Text style={[T.mut, { marginTop: 2 }]}>{t("pick.hint")}</Text>
@@ -179,7 +197,6 @@ export function Home({ ctl }: { ctl: Ctl }) {
             {problem
               ? <>
                   <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
-                  <LinkBtn label={t("zone.retry")} onPress={() => ctl.locateHere(true)} />
                 </>
               : chk && !a
               ? <>

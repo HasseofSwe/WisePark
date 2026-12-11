@@ -4,6 +4,7 @@ import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, LinkBtn, Screen, T, TopBar } from "../ui/kit";
 import { NotifOffCard } from "../ui/Permission";
+import { PayApp } from "../ui/PayApp";
 import { openDirections } from "../about";
 
 /** Ongoing parking: where the car is, "flytta senast", find the car, one button to end. */
@@ -46,6 +47,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
       </Card>
       <NotifOffCard />
       <Btn label={t("active.findCar")} variant="yellow" onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
+      <PayApp ctl={ctl} zoneCode={a.zoneCode} />
       <Btn label={t("active.end")} variant="grey" onPress={end} disabled={ctl.busy} />
     </Screen>
   );
