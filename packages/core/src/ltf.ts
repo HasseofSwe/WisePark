@@ -15,12 +15,12 @@
  *  - PARKING_RATE: free text, "taxa 3: 20 kr/tim vardagar 7-19, 15 kr/tim
  *    dag före helgdag 11-17, Boende: …" or "avgiftsfri".
  */
-import { addDays, signDayType, weekdayOf, type CalDate, type SignDay } from "./calendar.ts";
+import { addDays, signDayType, weekdayOf, type CalDate } from "./calendar.ts";
 import type { Rule, Weekday } from "./rules.ts";
 import { decideMatch, type MatchResult } from "./zone-match.ts";
 import type { SignUser, SignVehicle } from "./sign-read.ts";
 import { fitsUser, spotKinds } from "./vehicle.ts";
-import { appliesOn, validOn, interpret, lookupRate, maxMinutes, type ParsedRate, type RatePart } from "./ltf-interpret.ts";
+import { appliesOn, validOn, interpret, lookupRate, maxMinutes, type ParsedRate } from "./ltf-interpret.ts";
 export type { ParsedRate, RatePart } from "./ltf-interpret.ts";
 
 export interface LtfFeature {

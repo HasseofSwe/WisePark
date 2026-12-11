@@ -11,6 +11,7 @@ import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedCh
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
+import { syncDriveWatch } from "./src/drive-watch";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
@@ -25,6 +26,7 @@ import { Active } from "./src/screens/Active";
 import { Account } from "./src/screens/Account";
 import { Sign } from "./src/screens/Sign";
 import { Onboarding } from "./src/screens/Onboarding";
+import { CarGate } from "./src/screens/CarGate";
 import { keepPhoto } from "./src/photos";
 import { About } from "./src/screens/About";
 
@@ -316,6 +318,10 @@ export default function App() {
   // ---- "Jag har parkerat" ----
   // First a good GPS position (shown on the map), then the city's rules for it, then the answer.
   const seekRun = useRef(0);
+  /** What to do once the car has been entered (car + plate are asked only when first needed). */
+  const afterCar = useRef<(() => void) | null>(null);
+  const iParkedRef = useRef<() => void>(() => {});
+  const parkWithCheckRef = useRef<(c: CheckResult, p?: { lat: number; lng: number }) => void>(() => {});
   const lookupRules = useCallback(async (f: Fix, run: number) => {
     setSeek({ for: "park", stage: "rules", fix: f });
     const check = await checkLocation(f.lat, f.lng, f.accuracy);
@@ -328,9 +334,8 @@ export default function App() {
     setError(null);
     setMessage(null);
     if (!latest.current.st.selectedPlate) {
-      setError(t("err.needCar"));
-      setOverlay(null);
-      setTab("account");
+      afterCar.current = () => iParkedRef.current();
+      setOverlay("car");
       return;
     }
     const run = ++seekRun.current;
@@ -376,6 +381,7 @@ export default function App() {
     setBusy(false);
     setOverlay(null);
   }, []);
+  iParkedRef.current = iParked;
   const [pickReq, setPickReq] = useState(0);
 
   /** "Jag har parkerat här" after a sign photo: park with the sign's answer at the photo's place. */
@@ -383,9 +389,8 @@ export default function App() {
     setError(null);
     setMessage(null);
     if (!latest.current.st.selectedPlate) {
-      setError(t("err.needCar"));
-      setOverlay(null);
-      setTab("account");
+      afterCar.current = () => parkWithCheckRef.current(check, place);
+      setOverlay("car");
       return;
     }
     let f = place ? { ...place, accuracy: 10 } : manualFix.current;
@@ -397,6 +402,7 @@ export default function App() {
     setParkCheck({ fix: f, check });
     setOverlay("zone");
   }, [t]);
+  parkWithCheckRef.current = parkWithCheck;
 
   // ---- start watching / paying ----
   const confirm = useCallback(async () => {
@@ -487,6 +493,17 @@ export default function App() {
     if (ongoing) showOngoing(ongoing.title, ongoing.body);
     else hideOngoing();
   }, [ongoingKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Du har klivit ur bilen / börjar åka" (Android): tell the native watcher whether a parking is active and the texts.
+  const parkingActive = !!st.active && !st.active.departed;
+  useEffect(() => {
+    if (!loaded) return;
+    syncDriveWatch({
+      on: st.detectParking,
+      parkingActive,
+      texts: { parkTitle: t("drive.parkTitle"), parkBody: t("drive.parkBody"), stopTitle: t("drive.stopTitle"), stopBody: t("drive.stopBody") },
+    });
+  }, [loaded, st.detectParking, parkingActive, t]);
 
   // Tapping the ongoing-parking notification opens the parking page.
   useEffect(() => {
@@ -614,7 +631,8 @@ export default function App() {
       </LangContext.Provider>
     );
 
-  const screen = overlay === "zone" ? <Zone ctl={ctl} />
+  const screen = overlay === "car" ? <CarGate ctl={ctl} onCancel={() => { afterCar.current = null; setOverlay(null); }} onDone={() => { setOverlay(null); const f = afterCar.current; afterCar.current = null; if (f) setTimeout(f, 0); }} />
+    : overlay === "zone" ? <Zone ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
     : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />

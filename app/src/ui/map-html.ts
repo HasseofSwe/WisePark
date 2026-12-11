@@ -4,6 +4,14 @@
  */
 import { LEAFLET_CSS, LEAFLET_JS } from "./leaflet-bundle";
 
+/**
+ * Map tiles. Default: CARTO "Voyager" (clearer than plain OpenStreetMap, no account or key).
+ * Its free use is meant for testing and non-commercial use: before the store launch, set
+ * EXPO_PUBLIC_MAP_TILES / EXPO_PUBLIC_MAP_ATTRIBUTION to a provider with a commercial licence (e.g. MapTiler).
+ */
+export const TILE_URL = process.env.EXPO_PUBLIC_MAP_TILES || "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+export const TILE_ATTRIBUTION = process.env.EXPO_PUBLIC_MAP_ATTRIBUTION || "© OpenStreetMap © CARTO";
+
 export interface MapPoint {
   lat: number;
   lng: number;
@@ -34,11 +42,11 @@ export function mapHtml(points: MapPoint[], center: { lat: number; lng: number }
 .pin{width:34px;height:44px}.me{width:18px;height:18px;border-radius:50%;background:#0a4ea2;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,78,162,.25)}
 .pl{background:#0a4ea2;color:#fff;font:800 12px system-ui;border-radius:10px;padding:3px 7px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .zl{color:#fff;font:800 12px system-ui;border-radius:11px;padding:4px 9px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25);display:inline-block;transform:translate(-50%,calc(-100% - 42px))}
-.leaflet-control-attribution{font-size:9px}</style></head><body><div id="m"></div>
+.leaflet-control-attribution{font-size:9px}.leaflet-top.leaflet-right{margin-top:64px}.leaflet-bar a{width:44px!important;height:44px!important;line-height:44px!important;font-size:26px!important}.leaflet-bar{border-radius:14px!important;box-shadow:0 2px 8px rgba(0,0,0,.3)!important;border:0!important;overflow:hidden}</style></head><body><div id="m"></div>
 <script>${LEAFLET_JS.split("</script").join("<\\/script")}</script>
 <script>
-var m=L.map('m',{zoomControl:false,attributionControl:true,dragging:true,touchZoom:true,tap:true});
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
+var m=L.map('m',{zoomControl:true,attributionControl:true,dragging:true,touchZoom:true,tap:true});
+L.tileLayer(${JSON.stringify(TILE_URL)},{maxZoom:19,subdomains:'abcd',detectRetina:true,attribution:${JSON.stringify(TILE_ATTRIBUTION)}}).addTo(m);m.zoomControl.setPosition('topright');
 var pin='<svg class="pin" viewBox="116 74 280 400"><path d="M256 462 C226 400 126 330 126 214 A130 130 0 0 1 386 214 C386 330 286 400 256 462Z" fill="#ffd21f" stroke="#0b1726" stroke-width="10"/><path d="M160 214 Q256 128 352 214 Q256 300 160 214Z" fill="#0b1726"/><circle cx="256" cy="214" r="44" fill="#ffd21f"/><circle cx="256" cy="214" r="19" fill="#0b1726"/><circle cx="272" cy="198" r="9" fill="#fff"/></svg>';
 var Z={free:'#16804a',paid:'#0a4ea2',no:'#d8262f'};var layer=L.layerGroup().addTo(m);var at=null;var pad=${Math.round(padBottom / 2)};
 function wpSet(pts,c){

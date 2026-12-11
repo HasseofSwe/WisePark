@@ -36,7 +36,7 @@ export interface ParsedRate {
   /** The parts we could not read, for the "check the sign" note. */
   unknown: string[];
 }
-const W: SignDay[] = ["weekday"], B: SignDay[] = ["day_before_red"], R: SignDay[] = ["red"], BR: SignDay[] = ["day_before_red", "red"];
+const W: SignDay[] = ["weekday"], B: SignDay[] = ["day_before_red"], BR: SignDay[] = ["day_before_red", "red"];
 const ALL: SignDay[] = ["weekday", "day_before_red", "red"];
 const h = (a: number, b: number) => ({ start: a * 60, end: b * 60 });
 /** Normalised text (without the "Boende: …" tail) -> meaning. "övrig tid" fills the rest of every day class. */
