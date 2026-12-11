@@ -43,9 +43,9 @@ Personlig parkeringsassistent. När appen öppnas ser användaren direkt: var ä
 
 | Del | Var | Vad |
 | --- | --- | --- |
-| App | `app/` | Expo (SDK 58). Fyra flikar: Karta, Min parkering, Kontrollera, Mina platser (`src/ui/TabBar.tsx`). |
-| Skärmar | `app/src/screens/` | Home, Active, Check, Places, Sign, CarPhoto, Measure (AR), Boende, History, Notif, Account m.fl. |
-| Regelmotor | `packages/core/src/` | `rules.ts`, `sign-engine.ts` + `sign-catalog.ts`, `ltf.ts`, `calendar.ts`, `reminders.ts`, `spacing.ts`, `ar-measure.ts` |
+| App | `app/` | Expo (SDK 58). Tre flikar: Karta, Min parkering, Fota skylt (`src/ui/TabBar.tsx`). Bara parkeringsplats + skyltfoto i v1. |
+| Skärmar | `app/src/screens/` | Home, Zone, Active, Sign, Account, About, Onboarding. (Boende, Historik, Mina platser, AR, bilfoto, P-skiva, säsong, Notiser, Operator är borttagna ur v1, finns kvar i git-historiken före PR #42.) |
+| Regelmotor | `packages/core/src/` | `rules.ts`, `sign-engine.ts` + `sign-catalog.ts`, `ltf.ts`, `calendar.ts`, `reminders.ts`, `spacing.ts`, `ar-measure.ts` (motorn orörd, används inte av appen i v1) |
 | Betalning | `packages/payment-adapter/` | Bara MockPartner. |
 | Backend | `supabase/` | Postgres + PostGIS, konto, synk, push via pg_cron. Ny databas: `supabase/setup-all.sql`. |
 | Edge Functions | `supabase/functions/` | read-sign, car-check, read-permit, parking, send-reminders |
@@ -78,3 +78,6 @@ Personlig parkeringsassistent. När appen öppnas ser användaren direkt: var ä
 - 1.0-specen ("endast Stockholm") ändras. Butikstext och väntelistetext ändras till hela Sverige.
 
 Läget, roadmap, beslutsloggen, risker och länkar finns i Claude-dokumentet.
+
+## Beslut 2026-12-11: radikalt förenklad v1
+Bara 1) var bilen står (Jag har parkerat, karta, hitta bilen) och 2) skyltfoto med svar. Allt annat borttaget ur UI och död kod (PR #42, v0.10.0); återbyggs först när användare ber om det. Kvar: en enkel "flytta bilen"-påminnelse efter "Bevaka och påminn mig". Ingen bakgrundsplats/"Always"-behörighet och ingen AR i v1.
