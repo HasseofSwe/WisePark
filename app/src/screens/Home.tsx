@@ -136,8 +136,12 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <Pressable onPress={() => setFolded((f) => !f)} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} hitSlop={12} style={{ paddingVertical: 4 }}>
           <View style={s.grab} />
         </Pressable>
-        {folded && !picking && !act ? (
-          <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+        {folded ? (
+          picking
+            ? <Btn label={t("pick.choose")} variant="yellow" onPress={() => { const c = pickNow ?? pickCenter; setPicking(false); if (c) ctl.setManualPlace(c.lat, c.lng); }} />
+            : act
+            ? <Btn label={t("home.showActive")} variant="yellow" onPress={() => ctl.showTab("active")} />
+            : <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
         ) : picking ? (
           <>
             <Text style={T.h1}>{t("pick.title")}</Text>
