@@ -53,20 +53,46 @@ describe("pickLtfSegment + rules on a real Södermalm sample", () => {
   });
 });
 
-describe("Krukmakargatan: DAY_TYPE window is not a ban (reported 2026-12-11)", () => {
+describe("Krukmakargatan: dagtyp + tid är avgiftstid, inget förbud (rapporterat 2026-12-11)", () => {
   const pick = () => pickLtfSegment(sample, 59.3174, 18.05645, 8, 30, undefined, { y: 2026, m: 12, d: 11 });
-  it("taxa 3 street is allowed outside the 06-19 window and on Saturday, but flagged unclear", () => {
+  it("taxa 3-gatan är tillåten utanför 06-19 och på lördag; bara servicetiden onsdag 00-06 förbjuder", () => {
     const p = pick();
     expect(p.segment?.street).toBe("Krukmakargatan");
+    expect(p.segment?.unclear).toBe(false);
     const rules = ltfRules(p.segment!, { y: 2026, m: 12, d: 11 });
-    for (const [weekday, minute] of [[5, 20 * 60], [6, 12 * 60], [7, 12 * 60], [3, 21 * 60], [3, 12 * 60]] as const) {
-      const a = assess(rules, { weekday, minute });
-      expect(a.allowedNow, `${weekday} ${minute}`).toBe(true);
-    }
-    // Only the servicetid (Wed 00-06) forbids.
+    for (const [weekday, minute] of [[5, 20 * 60], [6, 12 * 60], [7, 12 * 60], [3, 21 * 60], [3, 12 * 60]] as const)
+      expect(assess(rules, { weekday, minute }).allowedNow, `${weekday} ${minute}`).toBe(true);
     expect(assess(rules, { weekday: 3, minute: 180 }).allowedNow).toBe(false);
-    expect(p.segment?.unclear).toBe(true);
-    expect(p.segment?.unclearWhat).toBe("vardag utom vardag före sön- och helgdag 06–19");
+    // Taxa 3: 20 kr/h vardagar 7-19, 15 kr/h dag före helgdag 11-17
+    expect(assess(rules, { weekday: 3, minute: 12 * 60 }).pricePerHourSek).toBe(20);
+    expect(assess(rules, { weekday: 6, minute: 12 * 60 }).pricePerHourSek).toBe(15);
+    expect(assess(rules, { weekday: 3, minute: 21 * 60 }).paidNow).toBe(false);
+  });
+});
+
+describe("taxatexter: alla 11 läses exakt", () => {
+  it("taxa 4: dag före helgdag 11-17 kostar också 10 kr/tim", () => {
+    const r = parseRate("taxa 4: 10 kr/tim vardagar 7-19, dag före helgdag 11-17, Boende: 500 kr/månad eller 30 kr/dygn");
+    expect(r.understood).toBe(true);
+    expect(r.parts).toEqual([
+      { pricePerHourSek: 10, days: ["weekday"], start: 420, end: 1140 },
+      { pricePerHourSek: 10, days: ["day_before_red"], start: 660, end: 1020 },
+    ]);
+  });
+  it("taxa 2: vardagar 7-21, dag före helgdag och helgdag 9-19 = 31 kr/tim, övrig tid 20 kr/tim", () => {
+    const r = parseRate("taxa 2: 31 kr/tim vardagar 7-21 och dag före helgdag och helgdag 9-19, 20 kr/tim övrig tid, Boende: 1600 kr för 30 dygn eller 90 kr/dygn");
+    expect(r.understood).toBe(true);
+    const at = (cls: string, min: number) => r.parts.find((p) => p.days.includes(cls as never) && min >= p.start && min < p.end)?.pricePerHourSek;
+    expect(at("weekday", 12 * 60)).toBe(31);
+    expect(at("weekday", 22 * 60)).toBe(20);
+    expect(at("red", 10 * 60)).toBe(31);
+    expect(at("red", 20 * 60)).toBe(20);
+    expect(at("day_before_red", 8 * 60)).toBe(20);
+  });
+  it("okänd text: förstås inte (inget gissas)", () => {
+    const r = parseRate("taxa 99: 12 kr/tim ibland");
+    expect(r.understood).toBe(false);
+    expect(r.parts).toEqual([]);
   });
 });
 
