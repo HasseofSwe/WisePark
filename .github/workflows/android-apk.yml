@@ -1,0 +1,37 @@
+name: Android APK
+# Bygger en installerbar APK gratis på GitHub (utan EAS). Starta: fliken Actions -> Android APK -> Run workflow.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-h1t2dl]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: https://mmeoqqcbhtilpopodttz.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_z-jTzrgxh8MitcBKie8eBg_Q2o2pZBc
+      EXPO_PUBLIC_TEST_TOOLS: "1"
+      EXPO_NO_TELEMETRY: "1"
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm ci
+        working-directory: app
+      - run: npx expo prebuild --platform android --no-install
+        working-directory: app
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: app/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wisepark-apk
+          path: app/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
