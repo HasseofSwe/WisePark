@@ -8,8 +8,10 @@
  *  - START_WEEKDAY: Swedish weekday. Together with the times it says when
  *    parking is ALLOWED, e.g. fredag 06:00 until fredag 00:00 a week later,
  *    which means forbidden fredag 00:00–06:00 (OTHER_INFO "Servicetid …").
- *  - DAY_TYPE: "vardag utom vardag före sön- och helgdag" etc. Parking is
- *    allowed only in START_TIME–END_TIME on those days.
+ *  - DAY_TYPE: "vardag utom vardag före sön- och helgdag" etc. A window in
+ *    which parking is permitted on those days. Meaning outside it is not
+ *    documented, so no ban is inferred (found 2026-12-11: the old reading
+ *    showed "not allowed" on free, allowed taxa 3 streets). Flagged unclear.
  *  - PARKING_RATE: free text, "taxa 3: 20 kr/tim vardagar 7-19, 15 kr/tim
  *    dag före helgdag 11-17, Boende: …" or "avgiftsfri".
  */
@@ -18,6 +20,8 @@ import type { Rule, Weekday } from "./rules.ts";
 import { decideMatch, type MatchResult } from "./zone-match.ts";
 import type { SignUser, SignVehicle } from "./sign-read.ts";
 import { fitsUser, spotKinds } from "./vehicle.ts";
+import { appliesOn, validOn, interpret, lookupRate, maxMinutes, type ParsedRate, type RatePart } from "./ltf-interpret.ts";
+export type { ParsedRate, RatePart } from "./ltf-interpret.ts";
 
 export interface LtfFeature {
   id?: string;
@@ -53,9 +57,9 @@ export function distanceToFeatureM(lat: number, lng: number, f: LtfFeature): num
   let best = Infinity;
   for (const line of lines(f.geometry)) {
     const pts = line.map(([x, y]) => [(x - lng) * kx, (y - lat) * ky] as const);
-    if (pts.length === 1) best = Math.min(best, Math.hypot(pts[0][0], pts[0][1]));
+    if (pts.length === 1) best = Math.min(best, Math.hypot(pts[0]![0], pts[0]![1]));
     for (let i = 1; i < pts.length; i++) {
-      const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+      const [ax, ay] = pts[i - 1]!, [bx, by] = pts[i]!;
       const dx = bx - ax, dy = by - ay;
       const len2 = dx * dx + dy * dy;
       const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2));
@@ -66,70 +70,13 @@ export function distanceToFeatureM(lat: number, lng: number, f: LtfFeature): num
 }
 
 // ---- PARKING_RATE text ----
-export interface RatePart {
-  pricePerHourSek: number;
-  days: SignDay[];
-  start: number;
-  end: number;
-}
-export interface ParsedRate {
-  zoneCode: string | null;
-  free: boolean;
-  parts: RatePart[];
-  /** false if some price text could not be read. */
-  understood: boolean;
-  /** The parts we could not read, for the "check the sign" note. */
-  unknown: string[];
-}
 
-function dayClasses(phrase: string): SignDay[] | null {
-  const p = phrase.toLowerCase().trim();
-  if (p === "" || /alla dagar|samtliga dagar/.test(p)) return ["weekday", "day_before_red", "red"];
-  if (/före|^lör/.test(p)) return ["day_before_red"];
-  if (/^vard/.test(p)) return ["weekday"];
-  if (/sön|helgdag/.test(p)) return ["red"];
-  return null;
-}
-
+/** The 11 rate texts in the dataset, exactly. Any other text: not understood, nothing invented (the user is asked to read the sign). */
 export function parseRate(text: string): ParsedRate {
-  const t = text.replace(/&lt;|&gt;/g, "").trim();
-  const zone = /taxa\s*(\d+)/i.exec(t);
-  const out: ParsedRate = { zoneCode: zone ? `Taxa ${zone[1]}` : null, free: /avgiftsfri/i.test(t), parts: [], understood: true, unknown: [] };
-  const body = t.replace(/^[^:]*taxa\s*\d+\s*:/i, "").split(/boende/i)[0];
-  let otherTime: number | null = null;
-  for (const raw of body.split(/,|;|\boch\b/)) {
-    const seg = raw.replace(/\bkl\.?\s*/gi, "").trim();
-    if (!/kr\s*\/\s*tim/i.test(seg)) continue;
-    const other = /(\d+(?:[.,]\d+)?)\s*kr\s*\/\s*tim\s*(?:under\s*)?övrig(?:a)?\s*tid/i.exec(seg);
-    if (other) { otherTime = Number(other[1].replace(",", ".")); continue; }
-    const m = /(\d+(?:[.,]\d+)?)\s*kr\s*\/\s*tim\s*(.*?)\s*(\d{1,2})(?:[:.](\d{2}))?\s*[-–]\s*(\d{1,2})(?:[:.](\d{2}))?\s*$/i.exec(seg.trim());
-    const price = /(\d+(?:[.,]\d+)?)\s*kr/i.exec(seg);
-    if (m) {
-      const days = dayClasses(m[2]);
-      if (!days) { out.understood = false; out.unknown.push(seg); continue; }
-      out.parts.push({ pricePerHourSek: Number(m[1].replace(",", ".")), days, start: Number(m[3]) * 60 + Number(m[4] ?? 0), end: Number(m[5]) * 60 + Number(m[6] ?? 0) });
-    } else if (price && /alla tider|dygnet runt|hela dygnet/i.test(seg)) {
-      out.parts.push({ pricePerHourSek: Number(price[1].replace(",", ".")), days: ["weekday", "day_before_red", "red"], start: 0, end: 1440 });
-    } else {
-      out.understood = false;
-      out.unknown.push(seg);
-    }
-  }
-  if (otherTime !== null) {
-    // "20 kr/tim övrig tid": every minute not covered above, per kind of day.
-    for (const cls of ["weekday", "day_before_red", "red"] as SignDay[]) {
-      const taken = out.parts.filter((p) => p.days.includes(cls)).map((p) => [p.start, p.end] as const).sort((a, b) => a[0] - b[0]);
-      let at = 0;
-      const gaps: RatePart[] = [];
-      for (const [a, b] of taken) {
-        if (a > at) gaps.push({ pricePerHourSek: otherTime, days: [cls], start: at, end: a });
-        at = Math.max(at, b);
-      }
-      if (at < 1440) gaps.push({ pricePerHourSek: otherTime, days: [cls], start: at, end: 1440 });
-      out.parts.push(...gaps);
-    }
-  }
-  return out;
+  const known = lookupRate(text);
+  if (known) return known;
+  const zone = /taxa\s*(\d+)/i.exec(text);
+  return { zoneCode: zone ? `Taxa ${zone[1]}` : null, free: false, parts: [], understood: false, unknown: [text.trim().slice(0, 80)] };
 }
 
 // ---- rules ----
@@ -162,34 +109,30 @@ export function ltfRules(seg: LtfSegment, today: CalDate): Rule[] {
       if (p.days.includes(d.cls) && p.end > p.start)
         add({ kind: "paid", zoneCode: rate.zoneCode ?? "Avgift", pricePerHourSek: p.pricePerHourSek, window: { days: [d.wd], start: p.start, end: p.end } });
 
+  const dates = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   for (const f of seg.features) {
     const pr = f.properties;
+    const it = interpret(pr);
+    if (it.kind === "unknown") continue; // flagged unclear by pickLtfSegment: no rule is invented
     const s = num(pr.START_TIME), e = num(pr.END_TIME);
     const info = str(pr.OTHER_INFO);
-    const maxH = num(pr.MAX_HOURS);
-    if (maxH) add({ kind: "max_duration", minutes: Math.round(maxH * 60), window: { days: [1, 2, 3, 4, 5, 6, 7], start: 0, end: 1440 } });
-    if (s === null || e === null) continue;
-    const start = hhmm(s), end = hhmm(e);
+    const maxMin = maxMinutes(pr);
     const wd = WEEKDAYS[str(pr.START_WEEKDAY).toLowerCase()];
-    const service = /servicetid|städ|gatusopning/i.test(info);
-    const note = info || undefined;
-    if (wd && !pr.DAY_TYPE) {
-      // Allowed from wd start until wd end a week later: forbidden end..start on wd.
-      if (end < start) add({ kind: service ? "service_day" : "no_parking", note, window: { days: [wd], start: end, end: start } });
-      continue;
-    }
-    const dt = str(pr.DAY_TYPE);
-    if (dt) {
-      const cls = dayClasses(dt.replace(/utom.*$/i, "").trim() === "vardag" ? "vardag" : dt);
-      const txt = `Parkering tillåten bara ${dt} ${String(Math.floor(start / 60)).padStart(2, "0")}–${String(Math.floor(end / 60)).padStart(2, "0")}`;
-      for (const d of week) {
-        if (cls?.includes(d.cls)) {
-          if (start > 0) add({ kind: "no_parking", note: txt, window: { days: [d.wd], start: 0, end: start } });
-          if (end > start && end < 1440) add({ kind: "no_parking", note: txt, window: { days: [d.wd], start: end, end: 1440 } });
-        } else {
-          add({ kind: "no_parking", note: txt, window: { days: [d.wd], start: 0, end: 1440 } });
-        }
+    for (const d of dates) {
+      if (!ltfInSeason(f, d) || !appliesOn(pr, d)) continue;
+      const dw = weekdayOf(d) as Weekday;
+      if (it.kind === "ban") {
+        if (dw === wd) add({ kind: "no_parking", note: info || "Tidsreglerat parkeringsförbud", window: { days: [dw], start: hhmm(s!), end: hhmm(e!) } });
+        continue;
       }
+      if (it.kind === "window" && wd && dw !== wd) continue;
+      if (it.kind === "service") {
+        // Allowed from START_TIME on START_WEEKDAY until END_TIME a week later: not allowed END..START that weekday.
+        if (dw === wd) add({ kind: /servicetid|städ|gatusopning/i.test(info) ? "service_day" : "no_parking", note: info || undefined, window: { days: [dw], start: hhmm(e!), end: hhmm(s!) } });
+        continue;
+      }
+      // "window" (dagtyp + tid): when the regulation is in force. It never forbids anything by itself.
+      if (maxMin) add({ kind: "max_duration", minutes: maxMin, window: it.kind === "window" ? { days: [dw], start: hhmm(s!), end: hhmm(e!) } : { days: [dw], start: 0, end: 1440 } });
     }
   }
   return rules;
@@ -240,7 +183,7 @@ function usable(f: LtfFeature, user?: SignUser): boolean {
 
 /** Picks the street segment the user is on from a ptillaten/within response. */
 export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accuracyM: number, maxDistanceM = 30, user?: SignUser, today?: CalDate): LtfPick {
-  const all = (fc.features ?? []).filter((f) => !today || ltfInSeason(f, today)).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((a, b) => a.d - b.d);
+  const all = (fc.features ?? []).filter((f) => !today || (ltfInSeason(f, today) && validOn(f.properties, today))).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((a, b) => a.d - b.d);
   const near = all.filter(({ f }) => usable(f, user));
   // Only spots for other vehicles within reach (and nothing usable): the user stands on one of them.
   const reach = Math.max(10, Math.min(accuracyM, 20));
@@ -260,12 +203,7 @@ export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accu
   const same = near.filter((x) => str(x.f.properties.STREET_NAME) === street && x.d <= best.d + 3).map((x) => x.f);
   const rateText = str(best.f.properties.PARKING_RATE);
   const rate = parseRate(rateText);
-  const known = (f: LtfFeature) => {
-    const p = f.properties;
-    if (p.START_TIME === undefined && p.END_TIME === undefined) return true;
-    if (p.DAY_TYPE) return true;
-    return !!WEEKDAYS[str(p.START_WEEKDAY).toLowerCase()];
-  };
+  const known = (f: LtfFeature) => interpret(f.properties).kind !== "unknown";
   return {
     match,
     near,
@@ -273,7 +211,7 @@ export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accu
       street, zoneCode: rate.zoneCode, rateText, features: same,
       spotFor: spotKinds(best.f) ?? undefined,
       unclear: !rate.understood || !same.every(known),
-      unclearWhat: rate.unknown[0] ?? (same.filter((f) => !known(f)).map((f) => str(f.properties.OTHER_INFO) || str(f.properties.VF_PLATS_TYP))[0] || undefined),
+      unclearWhat: rate.unknown[0] ?? (same.filter((f) => !known(f)).map((f) => interpret(f.properties).what ?? (str(f.properties.OTHER_INFO) || str(f.properties.VF_PLATS_TYP)))[0] || undefined),
     },
   };
 }

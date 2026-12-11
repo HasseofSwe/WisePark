@@ -61,7 +61,7 @@ const sv = {
   "common.save": "Spara",
   "common.close": "Stäng",
   "common.demo": "Demoläge: påhittade regler",
-  "common.checkSigns": "Kontrollera alltid skyltarna på plats.",
+  "common.checkSigns": "Stadens data visar var och när man får stå, men inte förbudsskyltar. Kontrollera alltid skyltarna på plats.",
   "status.watching": "Bevakar",
   "status.idle": "Redo",
 
@@ -824,7 +824,7 @@ const en: Dict = {
   "common.save": "Save",
   "common.close": "Close",
   "common.demo": "Demo mode: made-up rules",
-  "common.checkSigns": "Always check the signs on site.",
+  "common.checkSigns": "The city data shows where and when you may park, but not prohibition signs. Always check the signs on site.",
   "status.watching": "Watching",
   "status.idle": "Ready",
 

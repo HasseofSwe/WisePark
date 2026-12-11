@@ -1,0 +1,17 @@
+name: Datagranskning stadens parkeringsdata
+# Hämtar färsk data från Stockholms stad varje måndag och kontrollerar att varje post går att tolka.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: curl -fsS --retry 3 "https://openparking.stockholm.se/LTF-Tolken/v1/ptillaten/all?outputFormat=json" -o ptillaten-all.json
+      - run: npx tsx scripts/audit-ltf.ts ptillaten-all.json

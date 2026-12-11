@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "postgres": "^4.1.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.0",
