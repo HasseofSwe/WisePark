@@ -57,4 +57,26 @@ shot("2-karta")
 log = adb("logcat", "-d", "-s", "chromium:*", "ReactNativeJS:*", "AndroidRuntime:E", check=False)
 open(f"{out}/logcat.txt", "w").write(log)
 print("krasch i loggen:", "FATAL EXCEPTION" in log)
-sys.exit(0 if reached and "FATAL EXCEPTION" not in log else 1)
+try:
+    from PIL import Image
+except ImportError:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pillow"])
+    from PIL import Image
+im = Image.open(f"{out}/2-karta.png").convert("RGB")
+w, h = im.size
+region = im.crop((0, int(h * 0.08), w, int(h * 0.55)))  # kartan ovanför panelen
+cols = region.getcolors(maxcolors=1 << 20) or []
+total = sum(c for c, _ in cols)
+top = sorted(cols, reverse=True)[:5]
+print("kartområde: %d olika färger, vanligaste %s" % (len(cols), [(round(c / total * 100), rgb) for c, rgb in top]))
+# En riktig OSM-karta har många färger (vägar, hus, grönt, vatten). En tom/felkarta har nästan bara en enda färg.
+map_ok = len(cols) > 300 and top[0][0] / total < 0.8
+print("kartan ritas med innehåll:", map_ok)
+import base64, io
+small = im.resize((w * 2 // 3, h * 2 // 3))
+buf = io.BytesIO(); small.save(buf, "JPEG", quality=55)
+print("SKARMBILD_B64_START"); print(base64.b64encode(buf.getvalue()).decode()); print("SKARMBILD_B64_END")
+errs = [l for l in log.splitlines() if re.search(r"ERR_|net::|Failed to load|CORS|403|401|API key", l)]
+print("nätverksfel i WebView-loggen:", len(errs))
+for l in errs[:8]: print("  ", l[:200])
+sys.exit(0 if reached and map_ok and "FATAL EXCEPTION" not in log else 1)
