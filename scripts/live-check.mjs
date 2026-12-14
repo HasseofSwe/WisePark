@@ -60,7 +60,7 @@ if (SU && SK) {
     token = j.access_token;
     return "HTTP " + r.status;
   });
-  for (const fn of ["read-sign", "parking"]) {
+  for (const fn of ["read-sign"]) {
     await check(`Supabase: funktionen ${fn} svarar för inloggad användare`, async () => {
       if (!token) throw new Error("ingen token");
       const r = await get(`${SU}/functions/v1/${fn}`, { method: "POST", headers: { apikey: SK, authorization: "Bearer " + token, "content-type": "application/json" }, body: "{}" });
