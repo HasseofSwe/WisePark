@@ -76,8 +76,8 @@ export const PLATE_VEHICLES: PlateVehicle[] = ["personbil", "lastbil", "buss", "
  * T22 text plates the catalogue knows. "annan" = a text that can change the answer but is
  * not in the catalogue: the engine then says exactly that, it never guesses.
  */
-export type TextKind = "none" | "utanfor_markerad_plats" | "servicetid" | "annan";
-export const TEXT_KINDS: TextKind[] = ["none", "utanfor_markerad_plats", "servicetid", "annan"];
+export type TextKind = "none" | "utanfor_markerad_plats" | "servicetid" | "tillstand" | "besokande" | "annan";
+export const TEXT_KINDS: TextKind[] = ["none", "utanfor_markerad_plats", "servicetid", "tillstand", "besokande", "annan"];
 
 /** T11/T12 arrows. "slutar": the regulation ends at this post. */
 export type Arrow = "none" | "borjar" | "fortsatter" | "slutar";
@@ -356,6 +356,19 @@ const periodSv = (p: Period) => (p.from && p.to ? ` (${p.from.replace("-", "/")}
 /** What to tell the driver when one thing we need is not on the photo or not in the catalogue. Null: nothing missing. */
 function missingInfo(groups: PlateGroup[], today: CalDate): EngineResult["missing"] | null {
   for (const g of groups) {
+    const permit = g.plates.some((p) => textKind(p) === "tillstand");
+    const visitors = g.plates.find((p) => textKind(p) === "besokande");
+    if ((permit || visitors) && g.main !== "parkeringsforbud" && g.main !== "stoppforbud") {
+      const who = visitors ? ` Endast besökande: ${visitors.text.trim() || "platsägarens besökare"}.` : "";
+      const conds = g.plates
+        .filter((p) => textKind(p) !== "besokande" && (p.disc || p.max_minutes || p.times.length || p.fee || /övrig tid/i.test(p.text)))
+        .map((p) => p.text.trim())
+        .filter(Boolean);
+      return {
+        title: "Kräver tillstånd",
+        detail: `Platsen kräver tillstånd.${who} Parkera bara om du har tillstånd från platsägaren.${conds.length ? ` Villkor om du har tillstånd: ${conds.join("; ")}.` : ""}`,
+      };
+    }
     const unknown = g.plates.find((p) => textKind(p) === "annan");
     if (unknown) {
       return {

@@ -450,9 +450,13 @@ export const CASES: BankCase[] = [
   // ---- the photo is fine but something decisive is missing: say exactly what, never answer
   { id: "M1-datumparkering", title: "Datumparkering: gatusidan syns inte", covers: ["C38"], missing: /udda husnummer/, transcription: sign(plate({ type: "datumparkering", text: "Datumparkering" })), checks: [] },
   { id: "M2-okand-text", title: "Okänd text på tavla", covers: ["T22"], missing: /Endast besökande/, transcription: sign(P, plate({ text_kind: "annan", text: "Endast besökande" })), checks: [] },
+  { id: "M2b-annan-text", title: "Annan okänd text", covers: ["T22"], missing: /inte känner till/, transcription: sign(P, plate({ text_kind: "annan", text: "Avgiftsfritt med kort" })), checks: [] },
   { id: "M3-sarskilda-villkor", title: "Skylt med egna villkor (C45)", covers: ["C45", "E30"], missing: /särskilda villkor/, transcription: sign(plate({ type: "sarskilda_villkor", text: "Särskilda bestämmelser" })), checks: [] },
   { id: "M4-pil-slutar", title: "Pil: regleringen slutar vid stolpen", covers: ["T11"], missing: /slutar gälla/, transcription: sign(PF, plate({ arrow: "slutar", text: "↓" })), checks: [] },
   { id: "M5-andamal-utan-tavla", title: "Ändamålsplats utan tavla om ändamålet", covers: ["C40"], missing: /ändamål/, transcription: sign(plate({ type: "andamalsplats", text: "Ändamålsplats" })), checks: [] },
+  { id: "M6-tillstand-besokande", title: "Skrytetorp: P-skiva 6 tim 08-22, Övrig tid 24 tim, Tillstånd erfordras, Endast besökande", covers: ["TILLSTAND", "BESOKANDE"], missing: /(?=[\s\S]*tillstånd)(?=[\s\S]*Endast besökande: Endast besökande Skrytetorp)(?=[\s\S]*P-skiva 6 tim)(?=[\s\S]*24 tim)/i,
+    transcription: sign(P, plate({ vehicles: ["personbil"], text: "Personbil" }), plate({ disc: true, max_minutes: 360, times: [t("08:00", "22:00")], text: "P-skiva 6 tim 08-22" }),
+      plate({ text_kind: "tillstand", text: "Tillstånd erfordras" }), plate({ max_minutes: 1440, text: "Övrig tid P 24 tim" }), plate({ text_kind: "besokande", arrow: "fortsatter", text: "Endast besökande Skrytetorp" })), checks: [] },
   // ---- must ask for a new photo, never answer
   { id: "R1-oläsbar", title: "AI: inte läsbar", retake: true, transcription: { readable: false, problem: "Bilden är suddig.", complete: false, plates: [] }, checks: [] },
   { id: "R2-otydlig-tavla", title: "En tavla otydlig", retake: true, transcription: sign(P, plate({ fee: true, legible: false, text: "Avgift ?–19" })), checks: [] },
