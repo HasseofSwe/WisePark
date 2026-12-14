@@ -1,3 +1,4 @@
+import { PayApp } from "../ui/PayApp";
 import { ActivityIndicator, Text, View } from "react-native";
 import { answerFor, permitNote, whenText } from "../answer";
 import { userProfile } from "../store";
@@ -69,6 +70,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
           ? <Btn label={t("zone.watch")} variant="yellow" onPress={ctl.confirm} disabled={ctl.busy} />
           : <LinkBtn label={t("active.toMap")} onPress={back} />}
         <LinkBtn label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
+        {a.allowedNow && <PayApp ctl={ctl} zoneCode={a.zoneCode} />}
       </Card>
       <Text style={[T.small, { textAlign: "center" }]}>{pc.check.source === "ltf" ? `${t("zone.sourceLtf")} ` : ""}{t("common.checkSigns")}</Text>
     </Screen>

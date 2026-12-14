@@ -2,7 +2,7 @@ import type { CheckResult } from "./api";
 import type { AppState } from "./store";
 
 export type Fix = { lat: number; lng: number; accuracy: number };
-export type Overlay = "zone" | null;
+export type Overlay = "zone" | "car" | null;
 
 /** What screens can read and do. Implemented in App.tsx. */
 export interface Ctl {

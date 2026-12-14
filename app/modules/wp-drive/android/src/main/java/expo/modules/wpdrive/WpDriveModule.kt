@@ -1,0 +1,24 @@
+package expo.modules.wpdrive
+
+import expo.modules.kotlin.Promise
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+
+class WpDriveModule : Module() {
+  private val ctx get() = appContext.reactContext ?: throw IllegalStateException("no context")
+
+  override fun definition() = ModuleDefinition {
+    Name("WpDrive")
+    Function("hasPermission") { DriveWatch.hasPermission(ctx) }
+    AsyncFunction("start") { promise: Promise ->
+      DriveWatch.setEnabled(ctx, true)
+      DriveWatch.register(ctx) { ok -> promise.resolve(ok) }
+    }
+    Function("stop") { DriveWatch.setEnabled(ctx, false); DriveWatch.unregister(ctx) }
+    Function("isEnabled") { DriveWatch.isEnabled(ctx) }
+    Function("setParkingActive") { on: Boolean -> DriveWatch.setParkingActive(ctx, on) }
+    Function("setTexts") { json: String -> DriveWatch.setTexts(ctx, json) }
+    Function("getLog") { DriveWatch.getLog(ctx) }
+    Function("clearLog") { DriveWatch.clearLog(ctx) }
+  }
+}

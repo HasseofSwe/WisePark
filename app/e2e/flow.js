@@ -28,11 +28,12 @@ const srv = http.createServer((req, res) => {
   const tap = (t) => pg.getByText(t, { exact: false }).first().click();
   await step("1-valkommen", async () => {});
   await step("2-start", () => tap("Kom igång"));
-  await step("3-bil", async () => { await pg.getByRole("textbox").first().fill("ABC123"); await tap("Fortsätt"); });
-  await step("4-fordon", () => tap("Fortsätt"));
   await step("5-tillstand", () => tap("Senare"));
   await step("6-karta", async () => {});
+  await step("6b-manuell-plats", async () => { await tap("Välj parkeringsplats manuellt"); });
+  await step("6c-avbryt", () => tap("Avbryt"));
   await step("7-jag-har-parkerat", () => tap("Jag har parkerat"));
+  await step("7b-bil-fragas-forst", async () => { await pg.getByRole("textbox").first().fill("ABC123"); await tap("Spara och fortsätt"); });
   await pg.getByText("Bevaka och påminn mig").or(pg.getByText("Till kartan")).first().waitFor({ timeout: 30000 }).catch(() => {}); await pg.screenshot({ path: `${OUT}/8-svar.png` }); console.log("svar:", (await pg.innerText("body")).replace(/\s+/g, " ").slice(0, 200));
   if (await pg.getByText("Bevaka och påminn mig").count()) await step("9-bevakning", () => tap("Bevaka och påminn mig"));
   await step("9b-karta-parkerad", async () => {}); await step("10-min-parkering", () => tap("Min parkering"));
@@ -40,6 +41,7 @@ const srv = http.createServer((req, res) => {
   await step("11-fota-skylt", () => tap("Fota skylt"));
   await step("12-karta", () => tap("Karta"));
   await step("13-profil", () => pg.getByLabel("Profil och inställningar").first().click());
+  await step("14-profil-utloggat", async () => {});
   console.log(errs.length ? "FEL: " + errs[0] : "Inga sidfel");
   await b.close(); srv.close();
 })();
