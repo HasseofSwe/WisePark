@@ -46,7 +46,7 @@ describe("slumpade gatupunkter över hela staden", () => {
     }
     expect(matched).toBeGreaterThan(500);
     expect(worst).toBeLessThan(0.3);
-  });
+  }, 60_000); // runs ~5 s locally; the CI default of 5 s is too tight
 });
 
 describe("servicetid mot stadens egen text", () => {
