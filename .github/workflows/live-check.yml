@@ -32,6 +32,12 @@ jobs:
         working-directory: app
       - run: node e2e/map-live.js /tmp/webout /tmp/map-live
         working-directory: app
+      # Läs texten på skärmbilden: leverantörer som kräver nyckel lägger en vattenstämpel i bilderna (HTTP 200 ändå).
+      - run: |
+          sudo apt-get install -y tesseract-ocr > /dev/null
+          tesseract /tmp/map-live/karta.png /tmp/map-live/ocr > /dev/null 2>&1
+          cat /tmp/map-live/ocr.txt
+          if grep -iE "api key|key required|access token|not authori|forbidden|access denied|blocked|tile usage|invalid" /tmp/map-live/ocr.txt; then echo "FEL: kartan visar ett felmeddelande"; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
