@@ -34,14 +34,15 @@ for p in ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "POST_NOTIFICATIONS"
     adb("shell", "pm", "grant", PKG, f"android.permission.{p}", check=False)
 adb("emu", "geo", "fix", "18.05723", "59.31779", check=False)
 adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
-PRIORITY = ["Kom igång", "Tillåt", "Senare", "Hoppa över"]
+PRIORITY = ["Get started", "Allow and start", "Kom igång", "Tillåt och börja"]
+HOME = {"Jag har parkerat", "I've parked", "I\u2019ve parked"}
 reached = False
 for i in range(45):
     time.sleep(3)
     ts = texts()
     names = [t for t, _, _ in ts]
     print(i, names[:12])
-    if any("Jag har parkerat" in t for t in names):
+    if any(t in HOME for t in names):
         reached = True
         break
     for want in PRIORITY:
