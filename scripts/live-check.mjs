@@ -9,11 +9,11 @@ const check = async (name, fn) => {
 const get = (url, init) => fetch(url, { ...init, headers: { "user-agent": "WisePark-livecheck/1.0", ...(init?.headers ?? {}) }, signal: AbortSignal.timeout(20000) });
 
 await check("Kartbild (OpenStreetMap, Stockholm z16)", async () => {
-  const r = await get("https://tile.openstreetmap.org/16/36393/19228.png", { headers: { referer: "https://wisepark.app/" } });
+  const r = await get("https://tile.openstreetmap.org/16/36055/19277.png", { headers: { referer: "https://wisepark.app/" } });
   if (!r.ok) throw new Error("HTTP " + r.status);
   if (!/image\/png/.test(r.headers.get("content-type") ?? "")) throw new Error("inte en bild: " + r.headers.get("content-type"));
   const b = Buffer.from(await r.arrayBuffer());
-  if (b.length < 3000) throw new Error("misstänkt liten bild (" + b.length + " byte)");
+  if (b.length < 3000) throw new Error("misstänkt liten bild (" + b.length + " byte): " + b.subarray(0, 60).toString("latin1"));
   return b.length + " byte";
 });
 
@@ -51,11 +51,22 @@ if (SU && SK) {
     if (r.status >= 500 || r.status === 401 && /invalid api key/i.test(await r.text())) throw new Error("HTTP " + r.status);
     return "HTTP " + r.status;
   });
-  for (const fn of ["read-sign"]) {
-    await check(`Supabase: funktionen ${fn} är utlagd`, async () => {
-      const r = await get(`${SU}/functions/v1/${fn}`, { method: "POST", headers: { apikey: SK, authorization: "Bearer " + SK, "content-type": "application/json" }, body: "{}" });
-      if (r.status === 404) throw new Error("finns inte (404): deploya funktionen");
-      return "HTTP " + r.status + " (400/401 är ok här: den finns)";
+  // As the app does: sign in anonymously, then call the function with that user's token.
+  let token = null;
+  await check("Supabase: anonym inloggning ger en användare (som appen gör)", async () => {
+    const r = await get(SU + "/auth/v1/signup", { method: "POST", headers: { apikey: SK, "content-type": "application/json" }, body: "{}" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.access_token) throw new Error("HTTP " + r.status + " " + JSON.stringify(j).slice(0, 160));
+    token = j.access_token;
+    return "HTTP " + r.status;
+  });
+  for (const fn of ["read-sign", "parking"]) {
+    await check(`Supabase: funktionen ${fn} svarar för inloggad användare`, async () => {
+      if (!token) throw new Error("ingen token");
+      const r = await get(`${SU}/functions/v1/${fn}`, { method: "POST", headers: { apikey: SK, authorization: "Bearer " + token, "content-type": "application/json" }, body: "{}" });
+      const body = (await r.text()).slice(0, 120);
+      if (r.status === 404 || r.status === 401 || r.status >= 500) throw new Error("HTTP " + r.status + " " + body);
+      return "HTTP " + r.status + " (4xx om anropet är tomt är ok: den svarar)";
     });
   }
 } else console.log("HOPPAR ÖVER Supabase (ingen URL/nyckel i miljön)");
