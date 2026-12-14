@@ -5,12 +5,13 @@
 import { LEAFLET_CSS, LEAFLET_JS } from "./leaflet-bundle";
 
 /**
- * Map tiles. Default: CARTO "Voyager" (clearer than plain OpenStreetMap, no account or key).
- * Its free use is meant for testing and non-commercial use: before the store launch, set
- * EXPO_PUBLIC_MAP_TILES / EXPO_PUBLIC_MAP_ATTRIBUTION to a provider with a commercial licence (e.g. MapTiler).
+ * Map tiles. Default: OpenStreetMap's own tiles (no key; fine for testing, not for heavy store traffic).
+ * CARTO's raster maps now need an API key ("API KEY REQUIRED" watermark), so they are not the default.
+ * Before the store launch set EXPO_PUBLIC_MAP_TILES / EXPO_PUBLIC_MAP_ATTRIBUTION to a provider with a licence
+ * for it (e.g. MapTiler), or switch to vector tiles (OpenFreeMap).
  */
-export const TILE_URL = process.env.EXPO_PUBLIC_MAP_TILES || "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
-export const TILE_ATTRIBUTION = process.env.EXPO_PUBLIC_MAP_ATTRIBUTION || "© OpenStreetMap © CARTO";
+export const TILE_URL = process.env.EXPO_PUBLIC_MAP_TILES || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+export const TILE_ATTRIBUTION = process.env.EXPO_PUBLIC_MAP_ATTRIBUTION || "© OpenStreetMap";
 
 export interface MapPoint {
   lat: number;
@@ -46,7 +47,7 @@ export function mapHtml(points: MapPoint[], center: { lat: number; lng: number }
 <script>${LEAFLET_JS.split("</script").join("<\\/script")}</script>
 <script>
 var m=L.map('m',{zoomControl:true,attributionControl:true,dragging:true,touchZoom:true,tap:true});
-L.tileLayer(${JSON.stringify(TILE_URL)},{maxZoom:19,subdomains:'abcd',detectRetina:true,attribution:${JSON.stringify(TILE_ATTRIBUTION)}}).addTo(m);m.zoomControl.setPosition('topright');
+L.tileLayer(${JSON.stringify(TILE_URL)},{maxZoom:19,attribution:${JSON.stringify(TILE_ATTRIBUTION)}}).addTo(m);m.zoomControl.setPosition('topright');
 var pin='<svg class="pin" viewBox="116 74 280 400"><path d="M256 462 C226 400 126 330 126 214 A130 130 0 0 1 386 214 C386 330 286 400 256 462Z" fill="#ffd21f" stroke="#0b1726" stroke-width="10"/><path d="M160 214 Q256 128 352 214 Q256 300 160 214Z" fill="#0b1726"/><circle cx="256" cy="214" r="44" fill="#ffd21f"/><circle cx="256" cy="214" r="19" fill="#0b1726"/><circle cx="272" cy="198" r="9" fill="#fff"/></svg>';
 var Z={free:'#16804a',paid:'#0a4ea2',no:'#d8262f'};var layer=L.layerGroup().addTo(m);var at=null;var pad=${Math.round(padBottom / 2)};
 function wpSet(pts,c){

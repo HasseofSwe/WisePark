@@ -1,0 +1,39 @@
+name: Live-kontroll
+# Kollar mot de riktiga tjänsterna (karta, stadens data, adresssök, Supabase) och att kartan visar riktiga bilder.
+# Fixturer och mockade tester märker inte när en leverantör ändrar sig ("API key required" osv).
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * *"
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: https://mmeoqqcbhtilpopodttz.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_z-jTzrgxh8MitcBKie8eBg_Q2o2pZBc
+      EXPO_NO_TELEMETRY: "1"
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/live-check.mjs
+      - run: npm ci
+      - run: npm ci
+        working-directory: app
+      - run: npx expo export -p web --output-dir /tmp/webout
+        working-directory: app
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+        working-directory: app
+      - run: node e2e/map-live.js /tmp/webout /tmp/map-live
+        working-directory: app
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: karta-skarmbild
+          path: /tmp/map-live
