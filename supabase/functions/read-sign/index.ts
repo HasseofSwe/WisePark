@@ -33,9 +33,10 @@ type (huvudskyltar, vägmärkesförordningen):
 - "taxi" (E23): skylt med texten "Taxi".
 - "zon_slut" (E21): slut på zon/område (skylt i rektangel, överstruken eller med "Slut").
 - "sarskilda_villkor" (C45, E30): skylt med en inre ruta med egna villkor.
+- "vandplats" (C42): vändplats, skylt med pil som vänder; "noduppstallning" (E27): nöduppställningsplats (skylt med varningstriangel/bil i nöd, "Nödplats"); "slut_plats" (C41 och C43): slut på ändamålsplats eller vändplats (överstruken symbol).
 - "tillaggstavla": tavla under en skylt (blå, gul eller vit) med text, tider eller symboler (T-tavlor).
 - "betalinfo": tavla om hur man betalar (Betala P, p-automat, appar, telefonnummer, webbadress, "Taxa 3", "Klass I", "Klass II"). Taxa och klass är avgiftsnivåer, INTE fordonsslag eller drivmedel.
-- "annat": allt annat (reklam, gatunamn, andra vägmärken).
+- "annat": allt annat, även tavlor om väjningsplikt, fri bredd, nedsatt syn/hörsel, tunnelkategori och servering (T3, T4, T9, T10, T13–T15, T23, T25) (reklam, gatunamn, andra vägmärken).
 
 zone (E20): true om huvudskylten sitter i en rektangel som områdesmärke ("ZON", områdesnamn). Annars false.
 
@@ -63,6 +64,8 @@ text_kind (T22, text på tavlan):
 - "servicetid": "Städning", "Gatusopning", "Servicetid".
 - "tillstand": texten "Tillstånd erfordras" (eller liknande, t.ex. "Tillstånd krävs").
 - "besokande": texten "Endast besökande ..." (t.ex. "Endast besökande Skrytetorp"). Skriv hela texten i text.
+- "totalvikt" (T5): tavla med totalvikt, t.ex. "Totalvikt över 3,5 t" eller "3,5 t". Skriv hela texten i text.
+- "straeckans_langd" (T1, T2): tavla med sträcka eller avstånd, t.ex. "50 m" eller pilar med mått. Skriv hela texten i text.
 - "annan": någon annan text som kan ändra vem som får stå där eller när (t.ex. "Gäller ej boende", "Avgiftsfritt med …").
 - "none": ingen sådan text. Tider, fordon, avgift, tidsgräns, Boende, Taxa, Klass och betalinfo räknas INTE som text_kind.
 
