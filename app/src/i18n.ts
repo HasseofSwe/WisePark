@@ -338,6 +338,9 @@ const sv = {
   "account.deleteConfirm": "Bilar, platser och historik tas bort för gott.",
   "account.deleted": "Allt är raderat.",
 
+  "rem.startTitle": "Har du startat parkeringen?",
+  "rem.startBody": "Du står på en avgiftsplats vid {street}. Starta parkeringen i {app} så du inte får böter.",
+  "op.openFailed": "Kunde inte öppna {app}. Öppna den själv.",
   "op.title": "Vilken parkeringsapp använder du?",
   "op.note.easypark": "Appen kan ta serviceavgift. Webbappen för Stockholm är avgiftsfri.",
   "op.note.mobill": "Appen är en premiumtjänst. Webb och sms är avgiftsfria.",
@@ -1102,6 +1105,9 @@ const en: Dict = {
   "account.deleteConfirm": "Cars, places and history are deleted for good.",
   "account.deleted": "Everything is deleted.",
 
+  "rem.startTitle": "Have you started the parking?",
+  "rem.startBody": "You are parked in a paid spot at {street}. Start the parking in {app} so you don't get a fine.",
+  "op.openFailed": "Could not open {app}. Open it yourself.",
   "op.title": "Which parking app do you use?",
   "op.note.easypark": "The app may charge a service fee. The web app for Stockholm is free.",
   "op.note.mobill": "The app is a premium service. Web and SMS are free.",

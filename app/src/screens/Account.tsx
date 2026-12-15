@@ -207,7 +207,14 @@ export function Account({ ctl }: { ctl: Ctl }) {
       </Card>
 
       <Card>
-        <Row first onPress={() => ctl.showTab("about")}>
+        <Row first onPress={() => ctl.go("operator")}>
+          <View style={{ flex: 1 }}>
+            <Text style={T.b}>{t("account.operator")}</Text>
+            <Text style={T.mut}>{ctl.operator?.name ?? t("account.operatorNone")}</Text>
+          </View>
+          <Text style={T.mut}>›</Text>
+        </Row>
+        <Row onPress={() => ctl.showTab("about")}>
           <View style={{ flex: 1 }}>
             <Text style={T.b}>{t("about.title")}</Text>
             <Text style={T.mut}>{t("about.rowSub")}</Text>

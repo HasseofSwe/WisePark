@@ -5,7 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { FixWait, reminderPlan } from "../packages/core/src/index.ts";
+import { FixWait, getOperator, reminderPlan, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
@@ -13,6 +13,9 @@ import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
+import { openOperatorApp } from "./src/operator-link";
+import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
+import { OperatorPicker } from "./src/screens/Operator";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
 import { clearState, initialState, loadState, newId, saveState, userProfile, type AppState } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
@@ -245,8 +248,9 @@ export default function App() {
   const update = useCallback((patch: Partial<AppState>) => setSt((cur) => ({ ...cur, ...patch })), []);
 
   // Latest values for listeners registered once.
-  const latest = useRef({ st, t });
-  latest.current = { st, t };
+  const operator = getOperator(st.operatorId);
+  const latest = useRef({ st, t, operator });
+  latest.current = { st, t, operator };
 
   // ---- where am I (start screen) ----
   const [manual, setManual] = useState(false);
@@ -398,8 +402,23 @@ export default function App() {
     setOverlay("zone");
   }, [t]);
 
+  // ---- the user's own parking app ----
+  const openOperator = useCallback(async (zone: string | null) => {
+    const op = latest.current.operator;
+    if (!op) return setOverlay("operator");
+    try {
+      await openOperatorApp(op, zone);
+    } catch {
+      setError(latest.current.t("op.openFailed", { app: op.name }));
+    }
+  }, []);
+  const pickOperator = useCallback((op: Operator) => {
+    update({ operatorId: op.id });
+    setOverlay(parkCheck ? "zone" : null);
+  }, [update, parkCheck]);
+
   // ---- start watching / paying ----
-  const confirm = useCallback(async () => {
+  const confirm = useCallback(async (andOpen = false) => {
     const pc = parkCheck;
     const plate = latest.current.st.selectedPlate;
     if (!pc?.check.assessment || !plate) return;
@@ -432,8 +451,16 @@ export default function App() {
           if (id) reminderIds.push(id);
         }
       }
+      // Fee zone: ask a few minutes later "Har du startat parkeringen?" (tap opens the parking app).
+      const feeZone = a.paidNow;
+      if (feeZone && (await ensureNotificationPermission())) {
+        const op = latest.current.operator;
+        const id = await scheduleAt(now + START_CHECK_MIN * 60_000, t("rem.startTitle"), t("rem.startBody", { app: op?.name ?? t("zone.yourApp"), street }), { kind: "startcheck" });
+        if (id) reminderIds.push(id);
+      }
       update({
         active: {
+          feeZone,
           sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: now,
           deadlineAt, endAt: null,
           deadlineReason: a.deadlineReason, reminderIds,
@@ -444,12 +471,13 @@ export default function App() {
       setParkCheck(null);
       setOverlay(null);
       setTab("active");
+      if (andOpen) await openOperator(a.zoneCode);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
-  }, [parkCheck, t, lang, update]);
+  }, [parkCheck, t, lang, update, openOperator]);
 
 
   const stop = useCallback(async () => {
@@ -467,6 +495,32 @@ export default function App() {
       setBusy(false);
     }
   }, [t]);
+
+  // "Glöm inte stoppa parkeringen": while WisePark is open and a paid parking is active, notice when the user drives away.
+  const departureNotice = useCallback((street: string): DepartureNotice => {
+    const { t: tt, operator: op } = latest.current;
+    return {
+      title: tt("active.departedTitle"),
+      body: tt("active.departedBody", { street }),
+      actionLabel: op ? tt("end.openStop", { app: op.name }) : tt("zone.yourApp"),
+    };
+  }, []);
+  const watchKey = st.active ? `${st.active.sessionId}:${st.active.feeZone ? 1 : 0}:${st.active.departed ? 1 : 0}:${st.active.watchSince}` : "";
+  useEffect(() => {
+    const a = latest.current.st.active;
+    if (!a || !a.feeZone || a.departed) return;
+    let stopped = false;
+    let stop: (() => void) | null = null;
+    watchDeparture(a.parkedAt, a.watchSince, async () => {
+      const cur = latest.current.st.active;
+      const id = await notifyDeparture(departureNotice(cur?.street ?? a.street)).catch(() => null);
+      setSt((x) => (x.active ? { ...x, active: { ...x.active, departed: true, departureNoticeId: id } } : x));
+    }).then((fn) => { if (stopped) fn(); else stop = fn; });
+    return () => { stopped = true; stop?.(); };
+  }, [watchKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stillParked = useCallback(() => {
+    setSt((x) => (x.active ? { ...x, active: { ...x.active, departed: false, departureNoticeId: null, watchSince: Date.now() } } : x));
+  }, []);
 
   // The parking in the notification bar (Android): street and until when.
   const ongoing = useMemo(() => {
@@ -492,13 +546,24 @@ export default function App() {
   useEffect(() => {
     if (Platform.OS === "web") return;
     const resp = Notifications.addNotificationResponseReceivedListener((r) => {
-      if (r.notification.request.content.data?.kind === "ongoing") {
+      const kind = r.notification.request.content.data?.kind;
+      if (kind === "ongoing") {
         setOverlay(null);
         setTab(latest.current.st.active ? "active" : "home");
       }
+      if (kind === "startcheck") {
+        setOverlay(null);
+        setTab("active");
+        openOperator(latest.current.st.active?.zoneCode ?? null);
+      }
     });
-    return () => resp.remove();
-  }, []);
+    const dep = onDepartureTapped(() => {
+      setOverlay(null);
+      setTab("active");
+      openOperator(latest.current.st.active?.zoneCode ?? null);
+    });
+    return () => { resp.remove(); dep(); };
+  }, [openOperator]);
 
   // ---- places ----
   const fixNow = useCallback(async () => {
@@ -589,6 +654,7 @@ export default function App() {
     st, busy, error, message, here, hereStatus, mapPos, parkCheck, signedIn, seek, retryRules, cancelSeek,
     pickReq, requestPick: () => { cancelSeek(); setTab("home"); setPickReq((n) => n + 1); },
     setManualPlace, manualPlace: manual,
+    operator, openOperator, pickOperator, stillParked,
     update, go: setOverlay, showTab, back, locateHere, iParked, confirm, stop, fixNow,
     deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
@@ -615,6 +681,7 @@ export default function App() {
     );
 
   const screen = overlay === "zone" ? <Zone ctl={ctl} />
+    : overlay === "operator" ? <OperatorPicker ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
     : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />
@@ -644,6 +711,7 @@ export default function App() {
 }
 
 /** The three bottom tabs (Karta, Min parkering, Fota skylt): no back arrow. */
+const START_CHECK_MIN = 4;
 const TOP_TABS: Tab[] = ["home", "active", "sign"];
 /** Back from a page when we don't know where it was opened from (e.g. a notification). */
 const DEFAULT_BACK: Partial<Record<Tab, Tab>> = { about: "account", account: "home" };
