@@ -28,17 +28,24 @@ const srv = http.createServer((req, res) => {
 const now = Date.now();
 const ACTIVE = { sessionId: "s1", status: "active", paid: false, startedAt: now - 45 * 60000, deadlineAt: now + 135 * 60000, deadlineReason: null, reminderIds: ["r1"], reminders: [{ at: now + 120 * 60000, title: "x", body: "x", kind: "move" }], endAt: null, street: "Torkel Knutssonsgatan 24", zoneCode: null, parkedAt: { lat: 59.31779, lng: 18.05723 }, watchSince: now, departed: false };
 const BASE = { lang: "sv", onboarded: true, cars: [{ plate: "ABC123", vehicle: "personbil" }], selectedPlate: "ABC123", places: [{ id: "p1", name: "Hemma", lat: 59.3179, lng: 18.0572, address: "Torkel Knutssonsgatan 24" }], theme: "light" };
+const PAID_AT = "2026-12-16T10:00:00+01:00";
 const STATES = {
   "utan parkering": { ...BASE },
   "pågående parkering": { ...BASE, active: ACTIVE },
   "ingen bil": { ...BASE, cars: [], selectedPlate: null },
+  // Avgiftsplats: klockan sätts till en onsdag förmiddag så att Södermalmsfixturen ger "Betala i …".
+  "avgiftsplats utan app": { ...BASE, __at: PAID_AT },
+  "avgiftsplats med app": { ...BASE, operatorId: "parkster", __at: PAID_AT },
+  "avgift pågående": { ...BASE, operatorId: "parkster", active: { ...ACTIVE, feeZone: true }, __at: PAID_AT },
+  "avgift åkt": { ...BASE, operatorId: "parkster", active: { ...ACTIVE, feeZone: true, departed: true }, __at: PAID_AT },
 };
 /** Buttons whose job is to leave the app or need the phone (camera, other apps): an attempt counts as working. */
 const SKIP = [/^Ta bort|Radera|Logga ut|Ta bort allt/i];
 /** Buttons that may legitimately show the same screen again with test data (map already centred, same answer on re-check). */
 const SAME_OK = [/^Visa var jag är$/, /^Kolla igen$/, /^Sök$/, /^Spara$/];
 
-async function open(browser, state) {
+async function open(browser, rawState) {
+  const { __at, ...state } = rawState;
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 59.31779, longitude: 18.05723, accuracy: 8 }, permissions: ["geolocation"], locale: "sv-SE", timezoneId: "Europe/Stockholm" });
   await ctx.route(/^https?:\/\/(?!localhost)/, (r) => {
     const u = r.request().url();
@@ -48,6 +55,7 @@ async function open(browser, state) {
     if (/\.(png|jpg)$/.test(u)) return r.fulfill({ status: 404, body: "" });
     return r.fulfill({ body: "{}", contentType: "application/json" });
   });
+  if (__at) { await ctx.clock.install({ time: new Date(__at) }); await ctx.clock.resume?.(); }
   await ctx.addInitScript((s) => {
     if (!sessionStorage.getItem("seeded")) { localStorage.clear(); localStorage.setItem("wp.state.v1", JSON.stringify(s)); sessionStorage.setItem("seeded", "1"); }
     window.__left = 0;
