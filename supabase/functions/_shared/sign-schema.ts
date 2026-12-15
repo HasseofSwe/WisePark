@@ -104,7 +104,7 @@ export const SIGN_TRANSCRIPTION_SCHEMA = {
           price_per_hour: { type: ["number", "null"] },
           disc: { type: "boolean" },
           zone: { type: "boolean" },
-          text_kind: { type: "string", enum: ["none", "utanfor_markerad_plats", "servicetid", "tillstand", "besokande", "totalvikt", "straeckans_langd", "annan"] },
+          text_kind: { type: "string", enum: ["none", "utanfor_markerad_plats", "servicetid", "tillstand", "besokande", "biljett", "totalvikt", "straeckans_langd", "annan"] },
           arrow: { type: "string", enum: ["none", "borjar", "fortsatter", "slutar"] },
           times: { type: "array", items: TIME_SCHEMA },
           date_from: { type: ["string", "null"] },

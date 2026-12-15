@@ -36,7 +36,7 @@ export interface CatalogEntry {
 export const CATALOG: CatalogEntry[] = [
   // ---- main signs
   { code: "E19", name: "Parkering", handling: "regel", ai: 'type "parkering"',
-    meaning: "Parkering är tillåten. Tilläggstavlor anger tider, avgift, tidsgräns och för vilka fordon. På privat mark högst 24 timmar i följd vardagar om inget annat anges." },
+    meaning: "Parkering är tillåten. Tilläggstavlor anger tider, avgift, tidsgräns och för vilka fordon. Högst 24 timmar i följd på vardagar (gäller även allmän väg) om inget annat anges." },
   { code: "E20", name: "Områdesmärke (zon)", handling: "villkor", ai: "zone true",
     meaning: "Skylten i rektangeln gäller i hela området tills märket Slut på område." },
   { code: "E21", name: "Slut på område", handling: "info", ai: 'type "zon_slut"',
@@ -91,7 +91,7 @@ export const CATALOG: CatalogEntry[] = [
   { code: "T8-undantag", name: "Gäller ej / utom", handling: "villkor", ai: "vehicles_except true",
     meaning: "Fordonen på tavlan är undantagna från skylten." },
   { code: "T11", name: "Utsträckning (pil)", handling: "villkor", ai: 'arrow "borjar"/"fortsatter"/"slutar"',
-    meaning: "Pilen visar var regleringen börjar, fortsätter eller slutar. Slutar den vid stolpen gäller den bara fram till skylten." },
+    meaning: "Dubbelpil: gäller åt båda hållen. Pil nedåt: slutar vid stolpen. Pil åt ett håll: gäller bara åt det hållet. Enkelpil och slutpil ger gult svar eftersom bilden inte visar var du står." },
   { code: "T16", name: "Avgift", handling: "villkor", ai: "fee true",
     meaning: "Avgift ska betalas när skylten gäller." },
   { code: "T17", name: "P-skiva", handling: "villkor", ai: "disc true",
@@ -100,8 +100,8 @@ export const CATALOG: CatalogEntry[] = [
     meaning: "Högsta tillåtna parkeringstid, t.ex. 2 tim." },
   { code: "T19", name: "Boende", handling: "info", ai: "boende_area",
     meaning: "Boende med tillstånd för området får parkera på särskilda villkor. Andra följer skylten." },
-  { code: "T20", name: "Parkeringsbiljett", handling: "villkor", ai: "fee true",
-    meaning: "Biljett ska lösas. Behandlas som avgift." },
+  { code: "T20", name: "Parkeringsbiljett", handling: "villkor", ai: 'text_kind "biljett"',
+    meaning: "Parkeringen är avgiftsfri, men en parkeringsbiljett ska användas. Visas som not, inte som avgift." },
   { code: "T21", name: "Uppställningssätt", handling: "info", ai: 'type "tillaggstavla" utan villkor',
     meaning: "Hur fordonet ska ställas (vinkel, längs kanten). Ändrar inte om man får stå." },
   { code: "T22", name: "Text", handling: "villkor", ai: 'text_kind "utanfor_markerad_plats"/"servicetid"/"annan"',

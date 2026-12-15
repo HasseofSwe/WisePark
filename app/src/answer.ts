@@ -65,8 +65,9 @@ export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.n
     : typeof u === "object" && u.general ? ` ${t("ans.general")}`
     : typeof u === "object" && u.what ? ` ${t("ans.unclearWhat", { what: u.what })}`
     : ` ${t("ans.unclear")}`;
+  const law = !u ? ` ${t("ans.law")}` : "";
   const showCleaning = cleaning && cleaning.minutesUntil !== a.minutesUntilDeadline;
-  const sub = (opts.extra ? `${opts.extra} ` : "") + price + (showCleaning ? ` ${t("ans.cleaning", { time: at(cleaning.minutesUntil) })}` : "") + caveat;
+  const sub = (opts.extra ? `${opts.extra} ` : "") + price + (showCleaning ? ` ${t("ans.cleaning", { time: at(cleaning.minutesUntil) })}` : "") + caveat + law;
   const soon = a.minutesUntilDeadline !== null && a.minutesUntilDeadline < 60;
   const big = a.minutesUntilDeadline !== null ? t("ans.until", { time: at(a.minutesUntilDeadline) })
     : a.paidNow ? (paidUntil != null ? t("ans.feeUntilBig", { time: at(paidUntil) }) : t("ans.noLimit"))
