@@ -46,7 +46,7 @@ vehicles (T7, T8, T24): fordonssymboler eller ord på tavlan: "lastbil", "buss",
 vehicles_except: true om tavlan säger "Gäller ej" eller "utom" före fordonen.
 
 max_minutes (T18): tidsgräns på tavlan: "30 min" = 30, "2 tim" = 120, "24 tim" = 1440. Annars null.
-fee (T16, T20): true om "Avgift" eller "Biljett" står på tavlan.
+fee (T16): true om "Avgift" står på tavlan. Tavlan "Biljett" (T20) är gratis: sätt fee false och text_kind "biljett".
 price_per_hour: bara om ett pris i kr/tim är tryckt. "Taxa 3" är inget pris: null.
 disc (T17): true om tavlan visar P-skiva (symbol eller text). Annars false.
 
@@ -64,12 +64,13 @@ text_kind (T22, text på tavlan):
 - "servicetid": "Städning", "Gatusopning", "Servicetid".
 - "tillstand": texten "Tillstånd erfordras" (eller liknande, t.ex. "Tillstånd krävs").
 - "besokande": texten "Endast besökande ..." (t.ex. "Endast besökande Skrytetorp"). Skriv hela texten i text.
+- "biljett" (T20): tavlan "Biljett" eller "Parkeringsbiljett": gratis, men biljett ska användas.
 - "totalvikt" (T5): tavla med totalvikt, t.ex. "Totalvikt över 3,5 t" eller "3,5 t". Skriv hela texten i text.
 - "straeckans_langd" (T1, T2): tavla med sträcka eller avstånd, t.ex. "50 m" eller pilar med mått. Skriv hela texten i text.
 - "annan": någon annan text som kan ändra vem som får stå där eller när (t.ex. "Gäller ej boende", "Avgiftsfritt med …").
 - "none": ingen sådan text. Tider, fordon, avgift, tidsgräns, Boende, Taxa, Klass och betalinfo räknas INTE som text_kind.
 
-arrow (T11, T12): en pil på tavlan: "borjar" (regleringen börjar här), "fortsatter" (pil åt båda hållen eller fortsätter), "slutar" (pil som visar att regleringen slutar vid stolpen). Ingen pil: "none".
+arrow (T11, T12): en pil på tavlan: "borjar" (pil åt ETT håll: åt vänster, höger eller längs vägen; skylten gäller då bara åt det hållet), "fortsatter" (dubbelpil, åt båda hållen), "slutar" (pil som visar att regleringen slutar vid stolpen). Ingen pil: "none".
 
 En tavla om uppställningssätt (T21, t.ex. "Vinkelparkering") skrivs som "tillaggstavla" utan villkor.
 

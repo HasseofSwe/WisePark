@@ -397,10 +397,10 @@ export const CASES: BankCase[] = [
   },
   {
     id: "30-biljett",
-    title: "P Biljett 8–18 (behandlas som avgift)",
+    title: "P Biljett 8–18 (gratis, men biljett ska användas)",
     covers: ["T20"],
-    transcription: sign(P, plate({ fee: true, times: [t("08:00", "18:00")], text: "Biljett 8–18" })),
-    checks: [{ at: "2026-12-08 10:00", allowed: true, paid: true, paidUntil: 480 }],
+    transcription: sign(P, plate({ text_kind: "biljett", times: [t("08:00", "18:00")], text: "Biljett 8–18" })),
+    checks: [{ at: "2026-12-08 10:00", allowed: true, paid: false }],
   },
   {
     id: "31-uppstallning",
@@ -468,6 +468,9 @@ export const CASES: BankCase[] = [
     checks: [{ at: "2026-12-08 10:00", user: CAR, allowed: true }] },
   { id: "V4-slut-ensam", title: "Bara C43 slut på vändplats", covers: ["C43"], retake: true, transcription: sign(plate({ type: "slut_plats", text: "Slut vändplats" })), checks: [] },
   { id: "V5-irrelevant-tavla", title: "P med irrelevant tavla (T9 nedsatt syn)", covers: ["T-OVRIGA"], transcription: sign(P, plate({ type: "annat", text: "Nedsatt syn" })),
+    checks: [{ at: "2026-12-08 10:00", user: CAR, allowed: true }] },
+  { id: "M10-enkelpil", title: "P med pil åt ett håll", covers: ["T11"], missing: /ett håll|åt det håll/i, transcription: sign(P, plate({ arrow: "borjar", fee: true, text: "Avgift →" })), checks: [] },
+  { id: "V6-dubbelpil", title: "P med dubbelpil: gäller åt båda hållen", covers: ["T11"], transcription: sign(P, plate({ arrow: "fortsatter", text: "↔" })),
     checks: [{ at: "2026-12-08 10:00", user: CAR, allowed: true }] },
   // ---- must ask for a new photo, never answer
   { id: "R1-oläsbar", title: "AI: inte läsbar", retake: true, transcription: { readable: false, problem: "Bilden är suddig.", complete: false, plates: [] }, checks: [] },

@@ -82,8 +82,8 @@ export const PLATE_VEHICLES: PlateVehicle[] = ["personbil", "lastbil", "buss", "
  * T22 text plates the catalogue knows. "annan" = a text that can change the answer but is
  * not in the catalogue: the engine then says exactly that, it never guesses.
  */
-export type TextKind = "none" | "utanfor_markerad_plats" | "servicetid" | "tillstand" | "besokande" | "totalvikt" | "straeckans_langd" | "annan";
-export const TEXT_KINDS: TextKind[] = ["none", "utanfor_markerad_plats", "servicetid", "tillstand", "besokande", "totalvikt", "straeckans_langd", "annan"];
+export type TextKind = "none" | "utanfor_markerad_plats" | "servicetid" | "tillstand" | "besokande" | "biljett" | "totalvikt" | "straeckans_langd" | "annan";
+export const TEXT_KINDS: TextKind[] = ["none", "utanfor_markerad_plats", "servicetid", "tillstand", "besokande", "biljett", "totalvikt", "straeckans_langd", "annan"];
 
 /** T11/T12 arrows. "slutar": the regulation ends at this post. */
 export type Arrow = "none" | "borjar" | "fortsatter" | "slutar";
@@ -417,6 +417,15 @@ function missingInfo(groups: PlateGroup[], today: CalDate): EngineResult["missin
         detail: "Skylten visar en plats som bara får användas för ett visst ändamål, men vilket står inte på bilden. Fota tavlan under skylten.",
       };
     }
+    // T11: a single arrow means the sign applies only in the arrow's direction; the photo does not show
+    // which side of the post you stand on.
+    const oneWay = g.plates.find((p) => p.arrow === "borjar");
+    if (oneWay) {
+      return {
+        title: "Gäller bara åt ett håll",
+        detail: `Pilen på "${oneWay.text.trim() || "tavlan"}" visar att skylten bara gäller åt det håll pilen pekar. Vi ser inte om du står före eller efter skylten. Titta åt vilket håll pilen pekar och stå på den sidan.`,
+      };
+    }
     if (g.plates.some((p) => p.arrow === "slutar")) {
       return {
         title: "Står du före eller efter skylten?",
@@ -523,6 +532,11 @@ export function evaluateSign(tr: SignTranscription, today: CalDate, user: SignUs
         if (reservingPlates.includes(p) && !qualified) continue;
         if (p.vehicles_except) continue;
         const times = p.times.length ? p.times : groupTimes;
+        if (textKind(p) === "biljett") {
+          // T20: free of charge, but a ticket must be used (Transportstyrelsen).
+          notes.push("Parkeringsbiljett krävs (gratis)");
+          explain.push(`Parkeringsbiljett krävs ${whenOr(times)}${periodSv(period)}, men det kostar inget.`);
+        }
         if (p.fee) {
           for (const w of windows(times, week, period)) rules.push({ kind: "paid", zoneCode: "Avgift", pricePerHourSek: p.price_per_hour ?? fallbackPrice ?? 0, window: w });
           explain.push(`Avgift ${whenOr(times)}${periodSv(period)}.`);
