@@ -61,7 +61,9 @@ boende_area (T19): "Boende Kungsholmen" ger "Kungsholmen". Annars null.
 text_kind (T22, text på tavlan):
 - "utanfor_markerad_plats": texten "Utanför markerad plats" (eller "markerade platser").
 - "servicetid": "Städning", "Gatusopning", "Servicetid".
-- "annan": någon annan text som kan ändra vem som får stå där eller när (t.ex. "Endast besökande", "Gäller ej boende", "Avgiftsfritt med …").
+- "tillstand": texten "Tillstånd erfordras" (eller liknande, t.ex. "Tillstånd krävs").
+- "besokande": texten "Endast besökande ..." (t.ex. "Endast besökande Skrytetorp"). Skriv hela texten i text.
+- "annan": någon annan text som kan ändra vem som får stå där eller när (t.ex. "Gäller ej boende", "Avgiftsfritt med …").
 - "none": ingen sådan text. Tider, fordon, avgift, tidsgräns, Boende, Taxa, Klass och betalinfo räknas INTE som text_kind.
 
 arrow (T11, T12): en pil på tavlan: "borjar" (regleringen börjar här), "fortsatter" (pil åt båda hållen eller fortsätter), "slutar" (pil som visar att regleringen slutar vid stolpen). Ingen pil: "none".
