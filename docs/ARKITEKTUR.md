@@ -81,3 +81,5 @@ Läget, roadmap, beslutsloggen, risker och länkar finns i Claude-dokumentet.
 
 ## Beslut 2026-12-11: radikalt förenklad v1
 Bara 1) var bilen står (Jag har parkerat, karta, hitta bilen) och 2) skyltfoto med svar. Allt annat borttaget ur UI och död kod (PR #42, v0.10.0); återbyggs först när användare ber om det. Kvar: en enkel "flytta bilen"-påminnelse efter "Bevaka och påminn mig". Ingen bakgrundsplats/"Always"-behörighet och ingen AR i v1.
+
+**2026-12-15 (PR #50):** v1 omfattar även, på Hassans önskemål: Betala i din egen parkeringsapp (EasyPark/Parkster/Mobill/ePARK, väljs en gång, öppnar appen eller butiken, ingen inloggning åt användaren, deep links overifierade), påminnelsen "Har du startat parkeringen?" (4 min efter start på avgiftsplats) och "Glöm inte stoppa parkeringen" (foreground-GPS, bara medan appen är öppen, ingen bakgrundsplats). Test: `app/e2e/pay.js` + klicktestets avgiftslägen. Ej provat på riktig telefon.
