@@ -55,7 +55,13 @@ export type MainSign =
   /** E21 slut på område (zon) */
   | "zon_slut"
   /** C45 / E30 särskilda bestämmelser (a sign with an inset of its own conditions) */
-  | "sarskilda_villkor";
+  | "sarskilda_villkor"
+  /** C42 vändplats: parking forbidden (stopping too if C39 is inset) */
+  | "vandplats"
+  /** E27 nöduppställningsplats: only for breakdowns, others may not park */
+  | "noduppstallning"
+  /** C41 slut på ändamålsplats / C43 slut på vändplats: ends a regulation, no rule of its own */
+  | "slut_plats";
 
 export type PlateType = MainSign
   /** additional plate (tilläggstavla) under a main sign */
@@ -65,7 +71,7 @@ export type PlateType = MainSign
   /** anything else on the post (street name, other road signs) */
   | "annat";
 
-export const MAIN_SIGNS: MainSign[] = ["parkering", "parkeringsforbud", "stoppforbud", "forbud_udda_datum", "forbud_jamna_datum", "datumparkering", "andamalsplats", "busshallplats", "taxi", "zon_slut", "sarskilda_villkor"];
+export const MAIN_SIGNS: MainSign[] = ["parkering", "parkeringsforbud", "stoppforbud", "forbud_udda_datum", "forbud_jamna_datum", "datumparkering", "andamalsplats", "busshallplats", "taxi", "zon_slut", "sarskilda_villkor", "vandplats", "noduppstallning", "slut_plats"];
 export const PLATE_TYPES: PlateType[] = [...MAIN_SIGNS, "tillaggstavla", "betalinfo", "annat"];
 
 /** Vehicle and user symbols/words. "okand" = a symbol is there but cannot be identified. */
@@ -76,8 +82,8 @@ export const PLATE_VEHICLES: PlateVehicle[] = ["personbil", "lastbil", "buss", "
  * T22 text plates the catalogue knows. "annan" = a text that can change the answer but is
  * not in the catalogue: the engine then says exactly that, it never guesses.
  */
-export type TextKind = "none" | "utanfor_markerad_plats" | "servicetid" | "annan";
-export const TEXT_KINDS: TextKind[] = ["none", "utanfor_markerad_plats", "servicetid", "annan"];
+export type TextKind = "none" | "utanfor_markerad_plats" | "servicetid" | "tillstand" | "besokande" | "biljett" | "totalvikt" | "straeckans_langd" | "annan";
+export const TEXT_KINDS: TextKind[] = ["none", "utanfor_markerad_plats", "servicetid", "tillstand", "besokande", "biljett", "totalvikt", "straeckans_langd", "annan"];
 
 /** T11/T12 arrows. "slutar": the regulation ends at this post. */
 export type Arrow = "none" | "borjar" | "fortsatter" | "slutar";
@@ -356,6 +362,35 @@ const periodSv = (p: Period) => (p.from && p.to ? ` (${p.from.replace("-", "/")}
 /** What to tell the driver when one thing we need is not on the photo or not in the catalogue. Null: nothing missing. */
 function missingInfo(groups: PlateGroup[], today: CalDate): EngineResult["missing"] | null {
   for (const g of groups) {
+    const permit = g.plates.some((p) => textKind(p) === "tillstand");
+    const visitors = g.plates.find((p) => textKind(p) === "besokande");
+    if ((permit || visitors) && g.main !== "parkeringsforbud" && g.main !== "stoppforbud") {
+      const who = visitors ? ` Endast besökande: ${visitors.text.trim() || "platsägarens besökare"}.` : "";
+      const conds = g.plates
+        .filter((p) => textKind(p) !== "besokande" && (p.disc || p.max_minutes || p.times.length || p.fee || /övrig tid/i.test(p.text)))
+        .map((p) => p.text.trim())
+        .filter(Boolean);
+      return {
+        title: "Kräver tillstånd",
+        detail: `Platsen kräver tillstånd.${who} Parkera bara om du har tillstånd från platsägaren.${conds.length ? ` Villkor om du har tillstånd: ${conds.join("; ")}.` : ""}`,
+      };
+    }
+    // T5 Totalvikt: the plate limits the sign to vehicles over a weight. We do not know the car's weight.
+    const weight = g.plates.find((p) => textKind(p) === "totalvikt");
+    if (weight) {
+      return {
+        title: "Gäller bara tyngre fordon",
+        detail: `Tavlan "${weight.text.trim() || "Totalvikt"}" begränsar skylten till fordon över en viss totalvikt. Vi vet inte vad din bil väger, så vi kan inte svara. Väger din bil mer än tavlan anger gäller skylten dig.`,
+      };
+    }
+    // T1/T2 Vägsträckas längd / Avstånd: the sign only covers a stretch, which the photo cannot show.
+    const stretch = g.plates.find((p) => textKind(p) === "straeckans_langd");
+    if (stretch) {
+      return {
+        title: "Gäller bara en viss sträcka",
+        detail: `Tavlan "${stretch.text.trim() || "sträcka"}" visar att skylten bara gäller en viss sträcka eller ett visst avstånd från stolpen. Vi ser inte om du står inom den. Mät avståndet eller titta efter nästa skylt.`,
+      };
+    }
     const unknown = g.plates.find((p) => textKind(p) === "annan");
     if (unknown) {
       return {
@@ -380,6 +415,15 @@ function missingInfo(groups: PlateGroup[], today: CalDate): EngineResult["missin
       return {
         title: "Plats för ett visst ändamål",
         detail: "Skylten visar en plats som bara får användas för ett visst ändamål, men vilket står inte på bilden. Fota tavlan under skylten.",
+      };
+    }
+    // T11: a single arrow means the sign applies only in the arrow's direction; the photo does not show
+    // which side of the post you stand on.
+    const oneWay = g.plates.find((p) => p.arrow === "borjar");
+    if (oneWay) {
+      return {
+        title: "Gäller bara åt ett håll",
+        detail: `Pilen på "${oneWay.text.trim() || "tavlan"}" visar att skylten bara gäller åt det håll pilen pekar. Vi ser inte om du står före eller efter skylten. Titta åt vilket håll pilen pekar och stå på den sidan.`,
       };
     }
     if (g.plates.some((p) => p.arrow === "slutar")) {
@@ -410,7 +454,7 @@ export function evaluateSign(tr: SignTranscription, today: CalDate, user: SignUs
   const groups = groupPlates(tr.plates);
   if (groups === "orphan") return retake(RETAKE.partial);
   if (!tr.complete) return retake(RETAKE.partial);
-  if (!groups.some((g) => g.main !== "zon_slut")) return retake(RETAKE.noRule);
+  if (!groups.some((g) => g.main !== "zon_slut" && g.main !== "slut_plats")) return retake(RETAKE.noRule);
 
   // Catalogue: a plate we cannot interpret, or a fact the photo cannot show.
   const missing = missingInfo(groups, today);
@@ -426,6 +470,10 @@ export function evaluateSign(tr: SignTranscription, today: CalDate, user: SignUs
   for (const g of groups) {
     if (g.main === "zon_slut") {
       explain.push("Slut på zon: zonens regler gäller inte efter skylten.");
+      continue;
+    }
+    if (g.main === "slut_plats") {
+      explain.push("Slut på ändamålsplats eller vändplats: platsens regler gäller inte efter skylten.");
       continue;
     }
     for (const p of g.plates) if (p.boende_area) notes.push(`Boende ${p.boende_area.replace(/^boende\s*/i, "")}`.trim());
@@ -484,6 +532,11 @@ export function evaluateSign(tr: SignTranscription, today: CalDate, user: SignUs
         if (reservingPlates.includes(p) && !qualified) continue;
         if (p.vehicles_except) continue;
         const times = p.times.length ? p.times : groupTimes;
+        if (textKind(p) === "biljett") {
+          // T20: free of charge, but a ticket must be used (Transportstyrelsen).
+          notes.push("Parkeringsbiljett krävs (gratis)");
+          explain.push(`Parkeringsbiljett krävs ${whenOr(times)}${periodSv(period)}, men det kostar inget.`);
+        }
         if (p.fee) {
           for (const w of windows(times, week, period)) rules.push({ kind: "paid", zoneCode: "Avgift", pricePerHourSek: p.price_per_hour ?? fallbackPrice ?? 0, window: w });
           explain.push(`Avgift ${whenOr(times)}${periodSv(period)}.`);
@@ -520,7 +573,9 @@ export function evaluateSign(tr: SignTranscription, today: CalDate, user: SignUs
     const service = isService(g);
     const parity = g.main === "forbud_udda_datum" ? 1 : g.main === "forbud_jamna_datum" ? 0 : null;
     const onlyDates = parity === null ? undefined : (d: Day) => d.date.d % 2 === parity;
-    const label = parity === 1 ? "Parkeringsförbud udda datum" : parity === 0 ? "Parkeringsförbud jämna datum" : stop ? "Stoppförbud" : service ? "Städning" : "Parkeringsförbud";
+    const label = g.main === "vandplats" ? "Vändplats, parkering förbjuden"
+      : g.main === "noduppstallning" ? "Nöduppställningsplats, bara vid haveri"
+      : parity === 1 ? "Parkeringsförbud udda datum" : parity === 0 ? "Parkeringsförbud jämna datum" : stop ? "Stoppförbud" : service ? "Städning" : "Parkeringsförbud";
     const when = whenSv(ownTimes);
     for (const w of windows(ownTimes, week, period, onlyDates))
       rules.push({ kind: service ? "service_day" : "no_parking", note: when ? `${label} ${when}` : label, window: w });
