@@ -158,6 +158,8 @@ export function Account({ ctl }: { ctl: Ctl }) {
       {note && <Text style={[T.body, { color: C.red, marginBottom: 10 }]}>{note}</Text>}
       {okNote && <Text style={[T.body, { color: C.green, marginBottom: 10 }]}>{okNote}</Text>}
 
+      {(st.email || !BACKEND) && (
+        <>
       <Card>
         <Text style={T.h3}>{t("account.cars")}</Text>
         {st.cars.map((c, i) => (
@@ -207,14 +209,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
       </Card>
 
       <Card>
-        <Row first onPress={() => ctl.go("operator")}>
-          <View style={{ flex: 1 }}>
-            <Text style={T.b}>{t("account.operator")}</Text>
-            <Text style={T.mut}>{ctl.operator?.name ?? t("account.operatorNone")}</Text>
-          </View>
-          <Text style={T.mut}>›</Text>
-        </Row>
-        <Row onPress={() => ctl.showTab("about")}>
+        <Row first onPress={() => ctl.showTab("about")}>
           <View style={{ flex: 1 }}>
             <Text style={T.b}>{t("about.title")}</Text>
             <Text style={T.mut}>{t("about.rowSub")}</Text>
@@ -238,6 +233,8 @@ export function Account({ ctl }: { ctl: Ctl }) {
         </Card>
       ) : (
         <Text style={{ color: C.red, fontWeight: "700", textAlign: "center", marginTop: 6 }} onPress={() => setConfirmDelete(true)}>{st.email ? t("account.delete") : t("account.deleteData")}</Text>
+      )}
+        </>
       )}
     </Screen>
   );

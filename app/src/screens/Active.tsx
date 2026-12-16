@@ -4,6 +4,8 @@ import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, LinkBtn, Screen, T, TopBar } from "../ui/kit";
 import { NotifOffCard } from "../ui/Permission";
+import { DriveCard } from "../ui/DriveCard";
+import { PayApp } from "../ui/PayApp";
 import { openDirections } from "../about";
 
 /** Ongoing parking: where the car is, "flytta senast", find the car, one button to end. */
@@ -13,8 +15,6 @@ export function Active({ ctl }: { ctl: Ctl }) {
   const top = <TopBar title={t("tabs.parking")} />;
   const home = () => ctl.showTab("home");
   const end = async () => { await ctl.stop(); home(); };
-  const op = ctl.operator;
-  const stopInApp = async () => { await ctl.openOperator(a?.zoneCode ?? null); await end(); };
 
   if (!a)
     return (
@@ -24,6 +24,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
           <Text style={T.mut}>{t("active.noneSub")}</Text>
           <LinkBtn label={t("active.toMap")} onPress={home} />
         </Card>
+        <DriveCard ctl={ctl} />
       </Screen>
     );
 
@@ -46,18 +47,11 @@ export function Active({ ctl }: { ctl: Ctl }) {
           </Text>
         )}
       </Card>
-      {a.departed && (
-        <Card>
-          <AnswerBox tone="no" label={t("active.departedTitle")} big={a.street} sub={t("active.departedBody", { street: a.street })} />
-          <Btn label={t("active.stillHere")} variant="grey" onPress={ctl.stillParked} />
-        </Card>
-      )}
+      <DriveCard ctl={ctl} />
       <NotifOffCard />
-      <Btn label={t("active.findCar")} variant={a.feeZone ? "outline" : "yellow"} onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
-      {a.feeZone && (
-        <Btn label={op ? t("end.openStop", { app: op.name }) : t("zone.payPick")} variant="yellow" onPress={op ? stopInApp : () => ctl.go("operator")} disabled={ctl.busy} />
-      )}
-      <Btn label={a.feeZone ? t("end.onlyHere") : t("active.end")} variant="grey" onPress={end} disabled={ctl.busy} />
+      <Btn label={t("active.findCar")} variant="yellow" onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
+      <PayApp ctl={ctl} zoneCode={a.zoneCode} />
+      <Btn label={t("active.end")} variant="grey" onPress={end} disabled={ctl.busy} />
     </Screen>
   );
 }

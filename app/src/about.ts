@@ -10,7 +10,10 @@ export function appVersion(): string {
   const cfg = Constants.expoConfig;
   const v = cfg?.version ?? "";
   const code = Platform.OS === "android" ? cfg?.android?.versionCode : undefined;
-  return code ? `${v} (${code})` : v;
+  // The build's commit (set by the GitHub APK workflow), so it is easy to see which build is installed.
+  const sha = (process.env.EXPO_PUBLIC_BUILD_SHA ?? "").slice(0, 7);
+  const base = code ? `${v} (${code})` : v;
+  return sha ? `${base} · ${sha}` : base;
 }
 
 export type FeedbackKind = "idea" | "bug" | "wrong_answer" | "other";

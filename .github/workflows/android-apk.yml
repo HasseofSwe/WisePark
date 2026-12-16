@@ -12,6 +12,7 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: https://mmeoqqcbhtilpopodttz.supabase.co
       EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_z-jTzrgxh8MitcBKie8eBg_Q2o2pZBc
       EXPO_PUBLIC_TEST_TOOLS: "1"
+      EXPO_PUBLIC_BUILD_SHA: ${{ github.sha }}
       EXPO_NO_TELEMETRY: "1"
       CI: "1"
     steps:
@@ -30,8 +31,49 @@ jobs:
         working-directory: app
       - run: ./gradlew assembleRelease --no-daemon
         working-directory: app/android
+      # Bevis att just den här APK:n har rätt kartkälla (och inte den gamla): läs strängarna i paketet.
+      - name: Kontrollera kartkälla i APK
+        run: |
+          mkdir -p /tmp/apkx && cd /tmp/apkx && unzip -oq "$GITHUB_WORKSPACE"/app/android/app/build/outputs/apk/release/*.apk
+          echo "OpenStreetMap-länkar i paketet:"; grep -rao "tile.openstreetmap.org[^\"]\{0,20\}" . | sort -u | head -3
+          if grep -rqa "cartocdn" .; then echo "FEL: APK:n innehåller fortfarande CARTO"; exit 1; fi
+          grep -rao "EXPO_PUBLIC_BUILD_SHA\|${GITHUB_SHA:0:7}" . | sort -u | head -3 || true
       - uses: actions/upload-artifact@v4
         with:
           name: wisepark-apk
           path: app/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+  emulator:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wisepark-apk
+          path: /tmp/apk
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: sudo apt-get install -y tesseract-ocr python3-pil > /dev/null
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: python3 .github/scripts/emulator_check.py /tmp/apk/app-release.apk /tmp/emu
+      - name: Läs texten på kartan i emulatorn
+        if: always()
+        run: |
+          ls /tmp/emu || true
+          tesseract /tmp/emu/2-karta.png /tmp/emu/ocr > /dev/null 2>&1 || true
+          cat /tmp/emu/ocr.txt || true
+          if grep -iE "api key|key required|access token|not authori|forbidden|access denied|blocked|tile usage|invalid" /tmp/emu/ocr.txt; then echo "FEL: kartan i APK:n visar ett felmeddelande"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-skarmbilder
+          path: /tmp/emu

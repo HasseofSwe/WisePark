@@ -1,19 +1,12 @@
 import type { CheckResult } from "./api";
-import type { Operator } from "../../packages/core/src/index.ts";
 import type { AppState } from "./store";
 
 export type Fix = { lat: number; lng: number; accuracy: number };
-export type Overlay = "zone" | "operator" | null;
+export type Overlay = "zone" | "car" | null;
 
 /** What screens can read and do. Implemented in App.tsx. */
 export interface Ctl {
   st: AppState;
-  operator: Operator | null;
-  /** Opens the user's parking app (or the picker if none is chosen). */
-  openOperator: (zone: string | null) => Promise<void>;
-  pickOperator: (op: Operator) => void;
-  /** "Jag står kvar" after a departure notice. */
-  stillParked: () => void;
   busy: boolean;
   error: string | null;
   message: string | null;
@@ -45,7 +38,7 @@ export interface Ctl {
   locateHere: (ask: boolean) => Promise<void>;
   iParked: () => Promise<void>;
   /** Start the parking (after the answer is shown). */
-  confirm: (openOperator?: boolean) => Promise<void>;
+  confirm: () => Promise<void>;
   /** Use a place picked on the map instead of GPS. */
   setManualPlace: (lat: number, lng: number) => Promise<void>;
   manualPlace: boolean;

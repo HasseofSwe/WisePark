@@ -1,3 +1,4 @@
+import { PayApp } from "../ui/PayApp";
 import { ActivityIndicator, Text, View } from "react-native";
 import { answerFor, permitNote, whenText } from "../answer";
 import { userProfile } from "../store";
@@ -65,19 +66,11 @@ export function Zone({ ctl }: { ctl: Ctl }) {
         {a.allowedNow && a.minutesUntilDeadline !== null && (
           <Text style={[T.small, { marginTop: 8 }]}>{t("active.remindAt", { time: whenText(lang, t, Date.now() + Math.max(0, a.minutesUntilDeadline - ctl.st.notif.soonMinutes) * 60_000, Date.now()) })}</Text>
         )}
-        {a.allowedNow && a.paidNow ? (
-          <>
-            {ctl.operator
-              ? <Btn label={t("zone.pay", { app: ctl.operator.name, zone: a.zoneCode ?? "" })} variant="yellow" onPress={() => ctl.confirm(true)} disabled={ctl.busy} />
-              : <Btn label={t("zone.payPick")} variant="yellow" onPress={() => ctl.go("operator")} disabled={ctl.busy} />}
-            <Text style={[T.small, { marginTop: 6, textAlign: "center" }]}>{t("zone.payHint", { app: ctl.operator?.name ?? t("zone.yourApp") })}</Text>
-            <LinkBtn label={t("zone.watch")} onPress={() => ctl.confirm(false)} />
-            {ctl.operator && <LinkBtn label={`${t("zone.changeApp")} (${ctl.operator.name})`} color={C.mut} onPress={() => ctl.go("operator")} />}
-          </>
-        ) : a.allowedNow
-          ? <Btn label={t("zone.watch")} variant="yellow" onPress={() => ctl.confirm(false)} disabled={ctl.busy} />
+        {a.allowedNow
+          ? <Btn label={t("zone.watch")} variant="yellow" onPress={ctl.confirm} disabled={ctl.busy} />
           : <LinkBtn label={t("active.toMap")} onPress={back} />}
         <LinkBtn label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
+        {a.allowedNow && <PayApp ctl={ctl} zoneCode={a.zoneCode} />}
       </Card>
       <Text style={[T.small, { textAlign: "center" }]}>{pc.check.source === "ltf" ? `${t("zone.sourceLtf")} ` : ""}{t("common.checkSigns")}</Text>
     </Screen>

@@ -107,8 +107,6 @@ export interface ActiveParking {
   operatorId?: string | null;
   accuracy?: number;
   paidRules?: Rule[];
-  /** Paid zone when parking started: start/stop reminders apply. */
-  feeZone?: boolean;
   /** Residents' permit applies: no fee. */
   noFee?: boolean;
 }

@@ -1,48 +1,28 @@
 import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import * as Location from "expo-location";
 import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
+import { driveWatchAvailable, enableDriveWatch } from "../drive-watch";
 import { ensureNotificationPermission } from "../reminders";
 import { Logo } from "../ui/Logo";
 import { Badge, Btn, C, Card, Screen, Segmented, T, isDark } from "../ui/kit";
-import { VehicleForm } from "../ui/VehicleForm";
 import { Swipe, SwipeCard } from "../ui/Swipe";
-import type { VehicleInfo } from "../store";
-import { PLACEHOLDER, s as inputStyle } from "./styles";
 
 export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
   const { t, lang, setLang } = useT();
   const [step, setStep] = useState(0);
-  const [plate, setPlate] = useState("");
-  const [err, setErr] = useState<string | null>(null);
-  const [veh, setVeh] = useState<VehicleInfo>({ vehicle: "personbil", prh: false, boende: null });
 
   const dots = (
     <View style={{ flexDirection: "row", gap: 6, justifyContent: "center", marginBottom: 14 }}>
-      {[0, 1, 2, 3].map((i) => (
+      {[0, 1].map((i) => (
         <View key={i} style={{ width: i === step ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i === step ? C.blue : C.toggleOff }} />
       ))}
     </View>
   );
 
-  const savePlate = () => {
-    const p = plate.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (!/^[A-Z0-9]{2,7}$/.test(p)) return setErr(t("err.plate"));
-    setErr(null);
-    ctl.update({ cars: ctl.st.cars.some((c) => c.plate === p) ? ctl.st.cars : [...ctl.st.cars, { plate: p }], selectedPlate: p });
-    setStep(2);
-  };
-  const saveVehicle = () => {
-    const info = { ...veh, boende: veh.boende || null };
-    const st = ctl.st;
-    ctl.update({ vehicleDefault: info, cars: st.cars.map((c) => (c.plate === st.selectedPlate ? { ...c, ...info } : c)) });
-    setStep(3);
-  };
-  // Swiping left = same as "Nästa" (the plate is checked); right = back.
-  // The last step needs a tap, because it asks for permissions.
-  const next = [() => setStep(1), savePlate, saveVehicle, undefined][step];
-  const back = step > 0 ? () => { setErr(null); setStep(step - 1); } : undefined;
+  const next = [() => setStep(1), undefined][step];
+  const back = step > 0 ? () => setStep(step - 1) : undefined;
 
   return (
     <Swipe onNext={next} onBack={back}>
@@ -75,44 +55,6 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
         </Screen>
       );
 
-    if (step === 1)
-      return (
-        <Screen>
-          <SwipeCard>
-            <Text style={[T.big, { marginTop: 40 }]}>{t("onb.carTitle")}</Text>
-            <Text style={[T.mut, { marginTop: 6, marginBottom: 16 }]}>{t("onb.carSub")}</Text>
-            <Text style={[T.small, { fontWeight: "700", marginBottom: 6 }]}>{t("account.plateLabel")}</Text>
-            <TextInput
-              accessibilityLabel={t("account.plateLabel")}
-              style={[inputStyle.input, { fontSize: 24, letterSpacing: 3, textAlign: "center", fontWeight: "800" }]}
-              placeholderTextColor={PLACEHOLDER} placeholder="ABC 123"
-              autoCapitalize="characters"
-              autoFocus
-              value={plate.toUpperCase()}
-              onChangeText={setPlate}
-            />
-            {err && <Text style={[T.body, { color: C.red, marginTop: 8 }]}>{err}</Text>}
-            <View style={{ height: 14 }} />
-          </SwipeCard>
-          {dots}
-          <Btn label={t("onb.next")} onPress={savePlate} />
-        </Screen>
-      );
-
-    if (step === 2)
-      return (
-        <Screen>
-          <SwipeCard>
-            <Text style={[T.big, { marginTop: 40 }]}>{t("veh.title")}</Text>
-            <Text style={[T.mut, { marginTop: 6, marginBottom: 16 }]}>{t("veh.sub")}</Text>
-            <VehicleForm value={veh} onChange={setVeh} />
-            <View style={{ height: 14 }} />
-          </SwipeCard>
-          {dots}
-          <Btn label={t("onb.next")} onPress={saveVehicle} />
-        </Screen>
-      );
-
     return (
       <Screen>
         <SwipeCard>
@@ -126,6 +68,12 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
               <Badge text="🔔" />
               <Text style={[T.body, { flex: 1 }]}>{t("onb.permNotif")}</Text>
             </View>
+            {driveWatchAvailable() && (
+              <View style={{ flexDirection: "row", gap: 12, alignItems: "center", paddingVertical: 6 }}>
+                <Badge text="🚗" />
+                <Text style={[T.body, { flex: 1 }]}>{t("onb.permDrive")}</Text>
+              </View>
+            )}
           </Card>
         </SwipeCard>
         {dots}
@@ -135,6 +83,7 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
           onPress={async () => {
             await Location.requestForegroundPermissionsAsync().catch(() => null);
             await ensureNotificationPermission().catch(() => false);
+            if (driveWatchAvailable() && (await enableDriveWatch())) ctl.update({ detectParking: true });
             onDone();
           }}
         />

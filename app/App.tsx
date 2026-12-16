@@ -5,17 +5,15 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { FixWait, getOperator, reminderPlan, type DepartureNotice, type Operator } from "../packages/core/src/index.ts";
+import { FixWait, reminderPlan } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
+import { syncDriveWatch } from "./src/drive-watch";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
-import { openOperatorApp } from "./src/operator-link";
-import { notifyDeparture, onDepartureTapped, watchDeparture } from "./src/departure";
-import { OperatorPicker } from "./src/screens/Operator";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
 import { clearState, initialState, loadState, newId, saveState, userProfile, type AppState } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
@@ -28,6 +26,7 @@ import { Active } from "./src/screens/Active";
 import { Account } from "./src/screens/Account";
 import { Sign } from "./src/screens/Sign";
 import { Onboarding } from "./src/screens/Onboarding";
+import { CarGate } from "./src/screens/CarGate";
 import { keepPhoto } from "./src/photos";
 import { About } from "./src/screens/About";
 
@@ -248,9 +247,8 @@ export default function App() {
   const update = useCallback((patch: Partial<AppState>) => setSt((cur) => ({ ...cur, ...patch })), []);
 
   // Latest values for listeners registered once.
-  const operator = getOperator(st.operatorId);
-  const latest = useRef({ st, t, operator });
-  latest.current = { st, t, operator };
+  const latest = useRef({ st, t });
+  latest.current = { st, t };
 
   // ---- where am I (start screen) ----
   const [manual, setManual] = useState(false);
@@ -320,6 +318,10 @@ export default function App() {
   // ---- "Jag har parkerat" ----
   // First a good GPS position (shown on the map), then the city's rules for it, then the answer.
   const seekRun = useRef(0);
+  /** What to do once the car has been entered (car + plate are asked only when first needed). */
+  const afterCar = useRef<(() => void) | null>(null);
+  const iParkedRef = useRef<() => void>(() => {});
+  const parkWithCheckRef = useRef<(c: CheckResult, p?: { lat: number; lng: number }) => void>(() => {});
   const lookupRules = useCallback(async (f: Fix, run: number) => {
     setSeek({ for: "park", stage: "rules", fix: f });
     const check = await checkLocation(f.lat, f.lng, f.accuracy);
@@ -332,9 +334,8 @@ export default function App() {
     setError(null);
     setMessage(null);
     if (!latest.current.st.selectedPlate) {
-      setError(t("err.needCar"));
-      setOverlay(null);
-      setTab("account");
+      afterCar.current = () => iParkedRef.current();
+      setOverlay("car");
       return;
     }
     const run = ++seekRun.current;
@@ -380,6 +381,7 @@ export default function App() {
     setBusy(false);
     setOverlay(null);
   }, []);
+  iParkedRef.current = iParked;
   const [pickReq, setPickReq] = useState(0);
 
   /** "Jag har parkerat här" after a sign photo: park with the sign's answer at the photo's place. */
@@ -387,9 +389,8 @@ export default function App() {
     setError(null);
     setMessage(null);
     if (!latest.current.st.selectedPlate) {
-      setError(t("err.needCar"));
-      setOverlay(null);
-      setTab("account");
+      afterCar.current = () => parkWithCheckRef.current(check, place);
+      setOverlay("car");
       return;
     }
     let f = place ? { ...place, accuracy: 10 } : manualFix.current;
@@ -401,24 +402,10 @@ export default function App() {
     setParkCheck({ fix: f, check });
     setOverlay("zone");
   }, [t]);
-
-  // ---- the user's own parking app ----
-  const openOperator = useCallback(async (zone: string | null) => {
-    const op = latest.current.operator;
-    if (!op) return setOverlay("operator");
-    try {
-      await openOperatorApp(op, zone);
-    } catch {
-      setError(latest.current.t("op.openFailed", { app: op.name }));
-    }
-  }, []);
-  const pickOperator = useCallback((op: Operator) => {
-    update({ operatorId: op.id });
-    setOverlay(parkCheck ? "zone" : null);
-  }, [update, parkCheck]);
+  parkWithCheckRef.current = parkWithCheck;
 
   // ---- start watching / paying ----
-  const confirm = useCallback(async (andOpen = false) => {
+  const confirm = useCallback(async () => {
     const pc = parkCheck;
     const plate = latest.current.st.selectedPlate;
     if (!pc?.check.assessment || !plate) return;
@@ -451,16 +438,8 @@ export default function App() {
           if (id) reminderIds.push(id);
         }
       }
-      // Fee zone: ask a few minutes later "Har du startat parkeringen?" (tap opens the parking app).
-      const feeZone = a.paidNow;
-      if (feeZone && (await ensureNotificationPermission())) {
-        const op = latest.current.operator;
-        const id = await scheduleAt(now + START_CHECK_MIN * 60_000, t("rem.startTitle"), t("rem.startBody", { app: op?.name ?? t("zone.yourApp"), street }), { kind: "startcheck" });
-        if (id) reminderIds.push(id);
-      }
       update({
         active: {
-          feeZone,
           sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: now,
           deadlineAt, endAt: null,
           deadlineReason: a.deadlineReason, reminderIds,
@@ -471,13 +450,12 @@ export default function App() {
       setParkCheck(null);
       setOverlay(null);
       setTab("active");
-      if (andOpen) await openOperator(a.zoneCode);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
-  }, [parkCheck, t, lang, update, openOperator]);
+  }, [parkCheck, t, lang, update]);
 
 
   const stop = useCallback(async () => {
@@ -495,32 +473,6 @@ export default function App() {
       setBusy(false);
     }
   }, [t]);
-
-  // "Glöm inte stoppa parkeringen": while WisePark is open and a paid parking is active, notice when the user drives away.
-  const departureNotice = useCallback((street: string): DepartureNotice => {
-    const { t: tt, operator: op } = latest.current;
-    return {
-      title: tt("active.departedTitle"),
-      body: tt("active.departedBody", { street }),
-      actionLabel: op ? tt("end.openStop", { app: op.name }) : tt("zone.yourApp"),
-    };
-  }, []);
-  const watchKey = st.active ? `${st.active.sessionId}:${st.active.feeZone ? 1 : 0}:${st.active.departed ? 1 : 0}:${st.active.watchSince}` : "";
-  useEffect(() => {
-    const a = latest.current.st.active;
-    if (!a || !a.feeZone || a.departed) return;
-    let stopped = false;
-    let stop: (() => void) | null = null;
-    watchDeparture(a.parkedAt, a.watchSince, async () => {
-      const cur = latest.current.st.active;
-      const id = await notifyDeparture(departureNotice(cur?.street ?? a.street)).catch(() => null);
-      setSt((x) => (x.active ? { ...x, active: { ...x.active, departed: true, departureNoticeId: id } } : x));
-    }).then((fn) => { if (stopped) fn(); else stop = fn; });
-    return () => { stopped = true; stop?.(); };
-  }, [watchKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const stillParked = useCallback(() => {
-    setSt((x) => (x.active ? { ...x, active: { ...x.active, departed: false, departureNoticeId: null, watchSince: Date.now() } } : x));
-  }, []);
 
   // The parking in the notification bar (Android): street and until when.
   const ongoing = useMemo(() => {
@@ -542,28 +494,28 @@ export default function App() {
     else hideOngoing();
   }, [ongoingKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // "Du har klivit ur bilen / börjar åka" (Android): tell the native watcher whether a parking is active and the texts.
+  const parkingActive = !!st.active && !st.active.departed;
+  useEffect(() => {
+    if (!loaded) return;
+    syncDriveWatch({
+      on: st.detectParking,
+      parkingActive,
+      texts: { parkTitle: t("drive.parkTitle"), parkBody: t("drive.parkBody"), stopTitle: t("drive.stopTitle"), stopBody: t("drive.stopBody") },
+    });
+  }, [loaded, st.detectParking, parkingActive, t]);
+
   // Tapping the ongoing-parking notification opens the parking page.
   useEffect(() => {
     if (Platform.OS === "web") return;
     const resp = Notifications.addNotificationResponseReceivedListener((r) => {
-      const kind = r.notification.request.content.data?.kind;
-      if (kind === "ongoing") {
+      if (r.notification.request.content.data?.kind === "ongoing") {
         setOverlay(null);
         setTab(latest.current.st.active ? "active" : "home");
       }
-      if (kind === "startcheck") {
-        setOverlay(null);
-        setTab("active");
-        openOperator(latest.current.st.active?.zoneCode ?? null);
-      }
     });
-    const dep = onDepartureTapped(() => {
-      setOverlay(null);
-      setTab("active");
-      openOperator(latest.current.st.active?.zoneCode ?? null);
-    });
-    return () => { resp.remove(); dep(); };
-  }, [openOperator]);
+    return () => resp.remove();
+  }, []);
 
   // ---- places ----
   const fixNow = useCallback(async () => {
@@ -654,7 +606,6 @@ export default function App() {
     st, busy, error, message, here, hereStatus, mapPos, parkCheck, signedIn, seek, retryRules, cancelSeek,
     pickReq, requestPick: () => { cancelSeek(); setTab("home"); setPickReq((n) => n + 1); },
     setManualPlace, manualPlace: manual,
-    operator, openOperator, pickOperator, stillParked,
     update, go: setOverlay, showTab, back, locateHere, iParked, confirm, stop, fixNow,
     deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
@@ -680,8 +631,8 @@ export default function App() {
       </LangContext.Provider>
     );
 
-  const screen = overlay === "zone" ? <Zone ctl={ctl} />
-    : overlay === "operator" ? <OperatorPicker ctl={ctl} />
+  const screen = overlay === "car" ? <CarGate ctl={ctl} onCancel={() => { afterCar.current = null; setOverlay(null); }} onDone={() => { setOverlay(null); const f = afterCar.current; afterCar.current = null; if (f) setTimeout(f, 0); }} />
+    : overlay === "zone" ? <Zone ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
     : tab === "sign" ? <Sign ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />
@@ -711,7 +662,6 @@ export default function App() {
 }
 
 /** The three bottom tabs (Karta, Min parkering, Fota skylt): no back arrow. */
-const START_CHECK_MIN = 4;
 const TOP_TABS: Tab[] = ["home", "active", "sign"];
 /** Back from a page when we don't know where it was opened from (e.g. a notification). */
 const DEFAULT_BACK: Partial<Record<Tab, Tab>> = { about: "account", account: "home" };
