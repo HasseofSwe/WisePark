@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { BACKEND } from "../api";
 import { ensureUser, pushAccount, sendEmailCode, signOut, verifyEmailCode, type EmailMode } from "../account";
-import { registerRemotePush, resetRemotePush } from "../reminders";
+import { registerRemotePush, resetRemotePush, sendTestNotification } from "../reminders";
+import { NotifOffCard } from "../ui/Permission";
 import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, T, TopBar } from "../ui/kit";
@@ -16,6 +17,7 @@ import { PasswordAuth, SetPassword } from "../ui/PasswordAuth";
 export function Account({ ctl }: { ctl: Ctl }) {
   const { t, lang, setLang } = useT();
   const st = ctl.st;
+  const [notifTest, setNotifTest] = useState<string | null>(null);
   const [plate, setPlate] = useState("");
   const [addingCar, setAddingCar] = useState(st.cars.length === 0);
   const [editCar, setEditCar] = useState<string | null>(st.cars.find((c) => c.plate === st.selectedPlate && !c.vehicle)?.plate ?? null);
@@ -190,6 +192,13 @@ export function Account({ ctl }: { ctl: Ctl }) {
         ) : (
           <Btn label={t("account.addCar")} variant="outline" onPress={() => setAddingCar(true)} />
         )}
+      </Card>
+
+      <NotifOffCard />
+      <Card>
+        <Text style={T.h3}>{t("notif.testTitle")}</Text>
+        <Text style={T.mut}>{notifTest ?? t("notif.testBody")}</Text>
+        <Btn label={t("notif.testBtn")} variant="outline" onPress={async () => setNotifTest((await sendTestNotification("WisePark", t("notif.testSent"))) ? t("notif.testWait") : t("notif.testBlocked"))} />
       </Card>
 
       <Card>

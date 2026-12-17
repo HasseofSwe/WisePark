@@ -95,3 +95,7 @@ export async function registerRemotePush(): Promise<boolean> {
   return false;
 }
 export function resetRemotePush() {}
+
+export async function sendTestNotification(_title: string, _body: string): Promise<boolean> {
+  return ensureNotificationPermission();
+}

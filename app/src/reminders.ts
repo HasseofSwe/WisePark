@@ -116,3 +116,11 @@ export async function scheduleAt(at: number, title: string, body: string, data?:
   await ensureChannels();
   return Notifications.scheduleNotificationAsync({ content: { title, body, ...(data ? { data } : {}) }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds, channelId: CHANNEL_REMINDERS } });
 }
+
+/** Settings test: asks for permission if needed and shows a notification after 3 seconds. Returns false if notifications are blocked. */
+export async function sendTestNotification(title: string, body: string): Promise<boolean> {
+  if (!(await ensureNotificationPermission().catch(() => false))) return false;
+  await ensureChannels();
+  await Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: CHANNEL_REMINDERS } });
+  return true;
+}
