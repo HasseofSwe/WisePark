@@ -183,7 +183,7 @@ export function Badge({ text, tone = "blue" }: { text: string; tone?: "blue" | "
 
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} accessibilityLabel={label} style={[s.tg, value && { backgroundColor: C.green }]} hitSlop={6}>
+    <Pressable onPress={() => onChange(!value)} accessibilityRole="switch" accessibilityState={{ checked: value }} aria-checked={value} accessibilityLabel={label} style={[s.tg, value && { backgroundColor: C.green }]} hitSlop={6}>
       <View style={[s.knob, value && { left: 23 }]} />
     </Pressable>
   );
@@ -193,7 +193,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
   return (
     <View style={{ flexDirection: "row", gap: 6 }}>
       {options.map((o) => (
-        <Pressable key={o.id} onPress={() => onChange(o.id)} style={[s.seg, o.id === value && s.segOn]} accessibilityRole="button" accessibilityState={{ selected: o.id === value }}>
+        <Pressable key={o.id} onPress={() => onChange(o.id)} style={[s.seg, o.id === value && s.segOn]} accessibilityRole="button" accessibilityState={{ selected: o.id === value }} aria-selected={o.id === value}>
           <Text style={{ fontWeight: "700", color: o.id === value ? C.blue : C.navy }}>{o.label}</Text>
         </Pressable>
       ))}

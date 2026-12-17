@@ -13,3 +13,31 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npx vitest run
+  e2e:
+    # Klicktest av appen som webbversion: varje knapp, skyltfoto, betala-i-app. Körs före varje merge.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm ci
+        working-directory: app
+      - run: npm i --no-save playwright && npx playwright install --with-deps chromium
+        working-directory: app
+      - run: EXPO_OFFLINE=1 npx expo export -p web --output-dir /tmp/webout
+        working-directory: app
+      - run: EXPO_PUBLIC_SUPABASE_URL=http://sb.test EXPO_PUBLIC_SUPABASE_ANON_KEY=anon EXPO_OFFLINE=1 npx expo export -p web --output-dir /tmp/webout-sb
+        working-directory: app
+      - run: node e2e/flow.js /tmp/webout /tmp/flow && AT=2026-12-16T10:00:00+01:00 node e2e/pay.js /tmp/webout /tmp/pay && node e2e/sign.js /tmp/webout-sb
+        working-directory: app
+      - name: Klicktest (tre lägen parallellt)
+        working-directory: app
+        run: |
+          i=0; pids=""
+          for s in "utan parkering" "pågående parkering" "ingen bil"; do
+            i=$((i+1)); STATE="$s" PORT=880$i node e2e/clickthrough.js /tmp/webout & pids="$pids $!"
+          done
+          rc=0; for p in $pids; do wait $p || rc=1; done; exit $rc
