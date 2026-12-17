@@ -43,13 +43,15 @@ export function Sign({ ctl }: { ctl: Ctl }) {
 
   async function take(fromCamera: boolean) {
     if (fromCamera) {
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      setNoCam(!perm.granted);
-      if (!perm.granted) return;
+      const perm = await ImagePicker.requestCameraPermissionsAsync().catch(() => null);
+      setNoCam(!perm?.granted);
+      if (!perm?.granted) return;
     }
-    const res = fromCamera
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+    // The camera or gallery can fail to open (no camera app, blocked): never fail silently.
+    const res = await (fromCamera
+      ? ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 })
+      : ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 })).catch(() => null);
+    if (!res) return setNoCam(true);
     const asset = res.canceled ? null : res.assets[0];
     if (!asset) return;
     setBusy(true);
