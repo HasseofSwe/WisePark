@@ -423,7 +423,7 @@ export default function App() {
       const hm = (ms: number) => new Date(ms).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
       const ns = latest.current.st.notif;
       const warn = ns.soonMinutes;
-      const plan = reminderPlan(a, street, warn).filter((r) => r.kind !== "paid_starts" && r.kind !== "max_duration" && ns.move);
+      const plan = reminderPlan(a, street, warn).filter((r) => (r.kind === "paid_starts" || r.kind === "max_duration" ? ns.soon : ns.move));
       const text = (r: (typeof plan)[number]) =>
         r.kind === "paid_starts"
           ? { title: t("rem.paidTitle"), body: t("rem.paidBody", { street, in: duration(lang, warn) }) }
@@ -432,12 +432,16 @@ export default function App() {
       const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan.map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
       reminders.sort((x, y) => x.at - y.at);
       const reminderIds: string[] = [];
-      if (reminders.length && (await ensureNotificationPermission())) {
+      // Always ask for notification permission here: without it the "ongoing parking" notice never shows either.
+      const notifOk = await ensureNotificationPermission().catch(() => false);
+      if (reminders.length && notifOk) {
         for (const r of reminders) {
           const id = await scheduleAt(r.at, r.title, r.body);
           if (id) reminderIds.push(id);
         }
       }
+      // Never fail silently: tell the user when a wanted reminder could not be set.
+      if (reminders.length && reminderIds.length < reminders.length) setTimeout(() => setMessage(t("rem.notSet")), 600);
       update({
         active: {
           sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: now,
