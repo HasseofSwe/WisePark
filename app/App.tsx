@@ -440,6 +440,8 @@ export default function App() {
           if (id) reminderIds.push(id);
         }
       }
+      // Never fail silently: tell the user when a wanted reminder could not be set.
+      if (reminders.length && reminderIds.length < reminders.length) setTimeout(() => setMessage(t("rem.notSet")), 600);
       update({
         active: {
           sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: now,
