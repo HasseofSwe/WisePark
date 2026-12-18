@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SYNTETISK TESTFIL byggd av oss. Kuvertet följer RDT:s publika formatspecifikation, elementnamnen inuti Trafikregel är gissningar (se rdt-read.ts RDT_TAGS). Ersätts av riktig leverans. -->
+<rdt:CR_ChangeTransaction xmlns:rdt="http://example.invalid/rdt">
+  <transactionid>TEST-1</transactionid>
+  <changes>
+    <CR_Add>
+      <FI_FeatureInstance id="A1" uuid="AAAA0001">
+        <Beteckning>0180 2026:1</Beteckning>
+        <Ikraftträdande>2026-01-01</Ikraftträdande>
+        <GM_Curve><orientation>+</orientation><segment><GM_LineString>
+          <coordinate><Number>674000</Number><Number>6580000</Number></coordinate>
+          <coordinate><Number>674050</Number><Number>6580020</Number></coordinate>
+        </GM_LineString></segment></GM_Curve>
+        <Trafikregel><Trafikregeltyp>förbud att stanna och parkera</Trafikregeltyp><Veckodag>mån-fre</Veckodag><Starttid>07:00</Starttid><Sluttid>09:00</Sluttid></Trafikregel>
+        <Trafikregel><Trafikregeltyp>tillåtelse att stanna och parkera</Trafikregeltyp><Fordon>personbil</Fordon><Maxtid>2 tim</Maxtid><Dagtyp>vardag utom vardag före sön- och helgdag</Dagtyp><Starttid>09:00</Starttid><Sluttid>18:00</Sluttid></Trafikregel>
+      </FI_FeatureInstance>
+    </CR_Add>
+    <CR_Add>
+      <FI_FeatureInstance id="A2" uuid="AAAA0002">
+        <GM_Point><position><coordinate><Number>674100</Number><Number>6580100</Number></coordinate></position></GM_Point>
+        <Trafikregel><Trafikregeltyp>förbud att parkera</Trafikregeltyp><Fordon>lastbil</Fordon></Trafikregel>
+        <Trafikregel><Trafikregeltyp>parkeringsavgift</Trafikregeltyp><Avgift>10 kr/tim</Avgift><Veckodag>mån-fre</Veckodag><Starttid>07:00</Starttid><Sluttid>19:00</Sluttid></Trafikregel>
+      </FI_FeatureInstance>
+    </CR_Add>
+    <CR_Modify>
+      <FI_FeatureInstance id="A3" uuid="AAAA0003">
+        <Trafikregel><Trafikregeltyp>märklig regel &amp; mer</Trafikregeltyp></Trafikregel>
+      </FI_FeatureInstance>
+    </CR_Modify>
+    <CR_Modify>
+      <FI_FeatureInstance id="A4" uuid="AAAA0004">
+        <Trafikregel><Trafikregeltyp>förbud att stanna</Trafikregeltyp><Fordon>traktor</Fordon></Trafikregel>
+      </FI_FeatureInstance>
+    </CR_Modify>
+    <CR_Delete><FI_FeatureInstance id="A9" uuid="AAAA0009"/></CR_Delete>
+  </changes>
+</rdt:CR_ChangeTransaction>
