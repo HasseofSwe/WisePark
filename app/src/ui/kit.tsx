@@ -148,7 +148,7 @@ export function Btn({ label, onPress, variant = "primary", disabled }: { label: 
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      style={({ pressed }) => [s.btn, { backgroundColor: bg }, variant === "outline" && { borderWidth: 2, borderColor: C.blue }, (pressed || disabled) && { opacity: 0.6 }]}
+      style={({ pressed }) => [s.btn, { backgroundColor: bg }, variant === "yellow" && { borderBottomWidth: pressed ? 2 : 5, borderBottomColor: "#d9ae00", marginBottom: pressed ? 3 : 0 }, variant === "outline" && { borderWidth: 2, borderColor: C.blue }, (pressed || disabled) && { opacity: 0.6 }]}
     >
       <Text style={[s.btnText, { color: fg }]}>{label}</Text>
     </Pressable>
@@ -248,18 +248,23 @@ export function RoundBtn({ icon, label, onPress, color }: { icon: IconName; labe
   );
 }
 
-/** The big answer box: "Du får stå här / till mån 23:59". */
-/** ok = green (allowed), warn = yellow (check), no = red, info = blue (information only, never an approval). */
+/** The big answer card: solid green / yellow / red / blue with a large watermark icon.
+ *  ok = green (allowed), warn = yellow (check), no = red, info = blue (information only, never an approval). */
 export function AnswerBox({ tone, label, big, sub, style }: { tone: "ok" | "warn" | "no" | "info"; label: string; big: string; sub?: string; style?: StyleProp<ViewStyle> }) {
-  const bg = { ok: C.greenSoft, warn: C.yellowSoft, no: C.redSoft, info: C.blueSoft }[tone];
-  const bar = { ok: C.green, warn: C.warnBar, no: C.red, info: C.blue }[tone];
-  const fg = { ok: C.green, warn: C.warnText, no: C.red, info: C.blue }[tone];
+  const dark = isDark();
+  const bg = { ok: C.green, warn: C.yellow, no: C.red, info: dark ? C.blueFill : C.blueFill }[tone];
+  const fg = tone === "warn" ? C.ink : dark && tone !== "info" ? C.ink : "#ffffff";
+  const mark = { ok: "M4 12.5l5 5L20 6.5", warn: "M9 9a3 3 0 1 1 4.2 2.7c-.9.5-1.2 1.2-1.2 2.3M12 18h.01", no: "M5 5l14 14M19 5L5 19", info: "M12 8h.01M11 12h1v5h1" }[tone];
   return (
     <View style={[s.ans, { backgroundColor: bg }, style]}>
-      <View style={[s.ansBar, { backgroundColor: bar }]} />
-      <Text style={{ fontSize: 14, fontWeight: "700", color: fg }}>{label}</Text>
-      <Text style={s.ansBig} adjustsFontSizeToFit numberOfLines={1}>{big}</Text>
-      {sub ? <Text style={{ fontSize: 14, color: C.subText, lineHeight: 20 }}>{sub}</Text> : null}
+      <View style={s.ansMark} pointerEvents="none">
+        <Svg width={110} height={110} viewBox="0 0 24 24">
+          <Path d={mark} stroke={fg} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" opacity={0.16} />
+        </Svg>
+      </View>
+      <Text style={{ fontSize: 14, fontWeight: "800", color: fg, letterSpacing: 0, opacity: 0.92 }}>{label}</Text>
+      <Text style={[s.ansBig, { color: fg }]} adjustsFontSizeToFit numberOfLines={1}>{big}</Text>
+      {sub ? <Text style={{ fontSize: 14, color: fg, lineHeight: 20, opacity: 0.95 }}>{sub}</Text> : null}
     </View>
   );
 }
@@ -327,11 +332,11 @@ export function StreetArt() {
 
 const s = themed(() => StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 10 },
-  h1: { fontSize: 22, fontWeight: "800", color: C.navy },
-  back: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.backBtn, alignItems: "center", justifyContent: "center" },
-  card: { backgroundColor: C.card, borderRadius: 20, padding: 16, marginBottom: 12, shadowColor: C.ink, shadowOpacity: 0.06, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
-  btn: { borderRadius: 16, paddingVertical: 15, paddingHorizontal: 16, minHeight: 52, alignItems: "center", justifyContent: "center", marginTop: 10 },
-  btnText: { fontWeight: "800", fontSize: 16, textAlign: "center" },
+  h1: { fontSize: 24, fontWeight: "900", letterSpacing: -0.4, color: C.navy },
+  back: { width: 40, height: 40, borderRadius: 14, backgroundColor: C.card, shadowColor: C.ink, shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2, alignItems: "center", justifyContent: "center" },
+  card: { backgroundColor: C.card, borderRadius: 22, padding: 16, marginBottom: 12, shadowColor: C.ink, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  btn: { borderRadius: 18, paddingVertical: 15, paddingHorizontal: 16, minHeight: 56, alignItems: "center", justifyContent: "center", marginTop: 10 },
+  btnText: { fontWeight: "900", fontSize: 17, textAlign: "center" },
   chip: { alignSelf: "flex-start", borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line },
   badge: { width: 36, height: 36, borderRadius: 11, alignItems: "center", justifyContent: "center" },
@@ -339,13 +344,13 @@ const s = themed(() => StyleSheet.create({
   knob: { position: "absolute", top: 3, left: 3, width: 26, height: 26, borderRadius: 13, backgroundColor: "#fff", elevation: 2 },
   seg: { flex: 1, borderWidth: 2, borderColor: C.border, borderRadius: 14, paddingVertical: 10, alignItems: "center", backgroundColor: C.field },
   segOn: { borderColor: C.blue, backgroundColor: C.selected },
-  round: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.card, alignItems: "center", justifyContent: "center", shadowColor: C.ink, shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
-  ans: { borderRadius: 18, paddingVertical: 12, paddingRight: 14, paddingLeft: 18, overflow: "hidden" },
-  ansBar: { position: "absolute", left: 0, top: 0, bottom: 0, width: 6 },
-  ansBig: { fontSize: 30, fontWeight: "900", color: C.navy, letterSpacing: -0.5, marginVertical: 2, fontVariant: ["tabular-nums"] },
+  round: { width: 50, height: 50, borderRadius: 16, backgroundColor: C.card, alignItems: "center", justifyContent: "center", shadowColor: C.ink, shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  ans: { borderRadius: 22, paddingVertical: 16, paddingHorizontal: 18, overflow: "hidden" },
+  ansMark: { position: "absolute", right: -8, top: -8 },
+  ansBig: { fontSize: 34, fontWeight: "900", letterSpacing: -1, marginVertical: 3, fontVariant: ["tabular-nums"] },
   lnk: { minHeight: 44, paddingTop: 12, paddingBottom: 4, justifyContent: "center" },
   backdrop: { backgroundColor: "rgba(5,16,31,0.4)", justifyContent: "flex-end", zIndex: 40 },
-  sheet: { backgroundColor: C.card, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, paddingTop: 10, paddingBottom: 26 },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, paddingTop: 10, paddingBottom: 26 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.grab, alignSelf: "center", marginBottom: 12 },
   sum: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: C.line },
 }));
