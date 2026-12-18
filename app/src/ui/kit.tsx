@@ -165,9 +165,9 @@ export function Chip({ label, tone = "blue" }: { label: string; tone?: "blue" | 
   );
 }
 
-export function Row({ children, first, onPress }: { children: ReactNode; first?: boolean; onPress?: () => void }) {
+export function Row({ children, first, onPress, selected }: { children: ReactNode; first?: boolean; onPress?: () => void; selected?: boolean }) {
   const st = [s.row, first && { borderTopWidth: 0 }];
-  if (onPress) return <Pressable onPress={onPress} style={st} accessibilityRole="button">{children}</Pressable>;
+  if (onPress) return <Pressable onPress={onPress} style={st} accessibilityRole="button" aria-selected={selected}>{children}</Pressable>;
   return <View style={st}>{children}</View>;
 }
 
@@ -193,7 +193,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
   return (
     <View style={{ flexDirection: "row", gap: 6 }}>
       {options.map((o) => (
-        <Pressable key={o.id} onPress={() => onChange(o.id)} style={[s.seg, o.id === value && s.segOn]} accessibilityRole="button" accessibilityState={{ selected: o.id === value }}>
+        <Pressable key={o.id} onPress={() => onChange(o.id)} style={[s.seg, o.id === value && s.segOn]} accessibilityRole="button" accessibilityState={{ selected: o.id === value }} aria-selected={o.id === value}>
           <Text style={{ fontWeight: "700", color: o.id === value ? C.blue : C.navy }}>{o.label}</Text>
         </Pressable>
       ))}
