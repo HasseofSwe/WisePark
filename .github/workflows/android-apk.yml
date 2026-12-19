@@ -29,7 +29,40 @@ jobs:
         working-directory: app
       - run: npx expo prebuild --platform android --no-install
         working-directory: app
-      - run: ./gradlew assembleRelease --no-daemon
+      # Signera med EAS-nyckeln om den finns som secrets (annars debug-nyckel = måste avinstallera gamla appen först).
+      - name: Signera med egen keystore (om secrets finns)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "Ingen keystore-secret: bygger med debug-nyckel"; exit 0; fi
+          echo "$KS_B64" | base64 -d > android/app/release.keystore
+          python3 - <<'PY'
+          import re
+          p='android/app/build.gradle'
+          s=open(p).read()
+          cfg="""signingConfigs {
+                  release {
+                      storeFile file('release.keystore')
+                      storePassword System.getenv('KS_PASS')
+                      keyAlias System.getenv('KEY_ALIAS')
+                      keyPassword System.getenv('KEY_PASS')
+                  }
+          """
+          s=s.replace("signingConfigs {\n",cfg,1)
+          s=re.sub(r"(release \{[^}]*?)signingConfig signingConfigs\.debug",r"\1signingConfig signingConfigs.release",s,count=1,flags=re.S)
+          open(p,'w').write(s)
+          PY
+          grep -n "signingConfig" android/app/build.gradle
+        working-directory: app
+      - name: Bygg APK
+        run: ./gradlew assembleRelease --no-daemon
+        env:
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         working-directory: app/android
       # Bevis att just den här APK:n har rätt kartkälla (och inte den gamla): läs strängarna i paketet.
       - name: Kontrollera kartkälla i APK
