@@ -63,6 +63,8 @@ export interface NotifSettings {
   /** Day before a holiday */
   seasonal: boolean;
   soonMinutes: 5 | 15 | 30;
+  /** Seconds after you leave the car until the "start the parking?" notice. 0 = at once. */
+  exitDelaySec: number;
   /** Mina platser: remind 24 / 12 / 2 hours before the ban where the car stands. */
   place24: boolean;
   place12: boolean;
@@ -72,7 +74,7 @@ export interface NotifSettings {
   boende1: boolean;
   boende0: boolean;
 }
-export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15, place24: true, place12: true, place2: false, boende3: true, boende1: true, boende0: true };
+export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15, exitDelaySec: 60, place24: true, place12: true, place2: false, boende3: true, boende1: true, boende0: true };
 /** A sign photo kept with a parking (proof). Stays on the phone. */
 export interface HistoryPhoto { id: string; uri: string; at: number; lat?: number; lng?: number }
 export interface HistoryItem {
@@ -111,7 +113,16 @@ export interface ActiveParking {
   noFee?: boolean;
 }
 
+/** Where the car stood when "you left the car" fired (saved by the closed app). */
+export interface ExitSpot { lat: number; lng: number; at: number; street: string; zoneCode: string | null }
+export function recentExit(st: Pick<AppState, "lastExit" | "active">, now = Date.now()): ExitSpot | null {
+  const e = st.lastExit;
+  return e && !st.active && now - e.at < 12 * 3600_000 ? e : null;
+}
+
 export interface AppState {
+  /** Latest spot saved at "you left the car"; shown as the car until a parking starts. */
+  lastExit?: ExitSpot | null;
   lang: Lang | null;
   cars: Car[];
   selectedPlate: string | null;

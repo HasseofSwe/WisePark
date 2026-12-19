@@ -4,6 +4,8 @@
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
   <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
   <application>
     <receiver android:name="expo.modules.wpdrive.DriveReceiver" android:exported="true">
       <intent-filter>
@@ -11,6 +13,9 @@
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
       </intent-filter>
     </receiver>
+    <service android:name="expo.modules.wpdrive.TrailService" android:exported="false" android:foregroundServiceType="location" />
+    <receiver android:name="expo.modules.wpdrive.WalkReceiver" android:exported="false" />
+    <receiver android:name="expo.modules.wpdrive.ExitNoticeReceiver" android:exported="false" />
     <service android:name="expo.modules.wpdrive.DriveTaskService" android:exported="false" />
     <receiver android:name="expo.modules.wpdrive.TransitionReceiver" android:exported="false" />
     <receiver android:name="expo.modules.wpdrive.BtReceiver" android:exported="true">
