@@ -13,25 +13,28 @@ import { PLACEHOLDER, s as inputStyle } from "./styles";
 type View_ = "main" | "privacy" | "terms" | "feedback";
 const KINDS: FeedbackKind[] = ["idea", "bug", "wrong_answer", "other"];
 
+export function LegalView({ kind, onBack }: { kind: "privacy" | "terms"; onBack: () => void }) {
+  const { t, lang } = useT();
+  const doc = legalDoc(kind, lang);
+  return (
+    <Screen top={<TopBar title={doc.title} onBack={onBack} />}>
+      {doc.sections.map((sec) => (
+        <Card key={sec.h}>
+          <Text style={T.h3} accessibilityRole="header">{sec.h}</Text>
+          {sec.p.map((p, i) => <Text key={i} style={[T.body, { marginTop: i ? 8 : 0 }]}>{p}</Text>)}
+        </Card>
+      ))}
+      <Text style={[T.small, { textAlign: "center" }]}>{t("about.updated", { date: LEGAL_UPDATED })}</Text>
+    </Screen>
+  );
+}
+
 export function About({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const [view, setView] = useState<View_>("main");
   const back = () => (view === "main" ? ctl.back() : setView("main"));
 
-  if (view === "privacy" || view === "terms") {
-    const doc = legalDoc(view, lang);
-    return (
-      <Screen top={<TopBar title={doc.title} onBack={back} />}>
-        {doc.sections.map((sec) => (
-          <Card key={sec.h}>
-            <Text style={T.h3} accessibilityRole="header">{sec.h}</Text>
-            {sec.p.map((p, i) => <Text key={i} style={[T.body, { marginTop: i ? 8 : 0 }]}>{p}</Text>)}
-          </Card>
-        ))}
-        <Text style={[T.small, { textAlign: "center" }]}>{t("about.updated", { date: LEGAL_UPDATED })}</Text>
-      </Screen>
-    );
-  }
+  if (view === "privacy" || view === "terms") return <LegalView kind={view} onBack={back} />;
 
   if (view === "feedback") return <Feedback onBack={back} email={ctl.st.email} />;
 
@@ -46,12 +49,10 @@ export function About({ ctl }: { ctl: Ctl }) {
   );
 
   return (
-    <Screen top={<TopBar title={t("about.title")} onBack={back} />}>
+    <Screen top={<TopBar title={t("prof.helpRow")} onBack={back} />}>
       <Card>
         {BACKEND && row("about.feedback", () => setView("feedback"), t("about.feedbackSub"), true)}
         {SUPPORT_EMAIL && row("about.mail", () => Linking.openURL(`mailto:${SUPPORT_EMAIL}?subject=WisePark%20${encodeURIComponent(appVersion())}`).catch(() => {}), SUPPORT_EMAIL, !BACKEND)}
-        {row("about.privacy", () => setView("privacy"), undefined, !BACKEND && !SUPPORT_EMAIL)}
-        {row("about.terms", () => setView("terms"))}
         {row("about.intro", () => ctl.update({ onboarded: false }), t("about.introSub"))}
       </Card>
       <Card>

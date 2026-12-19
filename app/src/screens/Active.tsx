@@ -4,7 +4,6 @@ import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, LinkBtn, Screen, T, TopBar } from "../ui/kit";
 import { NotifOffCard } from "../ui/Permission";
-import { DriveCard } from "../ui/DriveCard";
 import { PayApp } from "../ui/PayApp";
 import { openDirections } from "../about";
 
@@ -24,7 +23,6 @@ export function Active({ ctl }: { ctl: Ctl }) {
           <Text style={T.mut}>{t("active.noneSub")}</Text>
           <LinkBtn label={t("active.toMap")} onPress={home} />
         </Card>
-        <DriveCard ctl={ctl} />
       </Screen>
     );
 
@@ -47,7 +45,6 @@ export function Active({ ctl }: { ctl: Ctl }) {
           </Text>
         )}
       </Card>
-      <DriveCard ctl={ctl} />
       <NotifOffCard />
       <Btn label={t("active.findCar")} variant="yellow" onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
       <PayApp ctl={ctl} zoneCode={a.zoneCode} />

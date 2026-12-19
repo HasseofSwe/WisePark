@@ -13,6 +13,11 @@ import type { Car } from "../store";
 import { shareMyData } from "../export-data";
 import { ChangeEmail } from "../ui/ChangeEmail";
 import { PasswordAuth, SetPassword } from "../ui/PasswordAuth";
+import { ConfirmDialog, NavRow, SectionLabel } from "../ui/ProfileKit";
+import { DriveCard } from "../ui/DriveCard";
+import { LegalView } from "./About";
+
+type PView = "hub" | "cars" | "notif" | "acct" | "app" | "login" | "privacy" | "terms";
 
 export function Account({ ctl }: { ctl: Ctl }) {
   const { t, lang, setLang } = useT();
@@ -34,6 +39,8 @@ export function Account({ ctl }: { ctl: Ctl }) {
   const [okNote, setOkNote] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [changingEmail, setChangingEmail] = useState(false);
+  const [view, setView] = useState<PView>("hub");
+  const [confirmLogout, setConfirmLogout] = useState(false);
   // Came from the reset-password link: open "Nytt lösenord".
   useEffect(() => { if (st.askNewPassword && st.email) setSettingPw(true); }, [st.askNewPassword, st.email]);
 
@@ -95,6 +102,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
     // and merged in the background. Always fetch: even a "link" sign-in may land on an account that already has data.
     ctl.signedIn(e, { ...(hasPassword ? { hasPassword: true } : {}), askNewPassword: false }, (hadData) => setOkNote(hadData ? t("account.restored") : null));
     setEmailMode(false);
+    setView("hub");
     setCodeSent(false);
     setCode("");
     setOkNote(null);
@@ -111,28 +119,19 @@ export function Account({ ctl }: { ctl: Ctl }) {
     ensureUser().then((uid) => (uid ? registerRemotePush() : false)).catch(() => {});
   }
 
-  return (
-    <Screen top={<TopBar title={t("account.title")} onBack={ctl.back} />}>
-      {!BACKEND ? null : st.email ? (
-        <Card>
-          <Row first>
-            <Badge text={st.email.slice(0, 1).toUpperCase()} tone="yellow" />
-            <Text style={[T.body, { flex: 1 }]}>{t("account.loggedIn", { email: st.email })}</Text>
-          </Row>
-          <Text style={[T.small, { marginTop: 6 }]}>{t("account.loggedInHint")}</Text>
-          {settingPw ? (
-            <SetPassword onCancel={() => { setSettingPw(false); ctl.update({ askNewPassword: false }); }} onDone={() => { setSettingPw(false); ctl.update({ hasPassword: true, askNewPassword: false }); setOkNote(t("pw.saved")); }} />
-          ) : changingEmail ? (
-            <ChangeEmail current={st.email} onCancel={() => setChangingEmail(false)} onDone={(e) => { ctl.update({ email: e }); setChangingEmail(false); setOkNote(t("email.changed", { email: e })); }} />
-          ) : (
-            <>
-              <Btn label={t("account.logout")} variant="grey" onPress={logout} />
-              <LinkBtn label={t("email.change")} onPress={() => { setOkNote(null); setChangingEmail(true); }} />
-              <LinkBtn label={st.hasPassword ? t("pw.change") : t("pw.add")} onPress={() => { setOkNote(null); setSettingPw(true); }} />
-            </>
-          )}
-        </Card>
-      ) : (
+  const topFor = (title: string) => <TopBar title={title} onBack={() => setView("hub")} />;
+  const msgs = (
+    <>
+      {note && <Text style={[T.body, { color: C.red, marginBottom: 10 }]}>{note}</Text>}
+      {okNote && <Text style={[T.body, { color: C.green, marginBottom: 10 }]}>{okNote}</Text>}
+    </>
+  );
+
+  if (view === "privacy" || view === "terms") return <LegalView kind={view} onBack={() => setView("hub")} />;
+
+  if (view === "login")
+    return (
+      <Screen top={topFor(t("account.loginTitle"))}>
         <Card>
           <Text style={T.h3}>{t("account.loginTitle")}</Text>
           <Text style={T.mut}>{t("account.loginBody")}</Text>
@@ -156,12 +155,13 @@ export function Account({ ctl }: { ctl: Ctl }) {
             </>
           )}
         </Card>
-      )}
-      {note && <Text style={[T.body, { color: C.red, marginBottom: 10 }]}>{note}</Text>}
-      {okNote && <Text style={[T.body, { color: C.green, marginBottom: 10 }]}>{okNote}</Text>}
+      {msgs}
+      </Screen>
+    );
 
-      {(st.email || !BACKEND) && (
-        <>
+  if (view === "cars")
+    return (
+      <Screen top={topFor(t("account.cars"))}>
       <Card>
         <Text style={T.h3}>{t("account.cars")}</Text>
         {st.cars.map((c, i) => (
@@ -194,7 +194,15 @@ export function Account({ ctl }: { ctl: Ctl }) {
         )}
       </Card>
 
+      {msgs}
+      </Screen>
+    );
+
+  if (view === "notif")
+    return (
+      <Screen top={topFor(t("notif.title"))}>
       <NotifOffCard />
+      <DriveCard ctl={ctl} />
       <Card>
         <Text style={T.h3}>{t("notif.title")}</Text>
         {([["soon", "notif.soon", "notif.soonSub"], ["move", "notif.move", "notif.moveSub"]] as const).map(([key, title, sub], i) => (
@@ -225,6 +233,12 @@ export function Account({ ctl }: { ctl: Ctl }) {
         <Btn label={t("notif.testBtn")} variant="outline" onPress={async () => setNotifTest((await sendTestNotification("WisePark", t("notif.testSent"))) ? t("notif.testWait") : t("notif.testBlocked"))} />
       </Card>
 
+      </Screen>
+    );
+
+  if (view === "app")
+    return (
+      <Screen top={topFor(t("prof.appTitle"))}>
       <Card>
         <Text style={T.h3}>{t("account.settings")}</Text>
         <Row first>
@@ -241,23 +255,35 @@ export function Account({ ctl }: { ctl: Ctl }) {
         </Row>
       </Card>
 
-      <Card>
-        <Row first onPress={() => ctl.showTab("about")}>
-          <View style={{ flex: 1 }}>
-            <Text style={T.b}>{t("about.title")}</Text>
-            <Text style={T.mut}>{t("about.rowSub")}</Text>
-          </View>
-          <Text style={T.mut}>›</Text>
-        </Row>
-        <Row onPress={downloadData}>
-          <View style={{ flex: 1 }}>
-            <Text style={T.b}>{t("account.download")}</Text>
-            <Text style={T.mut}>{t("account.downloadSub")}</Text>
-          </View>
-          <Text style={T.mut}>›</Text>
-        </Row>
-      </Card>
+      </Screen>
+    );
 
+  if (view === "acct")
+    return (
+      <Screen top={topFor(t("prof.acctTitle"))}>
+        {st.email ? (
+        <Card>
+          <Row first>
+            <Badge text={st.email.slice(0, 1).toUpperCase()} tone="yellow" />
+            <Text style={[T.body, { flex: 1 }]}>{t("account.loggedIn", { email: st.email })}</Text>
+          </Row>
+          <Text style={[T.small, { marginTop: 6 }]}>{t("account.loggedInHint")}</Text>
+          {settingPw ? (
+            <SetPassword onCancel={() => { setSettingPw(false); ctl.update({ askNewPassword: false }); }} onDone={() => { setSettingPw(false); ctl.update({ hasPassword: true, askNewPassword: false }); setOkNote(t("pw.saved")); }} />
+          ) : changingEmail ? (
+            <ChangeEmail current={st.email} onCancel={() => setChangingEmail(false)} onDone={(e) => { ctl.update({ email: e }); setChangingEmail(false); setOkNote(t("email.changed", { email: e })); }} />
+          ) : (
+            <>
+              <LinkBtn label={t("email.change")} onPress={() => { setOkNote(null); setChangingEmail(true); }} />
+              <LinkBtn label={st.hasPassword ? t("pw.change") : t("pw.add")} onPress={() => { setOkNote(null); setSettingPw(true); }} />
+            </>
+          )}
+        </Card>
+      ) : null}
+        {msgs}
+        <Card>
+          <NavRow first icon="download" title={t("account.download")} sub={t("account.downloadSub")} onPress={downloadData} />
+        </Card>
       {confirmDelete ? (
         <Card style={{ borderWidth: 2, borderColor: C.red }}>
           <Text style={T.body}>{t("account.deleteConfirm")}</Text>
@@ -267,8 +293,58 @@ export function Account({ ctl }: { ctl: Ctl }) {
       ) : (
         <Text style={{ color: C.red, fontWeight: "700", textAlign: "center", marginTop: 6 }} onPress={() => setConfirmDelete(true)}>{st.email ? t("account.delete") : t("account.deleteData")}</Text>
       )}
-        </>
-      )}
+      </Screen>
+    );
+
+  return (
+    <Screen top={<TopBar title={t("prof.title")} onBack={ctl.back} />}>
+      {BACKEND && !st.email ? (
+        <Card>
+          <Text style={T.h3}>{t("prof.login")}</Text>
+          <Text style={T.mut}>{t("prof.loginSub")}</Text>
+          <Btn label={t("account.loginTitle")} variant="yellow" onPress={() => { setNote(null); setView("login"); }} />
+        </Card>
+      ) : BACKEND ? (
+        <Card onPress={() => setView("acct")}>
+          <Row first>
+            <Badge text={st.email!.slice(0, 1).toUpperCase()} tone="yellow" />
+            <View style={{ flex: 1 }}>
+              <Text style={T.b} numberOfLines={1}>{st.email}</Text>
+              <Text style={T.mut}>{t("prof.viewAccount")}</Text>
+            </View>
+            <Text style={{ fontSize: 22, color: C.mut }}>›</Text>
+          </Row>
+        </Card>
+      ) : null}
+      {msgs}
+
+      <SectionLabel>{t("prof.vehicles")}</SectionLabel>
+      <Card>
+        <NavRow first icon="car" title={t("account.cars")} sub={st.cars.length ? st.cars.map((c) => c.plate).join(", ") : t("prof.carsSub")} onPress={() => setView("cars")} />
+      </Card>
+
+      <SectionLabel>{t("account.settings")}</SectionLabel>
+      <Card>
+        <NavRow first icon="bell" title={t("notif.title")} sub={t("prof.notifSub")} onPress={() => setView("notif")} />
+        {st.email && <NavRow icon="user" title={t("prof.acctTitle")} sub={t("prof.acctSub")} onPress={() => setView("acct")} />}
+        <NavRow icon="sliders" title={t("prof.appTitle")} sub={t("prof.appSub")} onPress={() => setView("app")} />
+        {!BACKEND && <NavRow icon="download" title={t("account.download")} sub={t("account.downloadSub")} onPress={downloadData} />}
+      </Card>
+
+      <SectionLabel>{t("prof.help")}</SectionLabel>
+      <Card>
+        <NavRow first icon="help" title={t("prof.helpRow")} sub={t("prof.helpSub")} onPress={() => ctl.showTab("about")} />
+        <NavRow icon="shield" title={t("prof.legal")} onPress={() => setView("privacy")} />
+      </Card>
+
+      {st.email ? (
+        <Card style={{ marginTop: 18, backgroundColor: C.redSoft }}>
+          <NavRow first danger icon="logout" title={t("account.logout")} onPress={() => setConfirmLogout(true)} />
+        </Card>
+      ) : !BACKEND ? (
+        <Text style={{ color: C.red, fontWeight: "700", textAlign: "center", marginTop: 18 }} onPress={() => setView("acct")}>{t("account.deleteData")}</Text>
+      ) : null}
+      <ConfirmDialog visible={confirmLogout} title={t("prof.logoutTitle")} body={t("prof.logoutBody")} confirm={t("account.logout")} cancel={t("common.cancel")} onCancel={() => setConfirmLogout(false)} onConfirm={() => { setConfirmLogout(false); logout(); }} />
     </Screen>
   );
 }
