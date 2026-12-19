@@ -1,54 +1,107 @@
-import { Text } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { whenText } from "../answer";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
-import { AnswerBox, Btn, C, Card, LinkBtn, Screen, T, TopBar } from "../ui/kit";
+import { Btn, C, Card, LinkBtn, Screen, T, TopBar } from "../ui/kit";
+import { Map } from "../ui/Map";
 import { NotifOffCard } from "../ui/Permission";
 import { PayApp } from "../ui/PayApp";
 import { openDirections } from "../about";
 
-/** Ongoing parking: where the car is, "flytta senast", find the car, one button to end. */
+const pad = (n: number) => String(n).padStart(2, "0");
+/** 01:23:45 */
+export function clock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${pad(Math.floor(s / 3600))}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}`;
+}
+
+/** Min parkering: no parking yet (one button), or the ongoing one with a countdown, extend, find the car and end. */
 export function Active({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const a = ctl.st.active;
   const top = <TopBar title={t("tabs.parking")} />;
-  const home = () => ctl.showTab("home");
-  const end = async () => { await ctl.stop(); home(); };
+  const [now, setNow] = useState(Date.now());
+  const [extending, setExtending] = useState(false);
+  const [ending, setEnding] = useState(false);
+  useEffect(() => {
+    if (!a) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [a?.sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!a)
     return (
       <Screen top={top}>
-        <Card>
-          <Text style={T.h3}>{t("active.none")}</Text>
-          <Text style={T.mut}>{t("active.noneSub")}</Text>
-          <LinkBtn label={t("active.toMap")} onPress={home} />
+        <Card style={{ alignItems: "center", paddingVertical: 28 }}>
+          <Text style={{ fontSize: 40 }}>🅿️</Text>
+          <Text style={[T.h1, { marginTop: 8, textAlign: "center" }]}>{t("mp2.noneTitle")}</Text>
+          <Text style={[T.mut, { marginTop: 6, textAlign: "center" }]}>{t("mp2.noneBody")}</Text>
         </Card>
+        <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
       </Screen>
     );
 
-  const until = a.deadlineAt;
-  const nextRem = a.reminders.find((r) => r.at > Date.now());
+  const until = a.endAt ?? a.deadlineAt;
+  const left = until !== null ? until - now : null;
+  const nextRem = a.reminders.find((r) => r.at > now);
   const notifOff = a.reminderIds.length === 0 && a.reminders.length > 0;
+  // Extending makes sense when a time was chosen and the rules allow more.
+  const room = a.endAt != null ? (a.deadlineAt ? Math.floor((a.deadlineAt - a.endAt) / 60_000) : Infinity) : 0;
+  const canExtend = a.endAt != null && room >= 1;
+  const end = async () => { await ctl.stop(); ctl.showTab("home"); };
   return (
     <Screen top={top}>
-      <Card>
+      <Map points={[{ ...a.parkedAt, kind: "car" as const }]} center={a.parkedAt} height={190} />
+      <Card style={{ marginTop: 12 }}>
         <Text style={T.mut}>{t("home.parkedAt")}</Text>
         <Text style={[T.h1, { marginTop: 2 }]}>{a.street}{a.zoneCode ? ` · ${a.zoneCode}` : ""}</Text>
-        {until ? (
-          <AnswerBox tone="warn" label={t("active.moveByLabel")} big={whenText(lang, t, until)} sub={a.deadlineReason ? reasonText(lang, a.deadlineReason) : undefined} style={{ marginTop: 10 }} />
-        ) : (
-          <AnswerBox tone="ok" label={t("status.watching")} big={t("ans.noLimit")} style={{ marginTop: 10 }} />
-        )}
-        {until && (
-          <Text style={[T.body, { color: C.mut, marginTop: 8 }]}>
-            {notifOff || !nextRem ? t("active.remindOff") : t("active.remindAt", { time: whenText(lang, t, nextRem.at) })}
+        <Text style={[T.small, { marginTop: 2 }]}>{t("mp2.since", { time: whenText(lang, t, a.startedAt, now) })}</Text>
+        <View style={{ alignItems: "center", marginTop: 14 }}>
+          {left === null ? (
+            <Text style={[T.big, { fontSize: 22 }]}>{t("mp2.noLimitLeft")}</Text>
+          ) : (
+            <>
+              <Text accessibilityLabel={`${clock(left)} ${t("mp2.left")}`} style={{ fontSize: 44, fontWeight: "900", color: left < 15 * 60_000 ? C.red : C.navy, fontVariant: ["tabular-nums"], letterSpacing: -1 }}>{clock(left)}</Text>
+              <Text style={T.mut}>{t("mp2.left")} · {a.endAt ? t("mp2.endsAt", { time: whenText(lang, t, until!, now) }) : `${t("mp2.moveBy", { time: whenText(lang, t, until!, now) })}${a.deadlineReason ? ` · ${reasonText(lang, a.deadlineReason)}` : ""}`}</Text>
+            </>
+          )}
+        </View>
+        {until !== null && (
+          <Text style={[T.body, { color: C.mut, marginTop: 12 }]}>
+            {notifOff || !nextRem ? t("active.remindOff") : t("active.remindAt", { time: whenText(lang, t, nextRem.at, now) })}
           </Text>
         )}
       </Card>
       <NotifOffCard />
-      <Btn label={t("active.findCar")} variant="yellow" onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
+      {canExtend && !extending && <Btn label={t("mp2.extend")} variant="yellow" onPress={() => setExtending(true)} />}
+      {extending && (
+        <Card>
+          <Text style={T.h3}>{t("mp2.extendTitle")}</Text>
+          <Text style={T.mut}>{t("mp2.extendNow", { left: clock(left ?? 0) })}</Text>
+          {a.deadlineAt && <Text style={[T.small, { marginTop: 4 }]}>{t("mp2.capped", { time: whenText(lang, t, a.deadlineAt, now) })}</Text>}
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+            {[30, 60].filter((m) => m <= room || m === 30).map((m) => (
+              <Pressable key={m} onPress={async () => { await ctl.extend(m); setExtending(false); }} accessibilityRole="button" style={{ paddingVertical: 12, paddingHorizontal: 16, borderRadius: 14, borderWidth: 2, borderColor: C.blue }}>
+                <Text style={{ fontWeight: "800", color: C.blue }}>{t("mp2.plus", { m: Math.min(m, room) })}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <LinkBtn label={t("common.cancel")} color={C.mut} onPress={() => setExtending(false)} />
+        </Card>
+      )}
+      <Btn label={t("active.findCar")} variant="primary" onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
       <PayApp ctl={ctl} zoneCode={a.zoneCode} />
-      <Btn label={t("active.end")} variant="grey" onPress={end} disabled={ctl.busy} />
+      {ending ? (
+        <Card>
+          <Text style={T.h3}>{t("mp2.endAsk")}</Text>
+          <Text style={T.mut}>{t("mp2.endBody")}</Text>
+          <Btn label={t("mp2.endYes")} variant="danger" onPress={end} disabled={ctl.busy} />
+          <LinkBtn label={t("common.cancel")} color={C.mut} onPress={() => setEnding(false)} />
+        </Card>
+      ) : (
+        <Btn label={t("active.end")} variant="grey" onPress={() => setEnding(true)} disabled={ctl.busy} />
+      )}
     </Screen>
   );
 }

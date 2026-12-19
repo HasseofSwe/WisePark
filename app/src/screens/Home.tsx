@@ -143,6 +143,11 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <View style={{ flex: 1 }}><Logo height={26} dark={isDark()} /></View>
         <RoundBtn icon="user" label={t("tabs.profile")} onPress={() => ctl.showTab("account")} />
       </View>
+      {!picking && !act && (
+        <View style={s.search}>
+          <AddressSearch near={ctl.here?.fix} onFound={(lat, lng) => { ctl.setManualPlace(lat, lng); }} />
+        </View>
+      )}
       {!picking && !act && <DriveBanner ctl={ctl} />}
       {ctl.here && !act && !picking && (
         <Pressable onPress={switchCar} accessibilityRole="button" accessibilityLabel={t("veh.edit")} hitSlop={8} style={s.carTag}>
@@ -237,7 +242,8 @@ export function Home({ ctl }: { ctl: Ctl }) {
 const shadow = { shadowColor: C.ink, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 };
 const s = themed(() => StyleSheet.create({
   top: { position: "absolute", top: 10, left: 12, right: 12, zIndex: 5, flexDirection: "row", alignItems: "center", backgroundColor: C.glass, borderRadius: 20, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, ...shadow },
-  carTag: { position: "absolute", top: 74, left: 14, zIndex: 4, backgroundColor: C.glass, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5, ...shadow },
+  search: { position: "absolute", top: 80, left: 12, right: 12, zIndex: 6, backgroundColor: C.glass, borderRadius: 18, padding: 8, ...shadow },
+  carTag: { position: "absolute", top: 144, left: 14, zIndex: 4, backgroundColor: C.glass, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5, ...shadow },
   fabs: { alignItems: "flex-start", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10, shadowColor: C.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
   carLine: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.soft },

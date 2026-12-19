@@ -1,5 +1,6 @@
 import { PayApp } from "../ui/PayApp";
-import { ActivityIndicator, Text, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { answerFor, permitNote, whenText } from "../answer";
 import { userProfile } from "../store";
 import { useT } from "../i18n";
@@ -10,6 +11,8 @@ import { Map } from "../ui/Map";
 /** Rules for the street where the user parked, then a confirmation sheet. */
 export function Zone({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
+  /** Parking time chosen for the countdown (minutes); null = until the rules say move. */
+  const [mins, setMins] = useState<number | null>(null);
   const pc = ctl.parkCheck;
   const a = pc?.check.assessment ?? null;
   const street = pc?.check.streetName ?? "";
@@ -66,8 +69,21 @@ export function Zone({ ctl }: { ctl: Ctl }) {
         {a.allowedNow && a.minutesUntilDeadline !== null && (
           <Text style={[T.small, { marginTop: 8 }]}>{t("active.remindAt", { time: whenText(lang, t, Date.now() + Math.max(0, a.minutesUntilDeadline - ctl.st.notif.soonMinutes) * 60_000, Date.now()) })}</Text>
         )}
+        {a.allowedNow && (
+          <View style={{ marginTop: 14 }}>
+            <Text style={[T.b, { marginBottom: 8 }]}>{t("zone.howLong")}</Text>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {([null, 30, 60, 120, 180] as (number | null)[]).filter((m) => m === null || a.minutesUntilDeadline === null || m <= a.minutesUntilDeadline).map((m) => (
+                <Pressable key={String(m)} onPress={() => setMins(m)} accessibilityRole="button" accessibilityState={{ selected: mins === m }} aria-selected={mins === m}
+                  style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, borderWidth: 2, borderColor: mins === m ? C.blue : C.border, backgroundColor: mins === m ? C.selected : C.field }}>
+                  <Text style={{ fontWeight: "800", color: C.navy }}>{m === null ? t("zone.noLimit") : m < 60 ? `${m} min` : `${m / 60} ${lang === "sv" ? "tim" : "h"}`}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )}
         {a.allowedNow
-          ? <Btn label={t("zone.watch")} variant="yellow" onPress={ctl.confirm} disabled={ctl.busy} />
+          ? <Btn label={t("zone.watch")} variant="yellow" onPress={() => ctl.confirm(mins ?? undefined)} disabled={ctl.busy} />
           : <LinkBtn label={t("active.toMap")} onPress={back} />}
         <LinkBtn label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
         {a.allowedNow && <PayApp ctl={ctl} zoneCode={a.zoneCode} />}

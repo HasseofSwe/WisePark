@@ -31,6 +31,7 @@ const BASE = { lang: "sv", onboarded: true, cars: [{ plate: "ABC123", vehicle: "
 const STATES = {
   "utan parkering": { ...BASE },
   "pågående parkering": { ...BASE, active: ACTIVE },
+  "vald parkeringstid": { ...BASE, active: { ...ACTIVE, endAt: now + 60 * 60000, deadlineAt: now + 180 * 60000, reminders: [{ at: now + 45 * 60000, title: "x", body: "x", kind: "end" }] } },
   "ingen bil": { ...BASE, cars: [], selectedPlate: null },
 };
 /** Buttons whose job is to leave the app or need the phone (camera, other apps): an attempt counts as working. */
