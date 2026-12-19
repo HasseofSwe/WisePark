@@ -14,6 +14,7 @@ function Tile({ on, label, onPress, big }: { on: boolean; label: string; onPress
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
+      aria-selected={on}
       style={{ width: "47%", minHeight: big ? 72 : 40, paddingHorizontal: 10, borderRadius: 16, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field, alignItems: "center", justifyContent: "center" }}
     >
       {big && <Text style={{ fontSize: 24 }}>{big}</Text>}

@@ -40,10 +40,10 @@ export function mapHtml(points: MapPoint[], center: { lat: number; lng: number }
   return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>${LEAFLET_CSS}</style>
 <style>html,body,#m{margin:0;height:100%;background:#e9ece6;touch-action:none}
-.pin{width:34px;height:44px}.me{width:18px;height:18px;border-radius:50%;background:#0a4ea2;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,78,162,.25)}
+.leaflet-tile-pane{filter:saturate(.55) contrast(.92) brightness(1.04)}.pin{width:34px;height:44px}.me{width:18px;height:18px;border-radius:50%;background:#0a4ea2;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,78,162,.25)}
 .pl{background:#0a4ea2;color:#fff;font:800 12px system-ui;border-radius:10px;padding:3px 7px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .zl{color:#fff;font:800 12px system-ui;border-radius:11px;padding:4px 9px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25);display:inline-block;transform:translate(-50%,calc(-100% - 42px))}
-.leaflet-control-attribution{font-size:9px}.leaflet-top.leaflet-right{margin-top:64px}.leaflet-bar a{width:44px!important;height:44px!important;line-height:44px!important;font-size:26px!important}.leaflet-bar{border-radius:14px!important;box-shadow:0 2px 8px rgba(0,0,0,.3)!important;border:0!important;overflow:hidden}</style></head><body><div id="m"></div>
+.leaflet-control-attribution{font-size:9px}.leaflet-top.leaflet-right{margin-top:88px}.leaflet-bar a{width:44px!important;height:44px!important;line-height:44px!important;font-size:26px!important}.leaflet-bar{border-radius:14px!important;box-shadow:0 2px 8px rgba(0,0,0,.3)!important;border:0!important;overflow:hidden}</style></head><body><div id="m"></div>
 <script>${LEAFLET_JS.split("</script").join("<\\/script")}</script>
 <script>
 var m=L.map('m',{zoomControl:true,attributionControl:true,dragging:true,touchZoom:true,tap:true});

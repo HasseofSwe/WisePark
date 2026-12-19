@@ -166,7 +166,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
         <Text style={T.h3}>{t("account.cars")}</Text>
         {st.cars.map((c, i) => (
           <View key={c.plate}>
-            <Row first={i === 0} onPress={() => ctl.update({ selectedPlate: c.plate })}>
+            <Row first={i === 0} selected={st.selectedPlate === c.plate} onPress={() => ctl.update({ selectedPlate: c.plate })}>
               <Badge text={String(i + 1)} />
               <View style={{ flex: 1 }}>
                 <Text style={[T.b, { letterSpacing: 1 }]}>{c.plate.replace(/^([A-Z]{3})(.+)$/, "$1 $2")}</Text>
