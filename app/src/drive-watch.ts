@@ -17,6 +17,8 @@ type Native = {
   bondedDevices(): string;
   setBtDevice(address: string | null, name: string | null): void;
   getBtDevice(): string | null;
+  hasBgLocation(): boolean;
+  dismissPark(): void;
   getLog(): string;
   clearLog(): void;
 };
@@ -76,3 +78,18 @@ export async function btDevices(): Promise<BtDevice[] | null> {
 }
 export function btCar(): string | null { try { return native()?.getBtDevice() ?? null; } catch { return null; } }
 export function setBtCar(d: BtDevice | null) { try { native()?.setBtDevice(d?.address ?? null, d?.name ?? null); } catch { /* ignore */ } }
+
+/** "Tillåt alltid" for location: lets the closed app look up the rules when you leave the car. */
+export async function ensureBackgroundLocation(): Promise<boolean> {
+  if (Platform.OS !== "android") return false;
+  try {
+    const Location = await import("expo-location");
+    const fg = await Location.getForegroundPermissionsAsync();
+    if (!fg.granted && !(await Location.requestForegroundPermissionsAsync()).granted) return false;
+    if ((await Location.getBackgroundPermissionsAsync()).granted) return true;
+    return (await Location.requestBackgroundPermissionsAsync()).granted;
+  } catch { return false; }
+}
+export function hasBackgroundLocation(): boolean { try { return native()?.hasBgLocation() ?? false; } catch { return false; } }
+/** Removes the plain "left the car" notice once the richer one is shown. */
+export function dismissParkNotice() { try { native()?.dismissPark(); } catch { /* ignore */ } }

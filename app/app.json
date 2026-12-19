@@ -38,7 +38,9 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "WisePark använder din plats för att visa parkeringsreglerna där du har parkerat."
+          "locationWhenInUsePermission": "WisePark använder din plats för att visa parkeringsreglerna där du har parkerat.",
+          "locationAlwaysAndWhenInUsePermission": "WisePark använder din plats när du kliver ur bilen, även när appen är stängd, för att visa var du står och vilka regler som gäller.",
+          "isAndroidBackgroundLocationEnabled": true
         }
       ],
       "expo-notifications",

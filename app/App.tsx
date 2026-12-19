@@ -5,13 +5,14 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { FixWait, reminderPlan } from "../packages/core/src/index.ts";
+import { FixWait, getOperator, reminderPlan } from "../packages/core/src/index.ts";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
 import { syncDriveWatch } from "./src/drive-watch";
+import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
@@ -513,7 +514,14 @@ export default function App() {
   useEffect(() => {
     if (Platform.OS === "web") return;
     const resp = Notifications.addNotificationResponseReceivedListener((r) => {
-      if (r.notification.request.content.data?.kind === "ongoing") {
+      if (r.notification.request.content.data?.kind === "driveExit") {
+        setOverlay(null);
+        if (r.actionIdentifier === "pay") {
+          const op = getOperator(latest.current.st.operatorId);
+          if (op) openOperatorApp(op, String(r.notification.request.content.data?.zone || "") || null);
+        } else if (r.actionIdentifier === "sign") setTab("sign");
+        else setTab("home");
+      } else if (r.notification.request.content.data?.kind === "ongoing") {
         setOverlay(null);
         setTab(latest.current.st.active ? "active" : "home");
       }

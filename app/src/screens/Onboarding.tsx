@@ -4,7 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
-import { driveWatchAvailable, enableDriveWatch } from "../drive-watch";
+import { driveWatchAvailable, enableDriveWatch, ensureBackgroundLocation } from "../drive-watch";
 import { ensureNotificationPermission } from "../reminders";
 import { Logo } from "../ui/Logo";
 import { Badge, Btn, C, Card, Screen, Segmented, T, isDark } from "../ui/kit";
@@ -92,7 +92,7 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
           onPress={async () => {
             await Location.requestForegroundPermissionsAsync().catch(() => null);
             await ensureNotificationPermission().catch(() => false);
-            if (driveWatchAvailable() && (await enableDriveWatch())) ctl.update({ detectParking: true });
+            if (driveWatchAvailable() && (await enableDriveWatch())) { ctl.update({ detectParking: true }); await ensureBackgroundLocation(); }
             onDone();
           }}
         />
