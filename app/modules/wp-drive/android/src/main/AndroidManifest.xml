@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
   <application>
     <receiver android:name="expo.modules.wpdrive.DriveReceiver" android:exported="true">
       <intent-filter>
@@ -9,5 +10,10 @@
       </intent-filter>
     </receiver>
     <receiver android:name="expo.modules.wpdrive.TransitionReceiver" android:exported="false" />
+    <receiver android:name="expo.modules.wpdrive.BtReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>

@@ -25,3 +25,16 @@ class DriveReceiver : BroadcastReceiver() {
     if (DriveWatch.isEnabled(context)) DriveWatch.register(context)
   }
 }
+
+/** The chosen car's Bluetooth disconnected: the engine is off, so you have just left the car. */
+class BtReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    if (intent.action != android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED) return
+    val addr = DriveWatch.btAddress(context) ?: return
+    val dev = if (android.os.Build.VERSION.SDK_INT >= 33)
+      intent.getParcelableExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE, android.bluetooth.BluetoothDevice::class.java)
+    else @Suppress("DEPRECATION") intent.getParcelableExtra<android.bluetooth.BluetoothDevice>(android.bluetooth.BluetoothDevice.EXTRA_DEVICE)
+    if (dev?.address != addr) return
+    DriveWatch.onTransition(context, false, "bluetooth")
+  }
+}

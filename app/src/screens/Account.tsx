@@ -6,7 +6,7 @@ import { registerRemotePush, resetRemotePush, sendTestNotification } from "../re
 import { NotifOffCard } from "../ui/Permission";
 import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
-import { Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, T, TopBar } from "../ui/kit";
+import { Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
 import { PLACEHOLDER, s as inputStyle } from "./styles";
 import { VehicleForm, vehicleSummary } from "../ui/VehicleForm";
 import type { Car } from "../store";
@@ -195,6 +195,30 @@ export function Account({ ctl }: { ctl: Ctl }) {
       </Card>
 
       <NotifOffCard />
+      <Card>
+        <Text style={T.h3}>{t("notif.title")}</Text>
+        {([["soon", "notif.soon", "notif.soonSub"], ["move", "notif.move", "notif.moveSub"]] as const).map(([key, title, sub], i) => (
+          <View key={key}>
+            <Row first={i === 0}>
+              <View style={{ flex: 1 }}>
+                <Text style={T.b}>{t(title)}</Text>
+                <Text style={T.mut}>{t(sub)}</Text>
+              </View>
+              <Toggle value={st.notif[key]} onChange={(v) => ctl.update({ notif: { ...st.notif, [key]: v } })} label={t(title)} />
+            </Row>
+            {key === "soon" && st.notif.soon && (
+              <View style={{ paddingBottom: 10, gap: 6 }}>
+                <Text style={T.small}>{t("notif.soonBefore")}</Text>
+                <Segmented
+                  options={[5, 15, 30].map((m) => ({ id: String(m), label: `${m} min` }))}
+                  value={String(st.notif.soonMinutes)}
+                  onChange={(v) => ctl.update({ notif: { ...st.notif, soonMinutes: Number(v) as 5 | 15 | 30 } })}
+                />
+              </View>
+            )}
+          </View>
+        ))}
+      </Card>
       <Card>
         <Text style={T.h3}>{t("notif.testTitle")}</Text>
         <Text style={T.mut}>{notifTest ?? t("notif.testBody")}</Text>
