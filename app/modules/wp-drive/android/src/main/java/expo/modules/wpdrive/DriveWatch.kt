@@ -104,6 +104,7 @@ object DriveWatch {
   fun onTransition(c: Context, entered: Boolean, source: String = "activity") {
     val p = prefs(c)
     log(c, (if (entered) "event: start driving" else "event: left vehicle") + " ($source)")
+    trailOnTransition(c, entered, source)
     if (!p.getBoolean("enabled", false)) { log(c, "  skipped: off"); return }
     val active = p.getBoolean("active", false)
     val kind = if (entered) "stop" else "park"
@@ -115,6 +116,18 @@ object DriveWatch {
     notify(c, kind)
     if (kind == "park") startRichTask(c)
   }
+
+  /** Trail on while driving, off when you leave the car. Needs background location and the on switch. */
+  private fun trailOnTransition(c: Context, entered: Boolean, source: String) {
+    if (!prefs(c).getBoolean("enabled", false) || !hasBgLocation(c)) return
+    if (entered) { if (!prefs(c).getBoolean("active", false)) TrailService.start(c) }
+    else {
+      if (source == "bluetooth") prefs(c).edit().putLong("bt_at", System.currentTimeMillis()).apply()
+      else prefs(c).edit().remove("bt_at").apply()
+      TrailService.stop(c)
+    }
+  }
+  fun btAt(c: Context): Long = prefs(c).getLong("bt_at", 0L)
 
   private fun notify(c: Context, kind: String) {
     val nm = NotificationManagerCompat.from(c)

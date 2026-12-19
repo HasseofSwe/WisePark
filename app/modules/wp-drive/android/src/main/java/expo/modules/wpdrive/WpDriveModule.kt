@@ -24,6 +24,8 @@ class WpDriveModule : Module() {
     Function("getBtDevice") { DriveWatch.btName(ctx) }
     Function("hasBgLocation") { DriveWatch.hasBgLocation(ctx) }
     Function("dismissPark") { DriveWatch.dismissPark(ctx) }
+    Function("getTrail") { DriveTrail.get(ctx) }
+    Function("getBtAt") { DriveWatch.btAt(ctx).toDouble() }
     Function("getLog") { DriveWatch.getLog(ctx) }
     Function("clearLog") { DriveWatch.clearLog(ctx) }
   }

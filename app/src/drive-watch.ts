@@ -19,6 +19,8 @@ type Native = {
   getBtDevice(): string | null;
   hasBgLocation(): boolean;
   dismissPark(): void;
+  getTrail(): string;
+  getBtAt(): number;
   getLog(): string;
   clearLog(): void;
 };
@@ -93,3 +95,8 @@ export async function ensureBackgroundLocation(): Promise<boolean> {
 export function hasBackgroundLocation(): boolean { try { return native()?.hasBgLocation() ?? false; } catch { return false; } }
 /** Removes the plain "left the car" notice once the richer one is shown. */
 export function dismissParkNotice() { try { native()?.dismissPark(); } catch { /* ignore */ } }
+
+/** The rolling trail of positions kept while driving (empty if none), and when the car's Bluetooth disconnected (0 if not). */
+export function driveTrail(): { trail: import("../../packages/core/src/index.ts").TrailPoint[]; btAt: number } {
+  try { return { trail: JSON.parse(native()?.getTrail() ?? "[]"), btAt: native()?.getBtAt() ?? 0 }; } catch { return { trail: [], btAt: 0 }; }
+}
