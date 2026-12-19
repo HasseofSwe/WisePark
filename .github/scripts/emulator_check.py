@@ -30,11 +30,11 @@ def shot(name):
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
 
 print(adb("install", "-r", apk))
-for p in ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "POST_NOTIFICATIONS", "ACTIVITY_RECOGNITION"]:
+for p in ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "POST_NOTIFICATIONS", "ACTIVITY_RECOGNITION", "BLUETOOTH_CONNECT"]:
     adb("shell", "pm", "grant", PKG, f"android.permission.{p}", check=False)
 adb("emu", "geo", "fix", "18.05723", "59.31779", check=False)
 adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
-PRIORITY = ["Get started", "Allow and start", "Kom igång", "Tillåt och börja", "Continue", "Fortsätt", "Done", "Klar", "Skip", "Hoppa över"]
+PRIORITY = ["Get started", "Allow and start", "Kom igång", "Tillåt och börja", "Continue", "Fortsätt", "Done", "Klar", "Skip", "Hoppa över", "Allow", "Tillåt"]
 HOME = {"Jag har parkerat", "I've parked", "I\u2019ve parked"}
 reached = False
 for i in range(45):
@@ -46,7 +46,7 @@ for i in range(45):
         reached = True
         break
     for want in PRIORITY:
-        hit = next((x for x in ts if x[0].startswith(want)), None)
+        hit = next((x for x in ts if x[0] == want or (len(want) > 8 and x[0].startswith(want))), None)
         if hit:
             adb("shell", "input", "tap", str(hit[1]), str(hit[2]))
             break
