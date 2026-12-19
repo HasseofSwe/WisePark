@@ -117,13 +117,18 @@ export function Home({ ctl }: { ctl: Ctl }) {
             <Map points={[]} center={pickCenter} onMove={setPickNow} />
             <CenterPin />
           </>
-        ) : <Map points={points} center={center} padBottom={300} />}
+        ) : <Map points={points} center={center} padBottom={230} />}
       </View>
 
       <View style={s.top}>
         <View style={{ flex: 1 }}><Logo height={26} dark={isDark()} /></View>
         <RoundBtn icon="user" label={t("tabs.profile")} onPress={() => ctl.showTab("account")} />
       </View>
+      {ctl.here && !act && !picking && (
+        <Pressable onPress={switchCar} accessibilityRole="button" accessibilityLabel={t("veh.edit")} hitSlop={8} style={s.carTag}>
+          <Text style={{ fontSize: 11, color: C.mut, fontWeight: "700" }} numberOfLines={1}>{vehicleSummary(prof, t)}{myCar ? ` · ${myCar.plate}` : ""} ›</Text>
+        </Pressable>
+      )}
       <View style={{ flex: 1 }} pointerEvents="none" />
       {!picking && (
         <View style={s.fabs} pointerEvents="box-none">
@@ -189,12 +194,6 @@ export function Home({ ctl }: { ctl: Ctl }) {
                   {chk?.source === "demo" && <Chip label={t("home.demoRules")} tone="yellow" />}
                 </View>
                 <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />
-                <Pressable onPress={switchCar} accessibilityRole="button" style={[s.carLine, !asked && { backgroundColor: C.yellowSoft }]}>
-                  <Text style={[T.small, { flex: 1 }]} numberOfLines={1}>
-                    {t("veh.youDrive")} <Text style={{ color: C.navy, fontWeight: "800" }}>{vehicleSummary(prof, t)}</Text>{myCar ? ` · ${myCar.plate}` : ""}
-                  </Text>
-                  <Text style={{ color: C.blue, fontWeight: "800", fontSize: 13 }}>{asked && ctl.st.cars.length > 1 ? t("veh.switch") : t("veh.edit")} ›</Text>
-                </Pressable>
               </>
             )}
             {ctl.hereStatus === "error" && !ctl.here && <Text style={T.mut}>{t("home.uncertain")}</Text>}
@@ -221,8 +220,9 @@ export function Home({ ctl }: { ctl: Ctl }) {
 const shadow = { shadowColor: C.ink, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 };
 const s = themed(() => StyleSheet.create({
   top: { position: "absolute", top: 10, left: 12, right: 12, zIndex: 5, flexDirection: "row", alignItems: "center", backgroundColor: C.glass, borderRadius: 20, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, ...shadow },
-  fabs: { alignItems: "flex-end", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
-  sheet: { backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 18, shadowColor: C.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
-  carLine: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.soft },
-  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.grab, alignSelf: "center", marginBottom: 10 },
+  carTag: { position: "absolute", top: 74, left: 14, zIndex: 4, backgroundColor: C.glass, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, opacity: 0.9 },
+  fabs: { alignItems: "flex-start", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10, shadowColor: C.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
+  carLine: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.soft },
+  grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.grab, alignSelf: "center", marginBottom: 4 },
 }));

@@ -264,7 +264,7 @@ export function AnswerBox({ tone, label, big, sub, style }: { tone: "ok" | "warn
       </View>
       <Text style={{ fontSize: 14, fontWeight: "800", color: fg, letterSpacing: 0, opacity: 0.92 }}>{label}</Text>
       <Text style={[s.ansBig, { color: fg }]} adjustsFontSizeToFit numberOfLines={1}>{big}</Text>
-      {sub ? <Text style={{ fontSize: 14, color: fg, lineHeight: 20, opacity: 0.95 }}>{sub}</Text> : null}
+      {sub ? <Text style={{ fontSize: 13, color: fg, lineHeight: 17, opacity: 0.95 }}>{sub}</Text> : null}
     </View>
   );
 }
@@ -335,7 +335,7 @@ const s = themed(() => StyleSheet.create({
   h1: { fontSize: 24, fontWeight: "900", letterSpacing: -0.4, color: C.navy },
   back: { width: 40, height: 40, borderRadius: 14, backgroundColor: C.card, shadowColor: C.ink, shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2, alignItems: "center", justifyContent: "center" },
   card: { backgroundColor: C.card, borderRadius: 22, padding: 16, marginBottom: 12, shadowColor: C.ink, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
-  btn: { borderRadius: 18, paddingVertical: 15, paddingHorizontal: 16, minHeight: 56, alignItems: "center", justifyContent: "center", marginTop: 10 },
+  btn: { borderRadius: 18, paddingVertical: 11, paddingHorizontal: 16, minHeight: 50, alignItems: "center", justifyContent: "center", marginTop: 8 },
   btnText: { fontWeight: "900", fontSize: 17, textAlign: "center" },
   chip: { alignSelf: "flex-start", borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line },
@@ -345,10 +345,10 @@ const s = themed(() => StyleSheet.create({
   seg: { flex: 1, borderWidth: 2, borderColor: C.border, borderRadius: 14, paddingVertical: 10, alignItems: "center", backgroundColor: C.field },
   segOn: { borderColor: C.blue, backgroundColor: C.selected },
   round: { width: 50, height: 50, borderRadius: 16, backgroundColor: C.card, alignItems: "center", justifyContent: "center", shadowColor: C.ink, shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
-  ans: { borderRadius: 22, paddingVertical: 16, paddingHorizontal: 18, overflow: "hidden" },
+  ans: { borderRadius: 20, paddingVertical: 11, paddingHorizontal: 16, overflow: "hidden" },
   ansMark: { position: "absolute", right: -8, top: -8 },
-  ansBig: { fontSize: 34, fontWeight: "900", letterSpacing: -1, marginVertical: 3, fontVariant: ["tabular-nums"] },
-  lnk: { minHeight: 44, paddingTop: 12, paddingBottom: 4, justifyContent: "center" },
+  ansBig: { fontSize: 28, fontWeight: "900", letterSpacing: -0.8, marginVertical: 1 },
+  lnk: { minHeight: 40, paddingTop: 8, paddingBottom: 2, justifyContent: "center" },
   backdrop: { backgroundColor: "rgba(5,16,31,0.4)", justifyContent: "flex-end", zIndex: 40 },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 18, paddingTop: 10, paddingBottom: 26 },
   grab: { width: 40, height: 5, borderRadius: 3, backgroundColor: C.grab, alignSelf: "center", marginBottom: 12 },
