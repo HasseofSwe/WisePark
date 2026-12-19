@@ -22,6 +22,8 @@ class WpDriveModule : Module() {
     Function("bondedDevices") { DriveWatch.bondedDevices(ctx) }
     Function("setBtDevice") { address: String?, name: String? -> DriveWatch.setBtDevice(ctx, address, name) }
     Function("getBtDevice") { DriveWatch.btName(ctx) }
+    Function("hasBgLocation") { DriveWatch.hasBgLocation(ctx) }
+    Function("dismissPark") { DriveWatch.dismissPark(ctx) }
     Function("getLog") { DriveWatch.getLog(ctx) }
     Function("clearLog") { DriveWatch.clearLog(ctx) }
   }

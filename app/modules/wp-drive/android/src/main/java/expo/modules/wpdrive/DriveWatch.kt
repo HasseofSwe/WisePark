@@ -57,6 +57,21 @@ object DriveWatch {
     log(c, "unregister")
   }
 
+  fun hasBgLocation(c: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+      ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+  fun dismissPark(c: Context) { NotificationManagerCompat.from(c).cancel(7101) }
+
+  /** Starts the JS task that looks up street and rules and replaces the plain notice. */
+  private fun startRichTask(c: Context) {
+    if (!hasBgLocation(c)) { log(c, "  rich notice: no background location"); return }
+    try {
+      c.startService(Intent(c, DriveTaskService::class.java))
+      com.facebook.react.HeadlessJsTaskService.acquireWakeLockNow(c)
+      log(c, "  rich notice: task started")
+    } catch (e: Exception) { log(c, "  rich notice: failed ${e.message}") }
+  }
+
   // --- Bluetooth: the car's Bluetooth disconnecting = engine off, faster than activity recognition ---
   fun hasBtPermission(c: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
@@ -98,6 +113,7 @@ object DriveWatch {
     if (now - p.getLong("last_$kind", 0L) < MIN_GAP_MS) { log(c, "  skipped: too soon"); return }
     p.edit().putLong("last_$kind", now).apply()
     notify(c, kind)
+    if (kind == "park") startRichTask(c)
   }
 
   private fun notify(c: Context, kind: String) {

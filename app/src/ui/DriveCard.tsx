@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Linking, Platform, Text, View } from "react-native";
 import * as Notifications from "expo-notifications";
-import { btCar, btDevices, setBtCar, type BtDevice, clearDriveLog, disableDriveWatch, driveLog, driveWatchAvailable, enableDriveWatch } from "../drive-watch";
+import { ensureBackgroundLocation, hasBackgroundLocation, btCar, btDevices, setBtCar, type BtDevice, clearDriveLog, disableDriveWatch, driveLog, driveWatchAvailable, enableDriveWatch } from "../drive-watch";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Btn, C, Card, LinkBtn, T, Toggle } from "./kit";
@@ -27,7 +27,7 @@ export function DriveBanner({ ctl }: { ctl: Ctl }) {
         variant="yellow"
         onPress={async () => {
           setDenied(false);
-          if (await enableDriveWatch()) ctl.update({ detectParking: true });
+          if (await enableDriveWatch()) { ctl.update({ detectParking: true }); await ensureBackgroundLocation(); }
           else setDenied(true);
         }}
       />
@@ -51,6 +51,7 @@ export function DriveCard({ ctl }: { ctl: Ctl }) {
       const ok = await enableDriveWatch();
       if (!ok) return setDenied(true);
       ctl.update({ detectParking: true });
+      await ensureBackgroundLocation();
     } else {
       disableDriveWatch();
       ctl.update({ detectParking: false });
@@ -79,6 +80,12 @@ export function DriveCard({ ctl }: { ctl: Ctl }) {
             <LinkBtn key={d.address} label={d.name} onPress={() => { setBtCar(d); setCar(d.name); setList(null); }} />
           )))}
           {car && <LinkBtn label={t("drive.btClear")} onPress={() => { setBtCar(null); setCar(null); }} />}
+        </>
+      )}
+      {on && !hasBackgroundLocation() && (
+        <>
+          <Text style={T.small}>{t("drive.bgNeeded")}</Text>
+          <LinkBtn label={t("drive.bgAllow")} onPress={() => { ensureBackgroundLocation().then((ok) => { if (!ok) Linking.openSettings().catch(() => {}); }); }} />
         </>
       )}
       {on && <LinkBtn label={t("drive.battery")} onPress={openBatterySettings} />}
