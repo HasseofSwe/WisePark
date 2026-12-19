@@ -34,7 +34,7 @@ for p in ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_L
     adb("shell", "pm", "grant", PKG, f"android.permission.{p}", check=False)
 adb("emu", "geo", "fix", "18.05723", "59.31779", check=False)
 adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
-PRIORITY = ["Get started", "Allow and start", "Kom igång", "Tillåt och börja"]
+PRIORITY = ["Get started", "Allow and start", "Kom igång", "Tillåt och börja", "Continue", "Fortsätt", "Done", "Klar", "Skip", "Hoppa över"]
 HOME = {"Jag har parkerat", "I've parked", "I\u2019ve parked"}
 reached = False
 for i in range(45):
