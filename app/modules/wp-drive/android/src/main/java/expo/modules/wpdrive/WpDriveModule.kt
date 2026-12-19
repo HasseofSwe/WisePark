@@ -18,6 +18,10 @@ class WpDriveModule : Module() {
     Function("isEnabled") { DriveWatch.isEnabled(ctx) }
     Function("setParkingActive") { on: Boolean -> DriveWatch.setParkingActive(ctx, on) }
     Function("setTexts") { json: String -> DriveWatch.setTexts(ctx, json) }
+    Function("hasBtPermission") { DriveWatch.hasBtPermission(ctx) }
+    Function("bondedDevices") { DriveWatch.bondedDevices(ctx) }
+    Function("setBtDevice") { address: String?, name: String? -> DriveWatch.setBtDevice(ctx, address, name) }
+    Function("getBtDevice") { DriveWatch.btName(ctx) }
     Function("getLog") { DriveWatch.getLog(ctx) }
     Function("clearLog") { DriveWatch.clearLog(ctx) }
   }

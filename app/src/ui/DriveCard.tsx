@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Linking, Platform, Text, View } from "react-native";
 import * as Notifications from "expo-notifications";
-import { clearDriveLog, disableDriveWatch, driveLog, driveWatchAvailable, enableDriveWatch } from "../drive-watch";
+import { btCar, btDevices, setBtCar, type BtDevice, clearDriveLog, disableDriveWatch, driveLog, driveWatchAvailable, enableDriveWatch } from "../drive-watch";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Btn, C, Card, LinkBtn, T, Toggle } from "./kit";
@@ -40,6 +40,9 @@ export function DriveCard({ ctl }: { ctl: Ctl }) {
   const { t } = useT();
   const [denied, setDenied] = useState(false);
   const [log, setLog] = useState<string[] | null>(null);
+  const [car, setCar] = useState<string | null>(() => btCar());
+  const [list, setList] = useState<BtDevice[] | null>(null);
+  const [btDenied, setBtDenied] = useState(false);
   if (!driveWatchAvailable()) return null;
   const on = ctl.st.detectParking;
   const change = async (v: boolean) => {
@@ -63,6 +66,21 @@ export function DriveCard({ ctl }: { ctl: Ctl }) {
         <Toggle value={on} onChange={change} label={t("drive.title")} />
       </View>
       {denied && <Text style={[T.small, { marginTop: 8 }]}>{t("drive.denied")}</Text>}
+      {on && (
+        <>
+          <Text style={[T.b, { marginTop: 10 }]}>{t("drive.btTitle")}</Text>
+          <Text style={T.mut}>{car ? t("drive.btChosen", { name: car }) : t("drive.btSub")}</Text>
+          <LinkBtn
+            label={t("drive.btPick")}
+            onPress={async () => { setBtDenied(false); const d = await btDevices(); if (d === null) setBtDenied(true); setList(d); }}
+          />
+          {btDenied && <Text style={T.small}>{t("drive.btDenied")}</Text>}
+          {list && (list.length === 0 ? <Text style={T.small}>{t("drive.btNone")}</Text> : list.map((d) => (
+            <LinkBtn key={d.address} label={d.name} onPress={() => { setBtCar(d); setCar(d.name); setList(null); }} />
+          )))}
+          {car && <LinkBtn label={t("drive.btClear")} onPress={() => { setBtCar(null); setCar(null); }} />}
+        </>
+      )}
       {on && <LinkBtn label={t("drive.battery")} onPress={openBatterySettings} />}
       {on && (
         <LinkBtn
