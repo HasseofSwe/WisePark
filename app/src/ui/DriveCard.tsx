@@ -19,7 +19,7 @@ export function DriveBanner({ ctl }: { ctl: Ctl }) {
   const [denied, setDenied] = useState(false);
   if (!driveWatchAvailable() || ctl.st.detectParking) return null;
   return (
-    <Card style={{ position: "absolute", top: 64, left: 14, right: 14, zIndex: 20, borderWidth: 2, borderColor: C.yellow }}>
+    <Card style={{ position: "absolute", top: 84, left: 14, right: 14, zIndex: 20, borderWidth: 2, borderColor: C.yellow }}>
       <Text style={T.h3}>{t("drive.bannerTitle")}</Text>
       <Text style={T.mut}>{t("drive.bannerBody")}</Text>
       <Btn
