@@ -33,6 +33,7 @@ function CenterPin() {
   );
 }
 import { Map } from "../ui/Map";
+import { DriveBanner } from "../ui/DriveCard";
 import type { MapPoint } from "../ui/map-html";
 
 /** Start screen: the map fills the screen, one panel at the bottom, one yellow button. */
@@ -124,6 +125,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <View style={{ flex: 1 }}><Logo height={26} dark={isDark()} /></View>
         <RoundBtn icon="user" label={t("tabs.profile")} onPress={() => ctl.showTab("account")} />
       </View>
+      {!picking && !act && <DriveBanner ctl={ctl} />}
       <View style={{ flex: 1 }} pointerEvents="none" />
       {!picking && (
         <View style={s.fabs} pointerEvents="box-none">

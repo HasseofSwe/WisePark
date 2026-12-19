@@ -96,8 +96,8 @@ object DriveWatch {
   }
 
   private fun texts(c: Context, kind: String): Pair<String, String> {
-    val sv = Pair(if (kind == "park") "Glöm inte att starta parkeringen" else "Glöm inte att stänga av parkeringen",
-      if (kind == "park") "Tryck för att öppna WisePark och se vad som gäller här." else "Du verkar börja åka. Stoppa parkeringen i din parkeringsapp.")
+    val sv = Pair(if (kind == "park") "Du har klivit ur bilen. Har du startat parkeringen?" else "Glöm inte att stänga av parkeringen",
+      if (kind == "park") "Tryck för att se vad som gäller här och öppna din parkeringsapp." else "Du verkar börja åka. Stoppa parkeringen i din parkeringsapp.")
     val raw = prefs(c).getString("texts", null) ?: return sv
     return try {
       val o = org.json.JSONObject(raw)
