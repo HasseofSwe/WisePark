@@ -113,18 +113,48 @@ object DriveWatch {
     val now = System.currentTimeMillis()
     if (now - p.getLong("last_$kind", 0L) < MIN_GAP_MS) { log(c, "  skipped: too soon"); return }
     p.edit().putLong("last_$kind", now).apply()
-    notify(c, kind)
-    if (kind == "park") startRichTask(c)
+    if (kind == "park") scheduleExitNotice(c, p.getInt("exit_delay_sec", 60)) else notify(c, kind)
+  }
+
+  fun setExitDelay(c: Context, sec: Int) { prefs(c).edit().putInt("exit_delay_sec", sec.coerceIn(0, 6 * 3600)).apply() }
+  fun exitDelay(c: Context): Int = prefs(c).getInt("exit_delay_sec", 60)
+
+  /** The "you left the car" notice, after the user's chosen delay (0 = at once). */
+  private fun scheduleExitNotice(c: Context, delaySec: Int) {
+    cancelExitNotice(c)
+    when {
+      delaySec <= 0 -> fireExitNotice(c)
+      // The trail service is a foreground service: it keeps the process alive for exact short delays.
+      TrailService.isRunning(c) -> { TrailService.finishIn(c, delaySec); log(c, "  notice in $delaySec s (service)") }
+      else -> {
+        val am = c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delaySec * 1000L, exitAlarm(c))
+        log(c, "  notice in $delaySec s (alarm)")
+      }
+    }
+  }
+  private fun exitAlarm(c: Context): PendingIntent =
+    PendingIntent.getBroadcast(c, 4713, Intent(c, ExitNoticeReceiver::class.java).setPackage(c.packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  fun cancelExitNotice(c: Context) {
+    try { (c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).cancel(exitAlarm(c)) } catch (_: Exception) {}
+    TrailService.cancelFinish(c)
+  }
+
+  /** Posts the plain notice and starts the rich one, unless a parking was started meanwhile. */
+  fun fireExitNotice(c: Context) {
+    val p = prefs(c)
+    if (!p.getBoolean("enabled", false) || p.getBoolean("active", false)) { log(c, "  notice skipped (off or parking active)"); return }
+    notify(c, "park")
+    startRichTask(c)
   }
 
   /** Trail on while driving, off when you leave the car. Needs background location and the on switch. */
   private fun trailOnTransition(c: Context, entered: Boolean, source: String) {
     if (!prefs(c).getBoolean("enabled", false) || !hasBgLocation(c)) return
-    if (entered) { if (!prefs(c).getBoolean("active", false)) TrailService.start(c) }
+    if (entered) { cancelExitNotice(c); if (!prefs(c).getBoolean("active", false)) TrailService.start(c) }
     else {
       if (source == "bluetooth") prefs(c).edit().putLong("bt_at", System.currentTimeMillis()).apply()
       else prefs(c).edit().remove("bt_at").apply()
-      TrailService.stop(c)
     }
   }
   fun btAt(c: Context): Long = prefs(c).getLong("bt_at", 0L)

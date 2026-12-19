@@ -26,6 +26,7 @@ class WpDriveModule : Module() {
     Function("dismissPark") { DriveWatch.dismissPark(ctx) }
     Function("getTrail") { DriveTrail.get(ctx) }
     Function("getBtAt") { DriveWatch.btAt(ctx).toDouble() }
+    Function("setExitDelay") { sec: Int -> DriveWatch.setExitDelay(ctx, sec) }
     Function("getLog") { DriveWatch.getLog(ctx) }
     Function("clearLog") { DriveWatch.clearLog(ctx) }
   }

@@ -14,6 +14,8 @@
       </intent-filter>
     </receiver>
     <service android:name="expo.modules.wpdrive.TrailService" android:exported="false" android:foregroundServiceType="location" />
+    <receiver android:name="expo.modules.wpdrive.WalkReceiver" android:exported="false" />
+    <receiver android:name="expo.modules.wpdrive.ExitNoticeReceiver" android:exported="false" />
     <service android:name="expo.modules.wpdrive.DriveTaskService" android:exported="false" />
     <receiver android:name="expo.modules.wpdrive.TransitionReceiver" android:exported="false" />
     <receiver android:name="expo.modules.wpdrive.BtReceiver" android:exported="true">

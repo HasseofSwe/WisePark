@@ -21,6 +21,7 @@ type Native = {
   dismissPark(): void;
   getTrail(): string;
   getBtAt(): number;
+  setExitDelay(sec: number): void;
   getLog(): string;
   clearLog(): void;
 };
@@ -50,12 +51,13 @@ export async function enableDriveWatch(): Promise<boolean> {
 export function disableDriveWatch() { try { native()?.stop(); } catch { /* ignore */ } }
 
 /** Keeps the native side in step with the app: is a parking active, and the notification texts. */
-export function syncDriveWatch(opts: { on: boolean; parkingActive: boolean; texts: { parkTitle: string; parkBody: string; stopTitle: string; stopBody: string } }) {
+export function syncDriveWatch(opts: { on: boolean; parkingActive: boolean; exitDelaySec: number; texts: { parkTitle: string; parkBody: string; stopTitle: string; stopBody: string } }) {
   const m = native();
   if (!m) return;
   try {
     m.setParkingActive(opts.parkingActive);
     m.setTexts(JSON.stringify(opts.texts));
+    m.setExitDelay(Math.max(0, Math.round(opts.exitDelaySec)));
     // Register again at every start so a lost registration heals itself.
     if (opts.on && m.hasPermission()) m.start().catch(() => {});
     else if (!opts.on && m.isEnabled()) m.stop();
