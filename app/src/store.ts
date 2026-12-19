@@ -111,7 +111,16 @@ export interface ActiveParking {
   noFee?: boolean;
 }
 
+/** Where the car stood when "you left the car" fired (saved by the closed app). */
+export interface ExitSpot { lat: number; lng: number; at: number; street: string; zoneCode: string | null }
+export function recentExit(st: Pick<AppState, "lastExit" | "active">, now = Date.now()): ExitSpot | null {
+  const e = st.lastExit;
+  return e && !st.active && now - e.at < 12 * 3600_000 ? e : null;
+}
+
 export interface AppState {
+  /** Latest spot saved at "you left the car"; shown as the car until a parking starts. */
+  lastExit?: ExitSpot | null;
   lang: Lang | null;
   cars: Car[];
   selectedPlate: string | null;

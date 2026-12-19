@@ -13,7 +13,7 @@ import { checkLocation, setVehicleProfile, streetNameAt } from "./api";
 import { CHANNEL_REMINDERS, ensureChannels } from "./channels";
 import { dismissParkNotice } from "./drive-watch";
 import { deviceLang, translate, type Key } from "./i18n";
-import { loadState, userProfile } from "./store";
+import { loadState, saveState, userProfile } from "./store";
 
 export const DRIVE_CATEGORY = "wp-drive-exit";
 
@@ -46,9 +46,13 @@ export async function runDriveExit(): Promise<void> {
   const t = (k: Key, v?: Record<string, string | number>) => translate(lang, k, v);
   const fix = await goodFix();
   if (!fix) return;
+  // Remember where the car stands at once, before any network lookup can fail.
+  const at = Date.now();
+  await saveState({ ...(await loadState()), lastExit: { lat: fix.lat, lng: fix.lng, at, street: "", zoneCode: null } });
   setVehicleProfile(userProfile(st));
   const check = await checkLocation(fix.lat, fix.lng, fix.accuracy);
   const street = check.streetName ?? (await streetNameAt(fix.lat, fix.lng).catch(() => ""));
+  await saveState({ ...(await loadState()), lastExit: { lat: fix.lat, lng: fix.lng, at, street, zoneCode: check.zoneCode } });
   const op = getOperator(st.operatorId);
   const haveRules = !!check.assessment && check.match.confidence === "high" && !check.problem && !check.unclear;
   let body: string;
