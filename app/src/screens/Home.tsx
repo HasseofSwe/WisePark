@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { answerFor, permitNote, whenText } from "../answer";
@@ -33,6 +33,7 @@ function CenterPin() {
   );
 }
 import { Map } from "../ui/Map";
+import { DriveBanner } from "../ui/DriveCard";
 import type { MapPoint } from "../ui/map-html";
 
 /** Start screen: the map fills the screen, one panel at the bottom, one yellow button. */
@@ -103,8 +104,21 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const car = act?.parkedAt ?? null;
   // The map shows at once: where the car is, the latest answer or GPS fix, the last known position, or Stockholm.
   const center = car ?? meFix ?? ctl.mapPos ?? STOCKHOLM;
+  // The yellow pin stays in the middle of the map: move the map and the answer follows the pin (after a short pause).
+  const lastPin = useRef<{ lat: number; lng: number } | null>(null);
+  const pinTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onPinMove = (c: { lat: number; lng: number }) => {
+    const ref = lastPin.current ?? ctl.here?.fix ?? null;
+    if (!ref) { lastPin.current = c; return; }
+    const m = Math.hypot((c.lat - ref.lat) * 111000, (c.lng - ref.lng) * 111000 * Math.cos((c.lat * Math.PI) / 180));
+    if (m < 25) return;
+    lastPin.current = c;
+    if (pinTimer.current) clearTimeout(pinTimer.current);
+    pinTimer.current = setTimeout(() => { ctl.setManualPlace(c.lat, c.lng); }, 700);
+  };
+  useEffect(() => { lastPin.current = null; }, [ctl.here?.fix?.lat, ctl.here?.fix?.lng]);
+  useEffect(() => () => { if (pinTimer.current) clearTimeout(pinTimer.current); }, []);
   const points: MapPoint[] = [
-    ...(ctl.here && ans && !act && !problem ? [{ lat: ctl.here.fix.lat, lng: ctl.here.fix.lng, kind: "zone" as const, tone: ans.map.tone, label: ans.map.label }] : []),
     ...(meFix ? [{ lat: meFix.lat, lng: meFix.lng, kind: "me" as const, accuracy: meFix.accuracy > 30 ? meFix.accuracy : undefined }] : []),
     ...(car ? [{ ...car, kind: "car" as const }] : []),
   ];
@@ -117,23 +131,28 @@ export function Home({ ctl }: { ctl: Ctl }) {
             <Map points={[]} center={pickCenter} onMove={setPickNow} />
             <CenterPin />
           </>
-        ) : <Map points={points} center={center} padBottom={230} />}
+        ) : act ? <Map points={points} center={center} padBottom={230} /> : (
+          <>
+            <Map points={points} center={center} onMove={onPinMove} />
+            <CenterPin />
+          </>
+        )}
       </View>
 
       <View style={s.top}>
         <View style={{ flex: 1 }}><Logo height={26} dark={isDark()} /></View>
         <RoundBtn icon="user" label={t("tabs.profile")} onPress={() => ctl.showTab("account")} />
       </View>
+      {!picking && !act && <DriveBanner ctl={ctl} />}
       {ctl.here && !act && !picking && (
         <Pressable onPress={switchCar} accessibilityRole="button" accessibilityLabel={t("veh.edit")} hitSlop={8} style={s.carTag}>
-          <Text style={{ fontSize: 11, color: C.mut, fontWeight: "700" }} numberOfLines={1}>{vehicleSummary(prof, t)}{myCar ? ` · ${myCar.plate}` : ""} ›</Text>
+          <Text style={{ fontSize: 13, color: C.navy, fontWeight: "800" }} numberOfLines={1}>{vehicleSummary(prof, t)}{myCar ? ` · ${myCar.plate}` : ""} ›</Text>
         </Pressable>
       )}
       <View style={{ flex: 1 }} pointerEvents="none" />
       {!picking && (
         <View style={s.fabs} pointerEvents="box-none">
           <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
-          <RoundBtn icon="locate" label={t("home.locate")} color={C.blue} onPress={() => ctl.locateHere(true)} />
         </View>
       )}
 
@@ -207,9 +226,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
                   <LinkBtn label={t("home.iParked")} onPress={ctl.iParked} />
                 </>
               : <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />}
-            {ctl.manualPlace
-              ? <LinkBtn label={t("home.useGps")} onPress={() => ctl.locateHere(true)} />
-              : <LinkBtn label={t("home.otherPlace")} onPress={startPicking} />}
+            {ctl.manualPlace && <LinkBtn label={t("home.useGps")} onPress={() => ctl.locateHere(true)} />}
           </>
         )}
       </View>
@@ -220,7 +237,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
 const shadow = { shadowColor: C.ink, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 };
 const s = themed(() => StyleSheet.create({
   top: { position: "absolute", top: 10, left: 12, right: 12, zIndex: 5, flexDirection: "row", alignItems: "center", backgroundColor: C.glass, borderRadius: 20, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, ...shadow },
-  carTag: { position: "absolute", top: 74, left: 14, zIndex: 4, backgroundColor: C.glass, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, opacity: 0.9 },
+  carTag: { position: "absolute", top: 74, left: 14, zIndex: 4, backgroundColor: C.glass, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5, ...shadow },
   fabs: { alignItems: "flex-start", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10, shadowColor: C.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
   carLine: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.soft },

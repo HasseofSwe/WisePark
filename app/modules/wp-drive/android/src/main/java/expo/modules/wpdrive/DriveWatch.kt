@@ -57,15 +57,38 @@ object DriveWatch {
     log(c, "unregister")
   }
 
+  // --- Bluetooth: the car's Bluetooth disconnecting = engine off, faster than activity recognition ---
+  fun hasBtPermission(c: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+      ContextCompat.checkSelfPermission(c, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+
+  /** Paired devices as JSON [{name,address}] (needs the Bluetooth permission). */
+  @android.annotation.SuppressLint("MissingPermission")
+  fun bondedDevices(c: Context): String {
+    val arr = JSONArray()
+    if (!hasBtPermission(c)) return arr.toString()
+    try {
+      val bm = c.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager
+      for (d in bm?.adapter?.bondedDevices ?: emptySet()) arr.put(org.json.JSONObject().put("name", d.name ?: d.address).put("address", d.address))
+    } catch (_: Exception) {}
+    return arr.toString()
+  }
+  fun setBtDevice(c: Context, address: String?, name: String?) {
+    prefs(c).edit().apply { if (address == null) { remove("bt_addr"); remove("bt_name") } else { putString("bt_addr", address); putString("bt_name", name ?: address) } }.apply()
+    log(c, "bluetooth car: ${name ?: "none"}")
+  }
+  fun btName(c: Context): String? = prefs(c).getString("bt_name", null)
+  fun btAddress(c: Context): String? = prefs(c).getString("bt_addr", null)
+
   fun setEnabled(c: Context, on: Boolean) { prefs(c).edit().putBoolean("enabled", on).apply() }
   fun isEnabled(c: Context) = prefs(c).getBoolean("enabled", false)
   fun setParkingActive(c: Context, on: Boolean) { prefs(c).edit().putBoolean("active", on).apply() }
   fun setTexts(c: Context, json: String) { prefs(c).edit().putString("texts", json).apply() }
 
   /** Called by TransitionReceiver for each transition. */
-  fun onTransition(c: Context, entered: Boolean) {
+  fun onTransition(c: Context, entered: Boolean, source: String = "activity") {
     val p = prefs(c)
-    log(c, if (entered) "event: start driving" else "event: left vehicle")
+    log(c, (if (entered) "event: start driving" else "event: left vehicle") + " ($source)")
     if (!p.getBoolean("enabled", false)) { log(c, "  skipped: off"); return }
     val active = p.getBoolean("active", false)
     val kind = if (entered) "stop" else "park"
@@ -96,8 +119,8 @@ object DriveWatch {
   }
 
   private fun texts(c: Context, kind: String): Pair<String, String> {
-    val sv = Pair(if (kind == "park") "Glöm inte att starta parkeringen" else "Glöm inte att stänga av parkeringen",
-      if (kind == "park") "Tryck för att öppna WisePark och se vad som gäller här." else "Du verkar börja åka. Stoppa parkeringen i din parkeringsapp.")
+    val sv = Pair(if (kind == "park") "Du har klivit ur bilen. Har du startat parkeringen?" else "Glöm inte att stänga av parkeringen",
+      if (kind == "park") "Tryck för att se vad som gäller här och öppna din parkeringsapp." else "Du verkar börja åka. Stoppa parkeringen i din parkeringsapp.")
     val raw = prefs(c).getString("texts", null) ?: return sv
     return try {
       val o = org.json.JSONObject(raw)

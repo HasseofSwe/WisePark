@@ -13,6 +13,10 @@ type Native = {
   isEnabled(): boolean;
   setParkingActive(on: boolean): void;
   setTexts(json: string): void;
+  hasBtPermission(): boolean;
+  bondedDevices(): string;
+  setBtDevice(address: string | null, name: string | null): void;
+  getBtDevice(): string | null;
   getLog(): string;
   clearLog(): void;
 };
@@ -58,3 +62,17 @@ export function driveLog(): string[] {
   try { return JSON.parse(native()?.getLog() ?? "[]"); } catch { return []; }
 }
 export function clearDriveLog() { try { native()?.clearLog(); } catch { /* ignore */ } }
+
+/** Bluetooth: the user picks their car once; its disconnect means "just left the car". */
+export type BtDevice = { name: string; address: string };
+export async function btDevices(): Promise<BtDevice[] | null> {
+  const m = native();
+  if (!m) return null;
+  if (!m.hasBtPermission()) {
+    const r = await PermissionsAndroid.request("android.permission.BLUETOOTH_CONNECT" as never).catch(() => "denied");
+    if (r !== PermissionsAndroid.RESULTS.GRANTED) return null;
+  }
+  try { return JSON.parse(m.bondedDevices()); } catch { return []; }
+}
+export function btCar(): string | null { try { return native()?.getBtDevice() ?? null; } catch { return null; } }
+export function setBtCar(d: BtDevice | null) { try { native()?.setBtDevice(d?.address ?? null, d?.name ?? null); } catch { /* ignore */ } }
