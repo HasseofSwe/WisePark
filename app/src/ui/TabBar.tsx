@@ -3,11 +3,12 @@ import { useT, type Key } from "../i18n";
 import type { Ctl, Overlay } from "../ctl";
 import { C, Icon, type IconName, type Tab, themed } from "./kit";
 
-export type TabGroup = "map" | "parking" | "sign";
+export type TabGroup = "map" | "parking" | "sign" | "places";
 const TABS: { id: TabGroup; icon: IconName; label: Key; tab: Tab }[] = [
   { id: "map", icon: "map", label: "tabs.map", tab: "home" },
   { id: "parking", icon: "clock", label: "tabs.parking", tab: "active" },
-  { id: "sign", icon: "camera", label: "tabs.sign", tab: "sign" },
+  { id: "sign", icon: "camera", label: "tabs.check", tab: "sign" },
+  { id: "places", icon: "pin", label: "tabs.places", tab: "places" },
 ];
 
 /** Which bottom tab a page belongs to; null = a profile page (no tab lit). */
@@ -16,10 +17,11 @@ export function groupOf(tab: Tab, overlay: Overlay): TabGroup | null {
   if (tab === "home") return "map";
   if (tab === "active") return "parking";
   if (tab === "sign") return "sign";
+  if (tab === "places") return "places";
   return null;
 }
 
-/** Three fixed tabs at the bottom: Karta, Min parkering, Fota skylt. */
+/** Four fixed tabs at the bottom: Karta, Min parkering, Kontrollera, Mina platser. */
 export function TabBar({ ctl, current }: { ctl: Ctl; current: TabGroup | null }) {
   const { t } = useT();
   const on = !!ctl.st.active;

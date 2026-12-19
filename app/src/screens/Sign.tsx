@@ -25,6 +25,16 @@ const hhmm = (s: string) => {
   return m[2] && m[2] !== "00" ? `${m[1].padStart(2, "0")}:${m[2]}` : m[1].padStart(2, "0");
 };
 
+/** One of the three result parts: what it says, what it means, what to keep in mind. */
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Card>
+      <Text style={[T.small, { fontWeight: "800", color: C.blue, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }]}>{title}</Text>
+      {children}
+    </Card>
+  );
+}
+
 /** Photograph the sign. The AI reads it and the answer is compared with the city's rules. */
 export function Sign({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
@@ -33,7 +43,6 @@ export function Sign({ ctl }: { ctl: Ctl }) {
   const [noCam, setNoCam] = useState(false);
   const [busy, setBusy] = useState(false);
   const [shot, setShot] = useState<Shot | null>(null);
-  const home = () => ctl.back();
 
   async function read(s: Omit<Shot, "ai">, fresh = false) {
     setShot({ ...s, ai: null });
@@ -121,35 +130,32 @@ export function Sign({ ctl }: { ctl: Ctl }) {
       body = (
         <>
           <AnswerBox tone={tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginBottom: 12 }} />
-          <Card>
+          <Part title={t("sign.p1")}>
+            {shownRules.map((r, i) => {
+              const [a, b] = ruleRow(r);
+              return (
+                <Row key={i} first={i === 0}>
+                  <Text style={[T.small, { flex: 1, color: C.navy }]}>{a}</Text>
+                  <Text style={[T.b, { fontSize: 14, textAlign: "right", flexShrink: 1 }]}>{b}</Text>
+                </Row>
+              );
+            })}
+            {shownRules.length === 0 && <Text style={T.mut}>{t("sign.nothingMore")}</Text>}
+          </Part>
+          <Part title={t("sign.p2")}>
+            {lang === "sv" && (reading.explain?.length ?? 0) > 0
+              ? reading.explain!.map((x, i) => <Text key={`e${i}`} style={[T.body, { marginTop: i ? 6 : 0 }]}>{x}</Text>)
+              : <Text style={T.body}>{ans.sub ?? ans.big}</Text>}
+          </Part>
+          <Part title={t("sign.p3")}>
             <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
               <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: verdict[0], alignItems: "center", justifyContent: "center", marginTop: 1 }}>
                 <Text style={{ color: "#fff", fontWeight: "900", fontSize: 12 }}>{verdict[1]}</Text>
               </View>
-              <Text style={[T.small, { flex: 1, color: C.navy }]}>{verdict[2]}</Text>
+              <Text style={[T.body, { flex: 1 }]}>{verdict[2]}</Text>
             </View>
-          </Card>
-          {(shownRules.length > 0 || notes.length > 0) && (
-            <Card>
-              <Text style={[T.small, { fontWeight: "700", marginBottom: 4 }]}>{t("sign.onSign")}</Text>
-              {shownRules.map((r, i) => {
-                const [a, b] = ruleRow(r);
-                return (
-                  <Row key={i} first={i === 0}>
-                    <Text style={[T.small, { flex: 1, color: C.navy }]}>{a}</Text>
-                    <Text style={[T.b, { fontSize: 14, textAlign: "right", flexShrink: 1 }]}>{b}</Text>
-                  </Row>
-                );
-              })}
-              {notes.map((n, i) => <Text key={`n${i}`} style={[T.small, { marginTop: 6 }]}>{n}</Text>)}
-            </Card>
-          )}
-          {lang === "sv" && (reading.explain?.length ?? 0) > 0 && (
-            <Card>
-              <Text style={[T.small, { fontWeight: "700", marginBottom: 4 }]}>{t("sign.why")}</Text>
-              {reading.explain!.map((x, i) => <Text key={`e${i}`} style={[T.small, { marginTop: 4, color: C.navy }]}>{x}</Text>)}
-            </Card>
-          )}
+            {notes.map((n, i) => <Text key={`n${i}`} style={[T.body, { marginTop: 6 }]}>{n}</Text>)}
+          </Part>
           {!ctl.st.active && comb.assessment.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={() => ctl.parkWithCheck(parked, shot.place)} disabled={ctl.busy} />}
           {ai.ok && ai.data.cached && (
             <>
@@ -215,10 +221,10 @@ export function Sign({ ctl }: { ctl: Ctl }) {
   }
 
   return (
-    <Screen top={<TopBar title={t("sign.title")} onBack={home} />}>
+    <Screen top={<TopBar title={t("check.signTitle")} />}>
       <Card style={{ backgroundColor: C.ink }}>
-        <Text style={{ color: "#fff", fontSize: 15, lineHeight: 21 }}>{t("sign.intro")}</Text>
-        <Btn label={t("sign.take")} variant="yellow" onPress={() => take(true)} disabled={busy} />
+        <Text style={{ color: "#fff", fontSize: 15, lineHeight: 21 }}>{t("check.intro")}</Text>
+        <Btn label={t("check.take")} variant="yellow" onPress={() => take(true)} disabled={busy} />
         <LinkBtn label={t("sign.pick")} color="#fff" onPress={() => take(false)} />
         {busy && <ActivityIndicator color={C.yellow} style={{ marginTop: 8 }} />}
         {noCam && <Text style={{ color: C.yellow, marginTop: 8 }}>{t("sign.noCamera")}</Text>}

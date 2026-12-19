@@ -26,6 +26,7 @@ import { Zone } from "./src/screens/Zone";
 import { Active } from "./src/screens/Active";
 import { Account } from "./src/screens/Account";
 import { Sign } from "./src/screens/Sign";
+import { Places } from "./src/screens/Places";
 import { Onboarding } from "./src/screens/Onboarding";
 import { CarGate } from "./src/screens/CarGate";
 import { keepPhoto } from "./src/photos";
@@ -130,6 +131,10 @@ export default function App() {
   const dark = themePref === "dark" || (themePref === "system" && system === "dark");
   applyTheme(dark ? "dark" : "light");
   const [tab, setTab] = useState<Tab>("home");
+  /** Tapping the tab you are already on goes back to its first page (the key remounts it). */
+  const tabNow = useRef(tab);
+  tabNow.current = tab;
+  const [tabKey, setTabKey] = useState(0);
   const [overlay, setOverlay] = useState<Overlay>(null);
   /** Where each page was opened from, for its back arrow (e.g. Notiser from Konto or from Mina platser). */
   const backTo = useRef<Partial<Record<Tab, Tab>>>({});
@@ -406,7 +411,7 @@ export default function App() {
   parkWithCheckRef.current = parkWithCheck;
 
   // ---- start watching / paying ----
-  const confirm = useCallback(async () => {
+  const confirm = useCallback(async (minutes?: number) => {
     const pc = parkCheck;
     const plate = latest.current.st.selectedPlate;
     if (!pc?.check.assessment || !plate) return;
@@ -431,6 +436,11 @@ export default function App() {
           : { title: t("rem.moveTitle"), body: t("rem.moveBody", { reason: reasonText(lang, a.deadlineReason ?? ""), time: hm(now + (a.minutesUntilDeadline ?? 0) * 60_000), street }) };
       const deadlineAt = a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
       const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan.map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
+      // A chosen parking time: "Tiden går ut snart" before it ends (never past the rules' own deadline).
+      let endAt: number | null = minutes && minutes > 0 ? now + minutes * 60_000 : null;
+      if (endAt && deadlineAt && endAt > deadlineAt) endAt = deadlineAt;
+      if (endAt && ns.soon && endAt - warn * 60_000 > now + 60_000)
+        reminders.push({ at: endAt - warn * 60_000, title: t("rem.endTitle"), body: t("rem.endBody", { street, time: hm(endAt) }), kind: "end" });
       reminders.sort((x, y) => x.at - y.at);
       const reminderIds: string[] = [];
       // Always ask for notification permission here: without it the "ongoing parking" notice never shows either.
@@ -446,7 +456,7 @@ export default function App() {
       update({
         active: {
           sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: now,
-          deadlineAt, endAt: null,
+          deadlineAt, endAt,
           deadlineReason: a.deadlineReason, reminderIds,
           reminders,
           street, zoneCode: a.zoneCode, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
@@ -462,6 +472,26 @@ export default function App() {
     }
   }, [parkCheck, t, lang, update]);
 
+
+  /** Lengthen the chosen parking time (never past the rules' deadline) and move the "Tiden går ut snart" reminder. */
+  const extend = useCallback(async (minutes: number) => {
+    const a = latest.current.st.active;
+    if (!a) return;
+    const now = Date.now();
+    let endAt = Math.max(a.endAt ?? now, now) + minutes * 60_000;
+    if (a.deadlineAt && endAt > a.deadlineAt) endAt = a.deadlineAt;
+    const ns = latest.current.st.notif;
+    const hm = new Date(endAt).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+    const keep = a.reminders.filter((r) => r.kind !== "end" && r.at > now);
+    if (ns.soon && endAt - ns.soonMinutes * 60_000 > now + 60_000)
+      keep.push({ at: endAt - ns.soonMinutes * 60_000, title: t("rem.endTitle"), body: t("rem.endBody", { street: a.street, time: hm }), kind: "end" });
+    keep.sort((x, y) => x.at - y.at);
+    await cancelReminders(a.reminderIds, a.sessionId).catch(() => {});
+    const ids: string[] = [];
+    if (keep.length && (await ensureNotificationPermission().catch(() => false)))
+      for (const r of keep) { const id = await scheduleAt(r.at, r.title, r.body); if (id) ids.push(id); }
+    setSt((cur) => (cur.active && cur.active.sessionId === a.sessionId ? { ...cur, active: { ...cur.active, endAt, reminders: keep, reminderIds: ids } } : cur));
+  }, [lang, t]);
 
   const stop = useCallback(async () => {
     const a = latest.current.st.active;
@@ -559,6 +589,7 @@ export default function App() {
 
   const showTab = useCallback((x: Tab) => {
     setOverlay(null);
+    if (x === tabNow.current && (x === "places" || x === "sign")) setTabKey((k) => k + 1);
     setTab((cur) => {
       if (x !== cur && !TOP_TABS.includes(x)) backTo.current[x] = cur;
       return x;
@@ -618,7 +649,7 @@ export default function App() {
     st, busy, error, message, here, hereStatus, mapPos, parkCheck, signedIn, seek, retryRules, cancelSeek,
     pickReq, requestPick: () => { cancelSeek(); setTab("home"); setPickReq((n) => n + 1); },
     setManualPlace, manualPlace: manual,
-    update, go: setOverlay, showTab, back, locateHere, iParked, confirm, stop, fixNow,
+    update, go: setOverlay, showTab, back, locateHere, iParked, confirm, extend, stop, fixNow,
     deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
   };
@@ -646,7 +677,8 @@ export default function App() {
   const screen = overlay === "car" ? <CarGate ctl={ctl} onCancel={() => { afterCar.current = null; setOverlay(null); }} onDone={() => { setOverlay(null); const f = afterCar.current; afterCar.current = null; if (f) setTimeout(f, 0); }} />
     : overlay === "zone" ? <Zone ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
-    : tab === "sign" ? <Sign ctl={ctl} />
+    : tab === "sign" ? <Sign key={tabKey} ctl={ctl} />
+    : tab === "places" ? <Places key={tabKey} ctl={ctl} />
     : tab === "active" ? <Active ctl={ctl} />
     : tab === "about" ? <About ctl={ctl} />
     : <Account ctl={ctl} />;
@@ -673,8 +705,8 @@ export default function App() {
   );
 }
 
-/** The three bottom tabs (Karta, Min parkering, Fota skylt): no back arrow. */
-const TOP_TABS: Tab[] = ["home", "active", "sign"];
+/** The four bottom tabs (Karta, Min parkering, Kontrollera, Mina platser): no back arrow. */
+const TOP_TABS: Tab[] = ["home", "active", "sign", "places"];
 /** Back from a page when we don't know where it was opened from (e.g. a notification). */
 const DEFAULT_BACK: Partial<Record<Tab, Tab>> = { about: "account", account: "home" };
 
