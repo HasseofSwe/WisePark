@@ -5,7 +5,8 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { FixWait, getOperator, reminderPlan } from "../packages/core/src/index.ts";
+import { FixWait, cleaningReminderTimes, distanceMeters, nextPlaceBan, getOperator, reminderPlan } from "../packages/core/src/index.ts";
+import { whenText } from "./src/answer";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
@@ -16,7 +17,7 @@ import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
-import { clearState, initialState, loadState, newId, saveState, userProfile, type AppState } from "./src/store";
+import { clearState, initialState, loadState, newId, recentExit, saveState, userProfile, type AppState } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
 import { C, applyTheme, themed, type Tab } from "./src/ui/kit";
 import { TabBar, groupOf } from "./src/ui/TabBar";
@@ -327,6 +328,7 @@ export default function App() {
   /** What to do once the car has been entered (car + plate are asked only when first needed). */
   const afterCar = useRef<(() => void) | null>(null);
   const iParkedRef = useRef<() => void>(() => {});
+  const confirmRef = useRef<(minutes?: number, override?: { fix: Fix; check: CheckResult }) => Promise<void>>(async () => {});
   const parkWithCheckRef = useRef<(c: CheckResult, p?: { lat: number; lng: number }) => void>(() => {});
   const lookupRules = useCallback(async (f: Fix, run: number) => {
     setSeek({ for: "park", stage: "rules", fix: f });
@@ -411,8 +413,8 @@ export default function App() {
   parkWithCheckRef.current = parkWithCheck;
 
   // ---- start watching / paying ----
-  const confirm = useCallback(async (minutes?: number) => {
-    const pc = parkCheck;
+  const confirm = useCallback(async (minutes?: number, override?: { fix: Fix; check: CheckResult }) => {
+    const pc = override ?? parkCheck;
     const plate = latest.current.st.selectedPlate;
     if (!pc?.check.assessment || !plate) return;
     const a = pc.check.assessment;
@@ -434,8 +436,33 @@ export default function App() {
         r.kind === "paid_starts"
           ? { title: t("rem.paidTitle"), body: t("rem.paidBody", { street, in: duration(lang, warn) }) }
           : { title: t("rem.moveTitle"), body: t("rem.moveBody", { reason: reasonText(lang, a.deadlineReason ?? ""), time: hm(now + (a.minutesUntilDeadline ?? 0) * 60_000), street }) };
-      const deadlineAt = a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
-      const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan.map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
+      let deadlineAt = a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
+      let deadlineReason = a.deadlineReason;
+      // A saved place with own cleaning times: warn right away and use the time as deadline when it comes first.
+      const ownPlace = latest.current.st.places
+        .filter((p) => p.rules?.length && distanceMeters({ lat: p.lat, lng: p.lng }, pc.fix) <= 50)
+        .sort((x, y) => distanceMeters(x, pc.fix) - distanceMeters(y, pc.fix))[0];
+      const ownBan = ownPlace?.rules ? nextPlaceBan(ownPlace.rules, now) : null;
+      if (ownBan && (!deadlineAt || ownBan.start < deadlineAt || ownBan.now)) {
+        deadlineAt = ownBan.now ? now : ownBan.start;
+        deadlineReason = "Städning (din sparade tid)";
+      }
+      // Street cleaning: the evening before (20:00) and one hour before, instead of only 15 minutes before.
+      const cleaning = deadlineAt && ns.move && !ownBan?.now && (ownBan || plan.some((r) => r.kind === "service_day") || /^Städning/.test(a.deadlineReason ?? "")) ? cleaningReminderTimes(deadlineAt, now) : [];
+      const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan
+        .filter((r) => !(cleaning.length && r.kind === "service_day"))
+        .map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
+      for (const c of cleaning)
+        reminders.push({
+          at: c.at,
+          title: c.kind === "evening" ? t("rem.cleanEveTitle") : t("rem.cleanHourTitle"),
+          body: c.kind === "evening" ? t("rem.cleanEveBody", { street, when: whenText(lang, t, deadlineAt!, c.at), time: hm(deadlineAt!) }) : t("rem.cleanHourBody", { street, time: hm(deadlineAt!) }),
+          kind: "move",
+        });
+      if (ownBan && ns.move) {
+        const when = ownBan.now ? t("rem.ownNow", { time: hm(ownBan.end) }) : t("rem.ownSoon", { when: whenText(lang, t, ownBan.start, now), time: hm(ownBan.start) });
+        reminders.push({ at: now + 3_000, title: t("rem.ownTitle"), body: `${ownPlace!.name}: ${when}`, kind: "move" });
+      }
       // A chosen parking time: "Tiden går ut snart" before it ends (never past the rules' own deadline).
       let endAt: number | null = minutes && minutes > 0 ? now + minutes * 60_000 : null;
       if (endAt && deadlineAt && endAt > deadlineAt) endAt = deadlineAt;
@@ -457,7 +484,7 @@ export default function App() {
         active: {
           sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: now,
           deadlineAt, endAt,
-          deadlineReason: a.deadlineReason, reminderIds,
+          deadlineReason, reminderIds,
           reminders,
           street, zoneCode: a.zoneCode, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
         },
@@ -472,6 +499,8 @@ export default function App() {
     }
   }, [parkCheck, t, lang, update]);
 
+
+  confirmRef.current = confirm;
 
   /** Lengthen the chosen parking time (never past the rules' deadline) and move the "Tiden går ut snart" reminder. */
   const extend = useCallback(async (minutes: number) => {
@@ -536,9 +565,10 @@ export default function App() {
     syncDriveWatch({
       on: st.detectParking,
       parkingActive,
+      exitDelaySec: st.notif.exitDelaySec ?? 60,
       texts: { parkTitle: t("drive.parkTitle"), parkBody: t("drive.parkBody"), stopTitle: t("drive.stopTitle"), stopBody: t("drive.stopBody") },
     });
-  }, [loaded, st.detectParking, parkingActive, t]);
+  }, [loaded, st.detectParking, parkingActive, st.notif.exitDelaySec, t]);
 
   // Tapping the ongoing-parking notification opens the parking page.
   useEffect(() => {
@@ -549,6 +579,13 @@ export default function App() {
         if (r.actionIdentifier === "pay") {
           const op = getOperator(latest.current.st.operatorId);
           if (op) openOperatorApp(op, String(r.notification.request.content.data?.zone || "") || null);
+          // Parking is started in the parking app, so start watching here too: otherwise "Glöm inte stoppa parkeringen" would never come.
+          const spot = recentExit(latest.current.st);
+          if (spot && !latest.current.st.active && latest.current.st.selectedPlate) {
+            checkLocation(spot.lat, spot.lng, 15)
+              .then((check) => (check.assessment?.allowedNow ? confirmRef.current(undefined, { fix: { lat: spot.lat, lng: spot.lng, accuracy: 15 }, check }) : undefined))
+              .catch(() => {});
+          }
         } else if (r.actionIdentifier === "sign") setTab("sign");
         else setTab("home");
       } else if (r.notification.request.content.data?.kind === "ongoing") {

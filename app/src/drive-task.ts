@@ -7,13 +7,13 @@
  */
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
-import { FixWait, getOperator } from "../../packages/core/src/index.ts";
+import { FixWait, getOperator, pickStopPoint } from "../../packages/core/src/index.ts";
 import { answerFor } from "./answer";
 import { checkLocation, setVehicleProfile, streetNameAt } from "./api";
 import { CHANNEL_REMINDERS, ensureChannels } from "./channels";
-import { dismissParkNotice } from "./drive-watch";
+import { dismissParkNotice, driveTrail } from "./drive-watch";
 import { deviceLang, translate, type Key } from "./i18n";
-import { loadState, userProfile } from "./store";
+import { loadState, saveState, userProfile } from "./store";
 
 export const DRIVE_CATEGORY = "wp-drive-exit";
 
@@ -44,11 +44,19 @@ export async function runDriveExit(): Promise<void> {
   if (!st.detectParking || (st.active && !st.active.departed)) return;
   const lang = st.lang ?? deviceLang();
   const t = (k: Key, v?: Record<string, string | number>) => translate(lang, k, v);
-  const fix = await goodFix();
+  // Where the car stopped (where the speed fell to zero), else where you stand now.
+  const { trail, btAt } = driveTrail();
+  const stop = pickStopPoint(trail, Date.now(), btAt ? btAt + 20_000 : undefined);
+  const fix = stop ? { lat: stop.lat, lng: stop.lng, accuracy: stop.accuracy } : await goodFix();
   if (!fix) return;
+  const stoppedAt = stop?.t ?? Date.now();
+  // Remember where the car stands at once, before any network lookup can fail.
+  const at = stoppedAt;
+  await saveState({ ...(await loadState()), lastExit: { lat: fix.lat, lng: fix.lng, at, street: "", zoneCode: null } });
   setVehicleProfile(userProfile(st));
   const check = await checkLocation(fix.lat, fix.lng, fix.accuracy);
   const street = check.streetName ?? (await streetNameAt(fix.lat, fix.lng).catch(() => ""));
+  await saveState({ ...(await loadState()), lastExit: { lat: fix.lat, lng: fix.lng, at, street, zoneCode: check.zoneCode } });
   const op = getOperator(st.operatorId);
   const haveRules = !!check.assessment && check.match.confidence === "high" && !check.problem && !check.unclear;
   let body: string;

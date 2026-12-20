@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { answerFor, permitNote, whenText } from "../answer";
-import { currentCar, userProfile } from "../store";
+import { currentCar, recentExit, userProfile } from "../store";
 import { vehicleSummary } from "../ui/VehicleForm";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
 import { AnswerBox, Btn, C, Chip, LinkBtn, RoundBtn, T, themed, isDark } from "../ui/kit";
 import { BanWarning } from "../ui/BanWarning";
+import { distanceMeters, nextPlaceBan } from "../../../packages/core/src/index.ts";
 import { AddressSearch } from "../ui/AddressSearch";
 import * as Location from "expo-location";
 import { BACKEND } from "../api";
@@ -74,6 +75,9 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const street = ctl.here?.check.streetName;
   const chk = ctl.here?.check;
   const prof = userProfile(ctl.st);
+  // Saved place within 50 m with own cleaning times: show it in the answer too.
+  const ownHere = ctl.here ? ctl.st.places.filter((p) => p.rules?.length && distanceMeters({ lat: p.lat, lng: p.lng }, ctl.here!.fix) <= 50)[0] : undefined;
+  const ownBan = ownHere?.rules ? nextPlaceBan(ownHere.rules, Date.now()) : null;
   const problem = chk && !a ? chk.problem : undefined;
   const ans = problem ? {
     tone: "warn" as const,
@@ -103,6 +107,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const seekHere = ctl.seek?.for === "here" ? ctl.seek : null;
   const meFix = ctl.here?.fix ?? seekHere?.fix ?? null;
   const car = act?.parkedAt ?? null;
+  const exitSpot = recentExit(ctl.st);
   // The map shows at once: where the car is, the latest answer or GPS fix, the last known position, or Stockholm.
   const center = car ?? meFix ?? ctl.mapPos ?? STOCKHOLM;
   // The yellow pin stays in the middle of the map: move the map and the answer follows the pin (after a short pause).
@@ -121,7 +126,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
   useEffect(() => () => { if (pinTimer.current) clearTimeout(pinTimer.current); }, []);
   const points: MapPoint[] = [
     ...(meFix ? [{ lat: meFix.lat, lng: meFix.lng, kind: "me" as const, accuracy: meFix.accuracy > 30 ? meFix.accuracy : undefined }] : []),
-    ...(car ? [{ ...car, kind: "car" as const }] : []),
+    ...(car ? [{ ...car, kind: "car" as const }] : exitSpot ? [{ lat: exitSpot.lat, lng: exitSpot.lng, kind: "car" as const }] : []),
   ];
 
   return (
@@ -219,6 +224,14 @@ export function Home({ ctl }: { ctl: Ctl }) {
                   {chk?.source === "demo" && <Chip label={t("home.demoRules")} tone="yellow" />}
                 </View>
                 <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />
+                {ownBan && ownHere && (
+                  <View style={{ marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: C.yellowSoft }}>
+                    <Text style={[T.small, { color: C.navy }]}>
+                      <Text style={{ fontWeight: "800" }}>{t("rem.ownTitle")}: </Text>
+                      {ownBan.now ? t("rem.ownNow", { time: new Date(ownBan.end).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" }) }) : t("rem.ownSoon", { when: whenText(lang, t, ownBan.start, Date.now()), time: new Date(ownBan.start).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" }) })}
+                    </Text>
+                  </View>
+                )}
                 {a?.allowedNow && !chk?.unclear && <BanWarning />}
               </>
             )}

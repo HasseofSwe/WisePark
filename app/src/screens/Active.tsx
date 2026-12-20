@@ -7,6 +7,7 @@ import { Btn, C, Card, LinkBtn, Screen, T, TopBar } from "../ui/kit";
 import { Map } from "../ui/Map";
 import { NotifOffCard } from "../ui/Permission";
 import { PayApp } from "../ui/PayApp";
+import { ExitSpotCard } from "../ui/ExitSpotCard";
 import { openDirections } from "../about";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -39,6 +40,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
           <Text style={[T.h1, { marginTop: 8, textAlign: "center" }]}>{t("mp2.noneTitle")}</Text>
           <Text style={[T.mut, { marginTop: 6, textAlign: "center" }]}>{t("mp2.noneBody")}</Text>
         </Card>
+        <ExitSpotCard ctl={ctl} />
         <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
       </Screen>
     );

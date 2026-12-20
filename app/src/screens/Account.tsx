@@ -204,6 +204,18 @@ export function Account({ ctl }: { ctl: Ctl }) {
       <NotifOffCard />
       <DriveCard ctl={ctl} />
       <Card>
+        <Text style={T.h3}>{t("notif.exitDelayTitle")}</Text>
+        <Text style={T.mut}>{t("notif.exitDelayBody")}</Text>
+        <TextInput
+          accessibilityLabel={t("notif.exitDelayTitle")}
+          style={[inputStyle.input, { marginTop: 8 }]}
+          keyboardType="number-pad"
+          value={String(st.notif.exitDelaySec ?? 60)}
+          onChangeText={(v) => { const n = parseInt(v.replace(/\D/g, ""), 10); ctl.update({ notif: { ...st.notif, exitDelaySec: Number.isFinite(n) ? Math.min(n, 21600) : 0 } }); }}
+        />
+        <Text style={T.small}>{t("notif.exitDelayUnit", { min: Math.round(((st.notif.exitDelaySec ?? 60) / 60) * 10) / 10 })}</Text>
+      </Card>
+      <Card>
         <Text style={T.h3}>{t("notif.title")}</Text>
         {([["soon", "notif.soon", "notif.soonSub"], ["move", "notif.move", "notif.moveSub"]] as const).map(([key, title, sub], i) => (
           <View key={key}>
