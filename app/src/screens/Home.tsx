@@ -42,6 +42,8 @@ import type { MapPoint } from "../ui/map-html";
 export function Home({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const [picking, setPicking] = useState(false);
+  /** Height of the bottom panel: the map and its centre pin live only in the part above it. */
+  const [sheetH, setSheetH] = useState(0);
   /** The bottom panel can be folded down so the map is visible; only "Jag har parkerat" stays. */
   const [folded, setFolded] = useState(false);
   /** Location refused for good (Android "Don't ask again"): only the phone's settings can turn it on. */
@@ -131,7 +133,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.map }}>
-      <View style={StyleSheet.absoluteFill}>
+      <View style={[StyleSheet.absoluteFill, !act && sheetH > 0 ? { bottom: Math.max(0, sheetH - 28) } : null]}>
         {picking && pickCenter ? (
           <>
             <Map points={[]} center={pickCenter} onMove={setPickNow} />
@@ -167,7 +169,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
         </View>
       )}
 
-      <View style={s.sheet}>
+      <View style={s.sheet} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
         <Pressable onPress={() => setFolded((f) => !f)} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} hitSlop={12} style={{ paddingVertical: 4 }}>
           <View style={s.grab} />
         </Pressable>
