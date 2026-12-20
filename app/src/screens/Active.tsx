@@ -24,6 +24,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
   const [now, setNow] = useState(Date.now());
   const [extending, setExtending] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [zoneOk, setZoneOk] = useState(false);
   useEffect(() => {
     if (!a) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -49,6 +50,8 @@ export function Active({ ctl }: { ctl: Ctl }) {
   // Extending makes sense when a time was chosen and the rules allow more.
   const room = a.endAt != null ? (a.deadlineAt ? Math.floor((a.deadlineAt - a.endAt) / 60_000) : Infinity) : 0;
   const canExtend = a.endAt != null && room >= 1;
+  const zonePrice = a.paidRules?.find((r) => r.kind === "paid" && r.zoneCode === a.zoneCode && r.pricePerHourSek > 0);
+  const zonePriceSek = zonePrice && zonePrice.kind === "paid" ? zonePrice.pricePerHourSek : 0;
   const end = async () => { await ctl.stop(); ctl.showTab("home"); };
   return (
     <Screen top={top}>
@@ -91,6 +94,20 @@ export function Active({ ctl }: { ctl: Ctl }) {
         </Card>
       )}
       <Btn label={t("active.findCar")} variant="primary" onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
+      {a.zoneCode && (
+        <Card>
+          {zoneOk ? (
+            <Text style={T.body}>{t("zc.done")}</Text>
+          ) : (
+            <>
+              <Text style={T.h3}>{t("zc.title")}</Text>
+              <Text style={[T.mut, { marginTop: 4 }]}>{t("zc.body", { zone: a.zoneCode, price: zonePriceSek ? t("zc.price", { price: zonePriceSek }) : "" })}</Text>
+              <Btn label={t("zc.yes")} variant="outline" onPress={() => setZoneOk(true)} />
+              <Btn label={t("zc.no")} variant="outline" onPress={() => ctl.showTab("sign")} />
+            </>
+          )}
+        </Card>
+      )}
       <PayApp ctl={ctl} zoneCode={a.zoneCode} />
       {ending ? (
         <Card>
