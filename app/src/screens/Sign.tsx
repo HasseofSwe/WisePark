@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { signUserFor, withBoende, cleanNotes, combineSignAndCity, formatDuration, reservedText, rulesForUser, signRules, signUnsure, stockholmDate, stockholmLocalTime, type SignReading, type SignRule } from "../../../packages/core/src/index.ts";
+import { signUserFor, withBoende, cleanNotes, combineSignAndCity, formatDuration, reservedText, rulesForUser, signRules, signUnsure, stockholmDate, stockholmLocalTime, type PlateTime, type SignReading, type SignRule } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote } from "../answer";
 import { userProfile } from "../store";
 import type { CheckResult } from "../api";
@@ -169,10 +169,32 @@ export function Sign({ ctl }: { ctl: Ctl }) {
       );
     } else if (reading) {
       // Unreadable, or the AI could not tell which vehicles the spot is for: ask for a clearer photo.
-      const sub = !reading.readable ? reading.problem ?? t("sign.unreadableSub") : t("sign.unsureVehicle");
+      // The reason is worded from its code, so it follows the app language (the AI's own sentence is Swedish only).
+      const code = reading.problem_code;
+      const sub = reading.readable ? t("sign.unsureVehicle")
+        : code && code !== "custom" ? t(`sign.retakeSub.${code}` as Key)
+        : lang === "sv" ? reading.problem ?? t("sign.unreadableSub") : t("sign.unreadableSub");
+      const seen = !reading.readable && code === "partial" ? reading.seen_times ?? [] : [];
+      const seenRow = (x: PlateTime): [string, string] => [
+        x.day && x.day !== "none" ? t(`sign.days.${x.day}` as Key) : x.format === "plain" ? t("sign.days.weekday") : x.format === "paren" ? t("sign.timeParen") : t("sign.days.red"),
+        `${hhmm(x.start)}–${hhmm(x.end)}`,
+      ];
       body = (
         <>
-          <AnswerBox tone="warn" label={t("sign.unreadable")} big={t("sign.unreadableBig")} sub={sub} style={{ marginBottom: 12 }} />
+          <AnswerBox tone="warn" label={seen.length ? t("sign.partialLabel") : t("sign.unreadable")} big={seen.length ? t("sign.partialBig") : t("sign.unreadableBig")} sub={seen.length ? t("sign.partialMain") : sub} style={{ marginBottom: 12 }} />
+          {seen.length > 0 && (
+            <Part title={t("sign.partialSeen")}>
+              {seen.map((x, i) => {
+                const [a, b] = seenRow(x);
+                return (
+                  <Row key={i} first={i === 0}>
+                    <Text style={[T.small, { flex: 1, color: C.navy }]}>{a}</Text>
+                    <Text style={[T.b, { fontSize: 14, textAlign: "right" }]}>{b}</Text>
+                  </Row>
+                );
+              })}
+            </Part>
+          )}
           <Btn label={t("sign.retake")} variant="yellow" onPress={() => take(true)} />
           {chk?.assessment && (
             <Card style={{ marginTop: 12 }}>

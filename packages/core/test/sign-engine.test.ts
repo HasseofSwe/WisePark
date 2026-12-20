@@ -114,6 +114,30 @@ describe("normalizeReading / displayRules (v2 -> old fields for the screens)", (
   });
 });
 
+describe("tilläggstavla 8–17 / (8–14) / 8–13 röd", () => {
+  const times = [{ format: "plain", day: null, start: "08:00", end: "17:00" }, { format: "paren", day: null, start: "08:00", end: "14:00" }, { format: "red", day: null, start: "08:00", end: "13:00" }] as const;
+  const mk = (...plates: unknown[]) => ({ readable: true, problem: null, complete: true, plates }) as never;
+  const base = { ban_symbol: "none", vehicles: [], vehicles_except: false, max_minutes: null, fee: false, price_per_hour: null, times: [], date_from: null, date_to: null, boende_area: null, legible: true, text: "" };
+  it("alone: asks for the whole post but keeps the three times", () => {
+    const r = evaluateSign(mk({ ...base, type: "tillaggstavla", times: [...times], text: "8-17 (8-14) 8-13" }), { y: 2026, m: 12, d: 21 });
+    expect(r.status).toBe("retake");
+    expect(r.retakeCode).toBe("partial");
+    expect(r.seenTimes!.map((x) => x.format)).toEqual(["plain", "paren", "red"]);
+    const n = normalizeReading({ readable: false, problem: null, plates: [], rules: [], notes: [], transcription: mk({ ...base, type: "tillaggstavla", times: [...times], text: "x" }) }, { y: 2026, m: 12, d: 21 });
+    expect(n.problem_code).toBe("partial");
+    expect(n.seen_times).toHaveLength(3);
+  });
+  it("under a P with fee: weekday 8–17, Saturday 8–14, Sunday 8–13", () => {
+    const r = evaluateSign(mk({ ...base, type: "parkering", text: "P" }, { ...base, type: "tillaggstavla", fee: true, times: [...times], text: "Avgift" }), { y: 2027, m: 2, d: 1 });
+    expect(r.status).toBe("ok");
+    const paid = r.rules.filter((x) => x.kind === "paid").map((x) => (x as { window: { days: number[]; start: number; end: number } }).window);
+    const w = (d: number) => paid.find((x) => x.days.includes(d))!;
+    expect([w(1).start, w(1).end]).toEqual([480, 1020]);
+    expect([w(6).start, w(6).end]).toEqual([480, 840]);
+    expect([w(7).start, w(7).end]).toEqual([480, 780]);
+  });
+});
+
 describe("helpers", () => {
   it("inPeriod wraps the new year", () => {
     expect(inPeriod({ y: 2026, m: 12, d: 9 }, "11-01", "05-15")).toBe(true);

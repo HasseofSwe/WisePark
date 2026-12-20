@@ -11,7 +11,7 @@
  */
 import { addDays, signDayType, weekdayOf, type CalDate, type SignDay } from "./calendar.ts";
 import { assess, type Assessment, type LocalTime, type Rule, type Weekday } from "./rules.ts";
-import { evaluateSign, groupPlates, type Plate, type PlateTime, type SignTranscription } from "./sign-engine.ts";
+import { evaluateSign, groupPlates, type Plate, type PlateTime, type RetakeCode, type SignTranscription } from "./sign-engine.ts";
 
 const hasCondition = (p: Plate) => p.fee || !!p.max_minutes || !!p.disc || p.vehicles_except;
 
@@ -75,6 +75,10 @@ export interface SignReading {
   transcription?: SignTranscription;
   /** Engine/schema version the server wrote (3 since 2026-12-05 evening). */
   engine?: number;
+  /** Set by normalizeReading when not readable: which problem, so the app words it in the user's language. */
+  problem_code?: RetakeCode | null;
+  /** Set by normalizeReading: times read from a plate with no main sign above it. */
+  seen_times?: PlateTime[];
   /** Set by normalizeReading: the photo is fine but one fact is missing or a plate is unknown. */
   missing?: { title: string; detail: string } | null;
   /** Set by normalizeReading: why, one short line per sign/plate that decided something. */
@@ -332,7 +336,7 @@ export function normalizeReading(reading: SignReading, today: CalDate): SignRead
   const tr = reading.transcription;
   if (!tr) return reading;
   const res = evaluateSign(tr, today);
-  if (res.status === "retake") return { ...reading, readable: false, problem: res.retake ?? null, rules: [], notes: [], plates: tr.plates.map((p) => p.text), missing: null, explain: [] };
+  if (res.status === "retake") return { ...reading, readable: false, problem: res.retake ?? null, problem_code: res.retakeCode ?? null, seen_times: res.seenTimes, rules: [], notes: [], plates: tr.plates.map((p) => p.text), missing: null, explain: [] };
   if (res.status === "missing") return { ...reading, readable: true, problem: null, rules: [], notes: [], plates: tr.plates.map((p) => p.text), missing: res.missing ?? null, explain: [], car_allowed: "unclear" };
   return {
     ...reading,
