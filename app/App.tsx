@@ -5,7 +5,8 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { FixWait, getOperator, reminderPlan } from "../packages/core/src/index.ts";
+import { FixWait, cleaningReminderTimes, getOperator, reminderPlan } from "../packages/core/src/index.ts";
+import { whenText } from "./src/answer";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
@@ -435,7 +436,18 @@ export default function App() {
           ? { title: t("rem.paidTitle"), body: t("rem.paidBody", { street, in: duration(lang, warn) }) }
           : { title: t("rem.moveTitle"), body: t("rem.moveBody", { reason: reasonText(lang, a.deadlineReason ?? ""), time: hm(now + (a.minutesUntilDeadline ?? 0) * 60_000), street }) };
       const deadlineAt = a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
-      const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan.map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
+      // Street cleaning: the evening before (20:00) and one hour before, instead of only 15 minutes before.
+      const cleaning = deadlineAt && ns.move && (plan.some((r) => r.kind === "service_day") || /^Städning/.test(a.deadlineReason ?? "")) ? cleaningReminderTimes(deadlineAt, now) : [];
+      const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan
+        .filter((r) => !(cleaning.length && r.kind === "service_day"))
+        .map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
+      for (const c of cleaning)
+        reminders.push({
+          at: c.at,
+          title: c.kind === "evening" ? t("rem.cleanEveTitle") : t("rem.cleanHourTitle"),
+          body: c.kind === "evening" ? t("rem.cleanEveBody", { street, when: whenText(lang, t, deadlineAt!, c.at), time: hm(deadlineAt!) }) : t("rem.cleanHourBody", { street, time: hm(deadlineAt!) }),
+          kind: "move",
+        });
       // A chosen parking time: "Tiden går ut snart" before it ends (never past the rules' own deadline).
       let endAt: number | null = minutes && minutes > 0 ? now + minutes * 60_000 : null;
       if (endAt && deadlineAt && endAt > deadlineAt) endAt = deadlineAt;

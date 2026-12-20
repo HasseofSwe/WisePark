@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Text, TextInput, View } from "react-native";
-import { nextPlaceBan, type PlaceRule } from "../../../packages/core/src/index.ts";
+import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { nextPlaceBan, type PlaceRule, type Weekday, type WeekParity } from "../../../packages/core/src/index.ts";
 import { checkLocation, placeInfoAt, type CheckResult } from "../api";
 import { answerFor } from "../answer";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
-import { banTimeText, banWeek, ruleText } from "../place-text";
+import { banTimeText, banWeek, dayShort, ruleText } from "../place-text";
 import { newId, type Place } from "../store";
 import { AddressSearch } from "../ui/AddressSearch";
 import { AnswerBox, Badge, Btn, C, Card, LinkBtn, Row, Screen, T, TopBar } from "../ui/kit";
@@ -143,7 +143,9 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
     const ans = answerFor(a, lang, t, now, { unclear: info.check.unclear, reason: info.check.match.confidence !== "high" ? info.check.match.reason : undefined });
     const paidRule = a?.upcoming.find((u) => u.rule.kind === "paid")?.rule;
     const fee = a?.pricePerHourSek ?? (paidRule && "pricePerHourSek" in paidRule ? paidRule.pricePerHourSek : null);
-    const ban = info.rules.length ? nextPlaceBan(info.rules, now) : null;
+    const own = place.rules ?? [];
+    const allRules = [...info.rules, ...own];
+    const ban = allRules.length ? nextPlaceBan(allRules, now) : null;
     body = (
       <>
         <AnswerBox tone={ans.tone === "ok" && info.check.unclear ? "warn" : ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
@@ -161,6 +163,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
           ) : (
             <Row><Text style={[T.small, { flex: 1 }]}>{t("mp.cleaning")}</Text><Text style={T.b}>{t("mp.noCleaning")}</Text></Row>
           )}
+          {own.length > 0 && !info.rules.length && ban && <Row><Text style={[T.small, { flex: 1 }]}>{t("mp.nextBan")}</Text><Text style={[T.b, ban.now ? { color: C.red } : null]}>{ban.now ? t("pl.bannedNow", { time: banTimeText(lang, ban.end, now) }) : `${banTimeText(lang, ban.start, now)} (v ${banWeek(ban.start)})`}</Text></Row>}
           <Text style={[T.small, { marginTop: 8 }]}>{t("mp.source")}</Text>
         </Card>
       </>
@@ -170,6 +173,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
     <Screen top={<TopBar title={title} onBack={onBack} />}>
       {!!place.address && <Text style={[T.mut, { marginBottom: 10 }]}>{place.address}</Text>}
       {body}
+      <OwnTimes ctl={ctl} place={place} />
       <Btn label={t("mp.openMap")} variant="primary" onPress={() => { ctl.showTab("home"); ctl.setManualPlace(place.lat, place.lng); }} />
       <Btn label={t("mp.edit")} variant="outline" onPress={onEdit} />
       {confirm ? (
@@ -179,5 +183,65 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
       )}
       <Text style={[T.small, { textAlign: "center", marginTop: 8 }]}>{t("mp.noWatch")}</Text>
     </Screen>
+  );
+}
+
+/** Cleaning times the user read on the sign, saved on the place and shown with the city's times. */
+function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
+  const { t, lang } = useT();
+  const [adding, setAdding] = useState(false);
+  const [days, setDays] = useState<Weekday[]>([]);
+  const [weeks, setWeeks] = useState<WeekParity>("all");
+  const [from, setFrom] = useState("0");
+  const [to, setTo] = useState("6");
+  const [err, setErr] = useState<string | null>(null);
+  const rules = place.rules ?? [];
+  const set = (next: PlaceRule[]) => ctl.update({ places: ctl.st.places.map((x) => (x.id === place.id ? { ...x, rules: next } : x)) });
+  const save = () => {
+    const f = Number(from), e = Number(to);
+    if (!days.length) return setErr(t("mp.ownNeedDay"));
+    if (!Number.isFinite(f) || !Number.isFinite(e) || f < 0 || e > 24 || e <= f) return setErr(t("mp.ownBadTime"));
+    set([...rules, { days: [...days].sort() as Weekday[], weeks, start: Math.round(f * 60), end: Math.round(e * 60) }]);
+    setAdding(false); setDays([]); setWeeks("all"); setErr(null);
+  };
+  const chip = (on: boolean, label: string, onPress: () => void) => (
+    <Pressable key={label} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on}
+      style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, borderWidth: 2, borderColor: on ? C.blue : C.border, backgroundColor: on ? C.selected : C.field }}>
+      <Text style={{ fontWeight: "800", color: C.navy }}>{label}</Text>
+    </Pressable>
+  );
+  return (
+    <Card>
+      <Text style={T.h3}>{t("mp.ownTitle")}</Text>
+      {rules.length === 0 && !adding && <Text style={T.mut}>{t("mp.ownNone")}</Text>}
+      {rules.map((r, i) => (
+        <Row key={i} first={i === 0}>
+          <Text style={[T.b, { flex: 1 }]}>{ruleText(lang, r)}</Text>
+          <Text style={{ color: C.red, fontWeight: "700" }} accessibilityRole="button" onPress={() => set(rules.filter((_, j) => j !== i))}>{t("mp.ownRemove")}</Text>
+        </Row>
+      ))}
+      {adding ? (
+        <View style={{ marginTop: 10 }}>
+          <Text style={T.small}>{t("mp.ownDays")}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
+            {([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((d) => chip(days.includes(d), dayShort(lang, d), () => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]))))}
+          </View>
+          <Text style={[T.small, { marginTop: 10 }]}>{t("mp.ownWeeks")}</Text>
+          <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
+            {([["all", "pl.wAll"], ["even", "pl.wEven"], ["odd", "pl.wOdd"]] as const).map(([w, k]) => chip(weeks === w, t(k), () => setWeeks(w)))}
+          </View>
+          <View style={{ flexDirection: "row", gap: 12, marginTop: 10 }}>
+            <View style={{ flex: 1 }}><Text style={T.small}>{t("mp.ownFrom")}</Text><TextInput accessibilityLabel={t("mp.ownFrom")} keyboardType="number-pad" style={[inputStyle.input, { marginTop: 4 }]} value={from} onChangeText={setFrom} placeholderTextColor={PLACEHOLDER} /></View>
+            <View style={{ flex: 1 }}><Text style={T.small}>{t("mp.ownTo")}</Text><TextInput accessibilityLabel={t("mp.ownTo")} keyboardType="number-pad" style={[inputStyle.input, { marginTop: 4 }]} value={to} onChangeText={setTo} placeholderTextColor={PLACEHOLDER} /></View>
+          </View>
+          {err && <Text style={{ color: C.red, marginTop: 8 }}>{err}</Text>}
+          <Btn label={t("common.save")} variant="yellow" onPress={save} />
+          <LinkBtn label={t("common.cancel")} color={C.mut} onPress={() => { setAdding(false); setErr(null); }} />
+        </View>
+      ) : (
+        <LinkBtn label={t("mp.ownAdd")} onPress={() => setAdding(true)} />
+      )}
+      <Text style={[T.small, { marginTop: 6 }]}>{t("mp.ownNote")}</Text>
+    </Card>
   );
 }
