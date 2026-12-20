@@ -1,3 +1,4 @@
+import { BanWarning } from "../ui/BanWarning";
 import { PayApp } from "../ui/PayApp";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -66,6 +67,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
           {demoRules && <Chip label={t("home.demoRules")} tone="yellow" />}
         </View>
         <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
+        {a.allowedNow && !pc.check.unclear && <BanWarning />}
         {a.allowedNow && a.minutesUntilDeadline !== null && (
           <Text style={[T.small, { marginTop: 8 }]}>{t("active.remindAt", { time: whenText(lang, t, Date.now() + Math.max(0, a.minutesUntilDeadline - ctl.st.notif.soonMinutes) * 60_000, Date.now()) })}</Text>
         )}

@@ -8,6 +8,7 @@ import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
 import { AnswerBox, Btn, C, Chip, LinkBtn, RoundBtn, T, themed, isDark } from "../ui/kit";
+import { BanWarning } from "../ui/BanWarning";
 import { AddressSearch } from "../ui/AddressSearch";
 import * as Location from "expo-location";
 import { BACKEND } from "../api";
@@ -218,6 +219,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
                   {chk?.source === "demo" && <Chip label={t("home.demoRules")} tone="yellow" />}
                 </View>
                 <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />
+                {a?.allowedNow && !chk?.unclear && <BanWarning />}
               </>
             )}
             {ctl.hereStatus === "error" && !ctl.here && <Text style={T.mut}>{t("home.uncertain")}</Text>}

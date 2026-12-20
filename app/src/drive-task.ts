@@ -55,6 +55,7 @@ export async function runDriveExit(): Promise<void> {
   if (haveRules) {
     const a = answerFor(check.assessment, lang, t);
     body = `${a.big}. ${a.sub}`.replace(/\.\.+/g, ".").trim();
+    if (check.assessment?.allowedNow) body += ` ${t("warn.banShort")}`;
   } else {
     body = t("drive.noRules");
   }
