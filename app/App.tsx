@@ -17,7 +17,7 @@ import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
-import { clearState, initialState, loadState, newId, saveState, userProfile, type AppState } from "./src/store";
+import { clearState, initialState, loadState, newId, recentExit, saveState, userProfile, type AppState } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
 import { C, applyTheme, themed, type Tab } from "./src/ui/kit";
 import { TabBar, groupOf } from "./src/ui/TabBar";
@@ -328,6 +328,7 @@ export default function App() {
   /** What to do once the car has been entered (car + plate are asked only when first needed). */
   const afterCar = useRef<(() => void) | null>(null);
   const iParkedRef = useRef<() => void>(() => {});
+  const confirmRef = useRef<(minutes?: number, override?: { fix: Fix; check: CheckResult }) => Promise<void>>(async () => {});
   const parkWithCheckRef = useRef<(c: CheckResult, p?: { lat: number; lng: number }) => void>(() => {});
   const lookupRules = useCallback(async (f: Fix, run: number) => {
     setSeek({ for: "park", stage: "rules", fix: f });
@@ -412,8 +413,8 @@ export default function App() {
   parkWithCheckRef.current = parkWithCheck;
 
   // ---- start watching / paying ----
-  const confirm = useCallback(async (minutes?: number) => {
-    const pc = parkCheck;
+  const confirm = useCallback(async (minutes?: number, override?: { fix: Fix; check: CheckResult }) => {
+    const pc = override ?? parkCheck;
     const plate = latest.current.st.selectedPlate;
     if (!pc?.check.assessment || !plate) return;
     const a = pc.check.assessment;
@@ -484,6 +485,8 @@ export default function App() {
     }
   }, [parkCheck, t, lang, update]);
 
+
+  confirmRef.current = confirm;
 
   /** Lengthen the chosen parking time (never past the rules' deadline) and move the "Tiden går ut snart" reminder. */
   const extend = useCallback(async (minutes: number) => {
@@ -562,6 +565,13 @@ export default function App() {
         if (r.actionIdentifier === "pay") {
           const op = getOperator(latest.current.st.operatorId);
           if (op) openOperatorApp(op, String(r.notification.request.content.data?.zone || "") || null);
+          // Parking is started in the parking app, so start watching here too: otherwise "Glöm inte stoppa parkeringen" would never come.
+          const spot = recentExit(latest.current.st);
+          if (spot && !latest.current.st.active && latest.current.st.selectedPlate) {
+            checkLocation(spot.lat, spot.lng, 15)
+              .then((check) => (check.assessment?.allowedNow ? confirmRef.current(undefined, { fix: { lat: spot.lat, lng: spot.lng, accuracy: 15 }, check }) : undefined))
+              .catch(() => {});
+          }
         } else if (r.actionIdentifier === "sign") setTab("sign");
         else setTab("home");
       } else if (r.notification.request.content.data?.kind === "ongoing") {

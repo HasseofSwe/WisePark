@@ -15,7 +15,7 @@ export function ExitSpotCard({ ctl }: { ctl: Ctl }) {
     <Card>
       <Text style={T.h3}>{t("exit.title")}</Text>
       <Text style={T.mut}>{t("exit.body", { time, street: e.street || t("exit.here") })}</Text>
-      <Btn label={t("exit.parkHere")} variant="yellow" onPress={() => ctl.setManualPlace(e.lat, e.lng)} disabled={ctl.busy} />
+      <Btn label={t("exit.parkHere")} variant="yellow" onPress={() => { ctl.showTab("home"); ctl.setManualPlace(e.lat, e.lng); }} disabled={ctl.busy} />
       <LinkBtn label={t("active.findCar")} onPress={() => openDirections(e.lat, e.lng)} />
       <LinkBtn label={t("exit.forget")} onPress={() => ctl.update({ lastExit: null })} />
     </Card>

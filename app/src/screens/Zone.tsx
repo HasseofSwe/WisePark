@@ -2,6 +2,7 @@ import { BanWarning } from "../ui/BanWarning";
 import { PayApp } from "../ui/PayApp";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { cleaningReminderTimes } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote, whenText } from "../answer";
 import { userProfile } from "../store";
 import { useT } from "../i18n";
@@ -68,9 +69,14 @@ export function Zone({ ctl }: { ctl: Ctl }) {
         </View>
         <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
         {a.allowedNow && !pc.check.unclear && <BanWarning />}
-        {a.allowedNow && a.minutesUntilDeadline !== null && (
-          <Text style={[T.small, { marginTop: 8 }]}>{t("active.remindAt", { time: whenText(lang, t, Date.now() + Math.max(0, a.minutesUntilDeadline - ctl.st.notif.soonMinutes) * 60_000, Date.now()) })}</Text>
-        )}
+        {a.allowedNow && a.minutesUntilDeadline !== null && (() => {
+          const nowMs = Date.now();
+          const cleaning = /^(Servicedag|Städning)/.test(a.deadlineReason ?? "") ? cleaningReminderTimes(nowMs + a.minutesUntilDeadline * 60_000, nowMs) : [];
+          const times = cleaning.length
+            ? cleaning.map((c) => whenText(lang, t, c.at, nowMs)).join(" · ")
+            : whenText(lang, t, nowMs + Math.max(0, a.minutesUntilDeadline - ctl.st.notif.soonMinutes) * 60_000, nowMs);
+          return <Text style={[T.small, { marginTop: 8 }]}>{t("active.remindAt", { time: times })}</Text>;
+        })()}
         {a.allowedNow && (
           <View style={{ marginTop: 14 }}>
             <Text style={[T.b, { marginBottom: 8 }]}>{t("zone.howLong")}</Text>
