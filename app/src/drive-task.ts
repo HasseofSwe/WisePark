@@ -64,6 +64,10 @@ export async function runDriveExit(): Promise<void> {
     const a = answerFor(check.assessment, lang, t);
     body = `${a.big}. ${a.sub}`.replace(/\.\.+/g, ".").trim();
     if (check.assessment?.allowedNow) body += ` ${t("warn.banShort")}`;
+    if (check.zoneCode && op) {
+      const pr = check.assessment?.pricePerHourSek;
+      body += ` ${t("zc.notif", { zone: check.zoneCode, price: pr ? t("zc.price", { price: pr }) : "" })}`;
+    }
   } else {
     body = t("drive.noRules");
   }

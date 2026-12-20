@@ -26,7 +26,7 @@ const srv = http.createServer((req, res) => {
 }).listen(PORT);
 
 const now = Date.now();
-const ACTIVE = { sessionId: "s1", status: "active", paid: false, startedAt: now - 45 * 60000, deadlineAt: now + 135 * 60000, deadlineReason: null, reminderIds: ["r1"], reminders: [{ at: now + 120 * 60000, title: "x", body: "x", kind: "move" }], endAt: null, street: "Torkel Knutssonsgatan 24", zoneCode: null, parkedAt: { lat: 59.31779, lng: 18.05723 }, watchSince: now, departed: false };
+const ACTIVE = { sessionId: "s1", status: "active", paid: false, startedAt: now - 45 * 60000, deadlineAt: now + 135 * 60000, deadlineReason: null, reminderIds: ["r1"], reminders: [{ at: now + 120 * 60000, title: "x", body: "x", kind: "move" }], endAt: null, street: "Torkel Knutssonsgatan 24", zoneCode: "Taxa 3", paidRules: [{ kind: "paid", zoneCode: "Taxa 3", pricePerHourSek: 20, window: { days: [1,2,3,4,5], start: 420, end: 1140 } }], parkedAt: { lat: 59.31779, lng: 18.05723 }, watchSince: now, departed: false };
 const BASE = { lang: "sv", onboarded: true, cars: [{ plate: "ABC123", vehicle: "personbil" }], selectedPlate: "ABC123", places: [{ id: "p1", name: "Hemma", lat: 59.3179, lng: 18.0572, address: "Torkel Knutssonsgatan 24" }], theme: "light" };
 const STATES = {
   "utan parkering": { ...BASE },
