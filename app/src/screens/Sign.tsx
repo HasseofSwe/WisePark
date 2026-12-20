@@ -9,6 +9,7 @@ import { useT, type Key } from "../i18n";
 import { deletePhoto } from "../photos";
 import { readSign, type PhotoAiResult, type SignReadResponse } from "../photo-ai";
 import type { Ctl } from "../ctl";
+import { BanWarning } from "../ui/BanWarning";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Row, Screen, T, TopBar } from "../ui/kit";
 
 interface Shot {
@@ -156,6 +157,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
             </View>
             {notes.map((n, i) => <Text key={`n${i}`} style={[T.body, { marginTop: 6 }]}>{n}</Text>)}
           </Part>
+          {comb.assessment.allowedNow && <BanWarning style={{ marginBottom: 4 }} />}
           {!ctl.st.active && comb.assessment.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={() => ctl.parkWithCheck(parked, shot.place)} disabled={ctl.busy} />}
           {ai.ok && ai.data.cached && (
             <>

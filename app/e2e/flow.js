@@ -37,6 +37,7 @@ const srv = http.createServer((req, res) => {
   await step("7-jag-har-parkerat", () => tap("Jag har parkerat"));
   await step("7b-bil-fragas-forst", async () => { await pg.getByRole("textbox").first().fill("ABC123"); await tap("Spara och fortsätt"); });
   await pg.getByText("Bevaka och påminn mig").or(pg.getByText("Till kartan")).first().waitFor({ timeout: 30000 }).catch(() => {}); await pg.screenshot({ path: `${OUT}/8-svar.png` }); console.log("svar:", (await pg.innerText("body")).replace(/\s+/g, " ").slice(0, 200));
+  console.log((await pg.getByText("Kolla även förbudsskyltar").count()) ? "förbudsvarning syns" : "FEL: ingen förbudsvarning i svaret");
   if (await pg.getByText("Bevaka och påminn mig").count()) {
     await step("8b-parkeringstid", () => tap("1 tim"));
     await step("9-bevakning", () => tap("Bevaka och påminn mig"));
