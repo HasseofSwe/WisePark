@@ -5,7 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { FixWait, cleaningReminderTimes, getOperator, reminderPlan } from "../packages/core/src/index.ts";
+import { FixWait, cleaningReminderTimes, distanceMeters, nextPlaceBan, getOperator, reminderPlan } from "../packages/core/src/index.ts";
 import { whenText } from "./src/answer";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
@@ -436,9 +436,19 @@ export default function App() {
         r.kind === "paid_starts"
           ? { title: t("rem.paidTitle"), body: t("rem.paidBody", { street, in: duration(lang, warn) }) }
           : { title: t("rem.moveTitle"), body: t("rem.moveBody", { reason: reasonText(lang, a.deadlineReason ?? ""), time: hm(now + (a.minutesUntilDeadline ?? 0) * 60_000), street }) };
-      const deadlineAt = a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
+      let deadlineAt = a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
+      let deadlineReason = a.deadlineReason;
+      // A saved place with own cleaning times: warn right away and use the time as deadline when it comes first.
+      const ownPlace = latest.current.st.places
+        .filter((p) => p.rules?.length && distanceMeters({ lat: p.lat, lng: p.lng }, pc.fix) <= 50)
+        .sort((x, y) => distanceMeters(x, pc.fix) - distanceMeters(y, pc.fix))[0];
+      const ownBan = ownPlace?.rules ? nextPlaceBan(ownPlace.rules, now) : null;
+      if (ownBan && (!deadlineAt || ownBan.start < deadlineAt || ownBan.now)) {
+        deadlineAt = ownBan.now ? now : ownBan.start;
+        deadlineReason = "Städning (din sparade tid)";
+      }
       // Street cleaning: the evening before (20:00) and one hour before, instead of only 15 minutes before.
-      const cleaning = deadlineAt && ns.move && (plan.some((r) => r.kind === "service_day") || /^Städning/.test(a.deadlineReason ?? "")) ? cleaningReminderTimes(deadlineAt, now) : [];
+      const cleaning = deadlineAt && ns.move && !ownBan?.now && (ownBan || plan.some((r) => r.kind === "service_day") || /^Städning/.test(a.deadlineReason ?? "")) ? cleaningReminderTimes(deadlineAt, now) : [];
       const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan
         .filter((r) => !(cleaning.length && r.kind === "service_day"))
         .map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
@@ -449,6 +459,10 @@ export default function App() {
           body: c.kind === "evening" ? t("rem.cleanEveBody", { street, when: whenText(lang, t, deadlineAt!, c.at), time: hm(deadlineAt!) }) : t("rem.cleanHourBody", { street, time: hm(deadlineAt!) }),
           kind: "move",
         });
+      if (ownBan && ns.move) {
+        const when = ownBan.now ? t("rem.ownNow", { time: hm(ownBan.end) }) : t("rem.ownSoon", { when: whenText(lang, t, ownBan.start, now), time: hm(ownBan.start) });
+        reminders.push({ at: now + 3_000, title: t("rem.ownTitle"), body: `${ownPlace!.name}: ${when}`, kind: "move" });
+      }
       // A chosen parking time: "Tiden går ut snart" before it ends (never past the rules' own deadline).
       let endAt: number | null = minutes && minutes > 0 ? now + minutes * 60_000 : null;
       if (endAt && deadlineAt && endAt > deadlineAt) endAt = deadlineAt;
@@ -470,7 +484,7 @@ export default function App() {
         active: {
           sessionId: res.sessionId, partnerSessionId: res.partnerSessionId, status: res.status, paid: res.paid, startedAt: now,
           deadlineAt, endAt,
-          deadlineReason: a.deadlineReason, reminderIds,
+          deadlineReason, reminderIds,
           reminders,
           street, zoneCode: a.zoneCode, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
         },

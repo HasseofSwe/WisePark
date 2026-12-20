@@ -9,6 +9,7 @@ import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
 import { AnswerBox, Btn, C, Chip, LinkBtn, RoundBtn, T, themed, isDark } from "../ui/kit";
 import { BanWarning } from "../ui/BanWarning";
+import { distanceMeters, nextPlaceBan } from "../../../packages/core/src/index.ts";
 import { AddressSearch } from "../ui/AddressSearch";
 import * as Location from "expo-location";
 import { BACKEND } from "../api";
@@ -74,6 +75,9 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const street = ctl.here?.check.streetName;
   const chk = ctl.here?.check;
   const prof = userProfile(ctl.st);
+  // Saved place within 50 m with own cleaning times: show it in the answer too.
+  const ownHere = ctl.here ? ctl.st.places.filter((p) => p.rules?.length && distanceMeters({ lat: p.lat, lng: p.lng }, ctl.here!.fix) <= 50)[0] : undefined;
+  const ownBan = ownHere?.rules ? nextPlaceBan(ownHere.rules, Date.now()) : null;
   const problem = chk && !a ? chk.problem : undefined;
   const ans = problem ? {
     tone: "warn" as const,
@@ -220,6 +224,14 @@ export function Home({ ctl }: { ctl: Ctl }) {
                   {chk?.source === "demo" && <Chip label={t("home.demoRules")} tone="yellow" />}
                 </View>
                 <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />
+                {ownBan && ownHere && (
+                  <View style={{ marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: C.yellowSoft }}>
+                    <Text style={[T.small, { color: C.navy }]}>
+                      <Text style={{ fontWeight: "800" }}>{t("rem.ownTitle")}: </Text>
+                      {ownBan.now ? t("rem.ownNow", { time: new Date(ownBan.end).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" }) }) : t("rem.ownSoon", { when: whenText(lang, t, ownBan.start, Date.now()), time: new Date(ownBan.start).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" }) })}
+                    </Text>
+                  </View>
+                )}
                 {a?.allowedNow && !chk?.unclear && <BanWarning />}
               </>
             )}
