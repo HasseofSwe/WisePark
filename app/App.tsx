@@ -548,9 +548,10 @@ export default function App() {
     syncDriveWatch({
       on: st.detectParking,
       parkingActive,
+      exitDelaySec: st.notif.exitDelaySec ?? 60,
       texts: { parkTitle: t("drive.parkTitle"), parkBody: t("drive.parkBody"), stopTitle: t("drive.stopTitle"), stopBody: t("drive.stopBody") },
     });
-  }, [loaded, st.detectParking, parkingActive, t]);
+  }, [loaded, st.detectParking, parkingActive, st.notif.exitDelaySec, t]);
 
   // Tapping the ongoing-parking notification opens the parking page.
   useEffect(() => {

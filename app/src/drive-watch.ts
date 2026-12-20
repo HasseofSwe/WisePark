@@ -19,6 +19,9 @@ type Native = {
   getBtDevice(): string | null;
   hasBgLocation(): boolean;
   dismissPark(): void;
+  getTrail(): string;
+  getBtAt(): number;
+  setExitDelay(sec: number): void;
   getLog(): string;
   clearLog(): void;
 };
@@ -48,12 +51,13 @@ export async function enableDriveWatch(): Promise<boolean> {
 export function disableDriveWatch() { try { native()?.stop(); } catch { /* ignore */ } }
 
 /** Keeps the native side in step with the app: is a parking active, and the notification texts. */
-export function syncDriveWatch(opts: { on: boolean; parkingActive: boolean; texts: { parkTitle: string; parkBody: string; stopTitle: string; stopBody: string } }) {
+export function syncDriveWatch(opts: { on: boolean; parkingActive: boolean; exitDelaySec: number; texts: { parkTitle: string; parkBody: string; stopTitle: string; stopBody: string } }) {
   const m = native();
   if (!m) return;
   try {
     m.setParkingActive(opts.parkingActive);
     m.setTexts(JSON.stringify(opts.texts));
+    m.setExitDelay(Math.max(0, Math.round(opts.exitDelaySec)));
     // Register again at every start so a lost registration heals itself.
     if (opts.on && m.hasPermission()) m.start().catch(() => {});
     else if (!opts.on && m.isEnabled()) m.stop();
@@ -93,3 +97,8 @@ export async function ensureBackgroundLocation(): Promise<boolean> {
 export function hasBackgroundLocation(): boolean { try { return native()?.hasBgLocation() ?? false; } catch { return false; } }
 /** Removes the plain "left the car" notice once the richer one is shown. */
 export function dismissParkNotice() { try { native()?.dismissPark(); } catch { /* ignore */ } }
+
+/** The rolling trail of positions kept while driving (empty if none), and when the car's Bluetooth disconnected (0 if not). */
+export function driveTrail(): { trail: import("../../packages/core/src/index.ts").TrailPoint[]; btAt: number } {
+  try { return { trail: JSON.parse(native()?.getTrail() ?? "[]"), btAt: native()?.getBtAt() ?? 0 }; } catch { return { trail: [], btAt: 0 }; }
+}

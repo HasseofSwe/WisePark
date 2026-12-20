@@ -26,3 +26,4 @@ export * from "./history.ts";
 export * from "./boende-permit.ts";
 export * from "./password.ts";
 export * from "./ltf-audit.ts";
+export * from "./stop-point.ts";

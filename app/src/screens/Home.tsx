@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { answerFor, permitNote, whenText } from "../answer";
-import { currentCar, userProfile } from "../store";
+import { currentCar, recentExit, userProfile } from "../store";
 import { vehicleSummary } from "../ui/VehicleForm";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
@@ -103,6 +103,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const seekHere = ctl.seek?.for === "here" ? ctl.seek : null;
   const meFix = ctl.here?.fix ?? seekHere?.fix ?? null;
   const car = act?.parkedAt ?? null;
+  const exitSpot = recentExit(ctl.st);
   // The map shows at once: where the car is, the latest answer or GPS fix, the last known position, or Stockholm.
   const center = car ?? meFix ?? ctl.mapPos ?? STOCKHOLM;
   // The yellow pin stays in the middle of the map: move the map and the answer follows the pin (after a short pause).
@@ -121,7 +122,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
   useEffect(() => () => { if (pinTimer.current) clearTimeout(pinTimer.current); }, []);
   const points: MapPoint[] = [
     ...(meFix ? [{ lat: meFix.lat, lng: meFix.lng, kind: "me" as const, accuracy: meFix.accuracy > 30 ? meFix.accuracy : undefined }] : []),
-    ...(car ? [{ ...car, kind: "car" as const }] : []),
+    ...(car ? [{ ...car, kind: "car" as const }] : exitSpot ? [{ lat: exitSpot.lat, lng: exitSpot.lng, kind: "car" as const }] : []),
   ];
 
   return (
