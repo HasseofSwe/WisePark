@@ -217,6 +217,10 @@ export interface EngineResult {
   rules: Rule[];
   /** retake: what the driver should do, one short Swedish sentence. */
   retake?: string;
+  /** retake: which problem, so the app can say it in the user's language. "custom" = the AI's own Swedish sentence. */
+  retakeCode?: RetakeCode;
+  /** retake "partial": times read from plates that have no main sign above them (a cut-off photo). */
+  seenTimes?: PlateTime[];
   /** missing: exactly what we lack, as a headline and one or two sentences. */
   missing?: { title: string; detail: string };
   /** The spot is reserved for others than this user: e.g. ["lastbil"]. */
@@ -226,6 +230,8 @@ export interface EngineResult {
   /** Why: one short Swedish line per sign/plate that decided something. */
   explain: string[];
 }
+
+export type RetakeCode = "unreadable" | "partial" | "noRule" | "symbol" | "time" | "custom";
 
 export const RETAKE = {
   unreadable: "Ta en tydligare bild. Gå närmare så att hela skylten syns skarpt.",
@@ -441,20 +447,22 @@ function missingInfo(groups: PlateGroup[], today: CalDate): EngineResult["missin
  * Pure and deterministic: the same transcription always gives the same answer.
  */
 export function evaluateSign(tr: SignTranscription, today: CalDate, user: SignUser = DEFAULT_SIGN_USER, fallbackPrice: number | null = null): EngineResult {
-  const retake = (why: string): EngineResult => ({ status: "retake", rules: [], retake: why, notes: [], explain: [] });
+  const retake = (why: string, code: RetakeCode, seenTimes?: PlateTime[]): EngineResult =>
+    ({ status: "retake", rules: [], retake: why, retakeCode: code, ...(seenTimes?.length ? { seenTimes } : {}), notes: [], explain: [] });
 
   // Layer 2: is the reading good enough to use at all?
-  if (!tr.readable) return retake(tr.problem?.trim() || RETAKE.unreadable);
+  if (!tr.readable) return tr.problem?.trim() ? retake(tr.problem.trim(), "custom") : retake(RETAKE.unreadable, "unreadable");
   const relevant = tr.plates.filter((p) => p.type !== "betalinfo" && p.type !== "annat");
-  if (!relevant.length) return retake(RETAKE.noRule);
-  if (relevant.some((p) => !p.legible)) return retake(RETAKE.unreadable);
-  if (relevant.some((p) => p.vehicles.includes("okand"))) return retake(RETAKE.symbol);
-  if (relevant.some((p) => p.times.some((t) => plateClock(t.start) === null || plateClock(t.end) === null))) return retake(RETAKE.time);
-  if (relevant.some((p) => (p.date_from || p.date_to) && (!monthDay(p.date_from) || !monthDay(p.date_to)))) return retake(RETAKE.time);
+  if (!relevant.length) return retake(RETAKE.noRule, "noRule");
+  if (relevant.some((p) => !p.legible)) return retake(RETAKE.unreadable, "unreadable");
+  if (relevant.some((p) => p.vehicles.includes("okand"))) return retake(RETAKE.symbol, "symbol");
+  if (relevant.some((p) => p.times.some((t) => plateClock(t.start) === null || plateClock(t.end) === null))) return retake(RETAKE.time, "time");
+  if (relevant.some((p) => (p.date_from || p.date_to) && (!monthDay(p.date_from) || !monthDay(p.date_to)))) return retake(RETAKE.time, "time");
   const groups = groupPlates(tr.plates);
-  if (groups === "orphan") return retake(RETAKE.partial);
-  if (!tr.complete) return retake(RETAKE.partial);
-  if (!groups.some((g) => g.main !== "zon_slut" && g.main !== "slut_plats")) return retake(RETAKE.noRule);
+  // A tilläggstavla with no main sign above it (cut-off photo): keep what it says so the app can show it.
+  if (groups === "orphan") return retake(RETAKE.partial, "partial", relevant.filter((p) => !(MAIN_SIGNS as PlateType[]).includes(p.type)).flatMap((p) => p.times));
+  if (!tr.complete) return retake(RETAKE.partial, "partial");
+  if (!groups.some((g) => g.main !== "zon_slut" && g.main !== "slut_plats")) return retake(RETAKE.noRule, "noRule");
 
   // Catalogue: a plate we cannot interpret, or a fact the photo cannot show.
   const missing = missingInfo(groups, today);
