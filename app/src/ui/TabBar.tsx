@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useT, type Key } from "../i18n";
 import type { Ctl, Overlay } from "../ctl";
 import { C, Icon, type IconName, type Tab, themed } from "./kit";
@@ -25,6 +25,7 @@ export function groupOf(tab: Tab, overlay: Overlay): TabGroup | null {
 export function TabBar({ ctl, current }: { ctl: Ctl; current: TabGroup | null }) {
   const { t } = useT();
   const on = !!ctl.st.active;
+  const narrow = useWindowDimensions().width < 360; // 320 px: "Min parkering" ryms inte i 12 pt
   return (
     <View style={s.bar} accessibilityRole="tablist">
       {TABS.map((x) => {
@@ -36,7 +37,7 @@ export function TabBar({ ctl, current }: { ctl: Ctl; current: TabGroup | null })
               <Icon name={x.icon} color={color} size={24} />
               {x.id === "parking" && on && <View style={s.dot} />}
             </View>
-            <Text style={[s.label, { color }, sel && { fontWeight: "800" }]} numberOfLines={1}>{t(x.label)}</Text>
+            <Text style={[s.label, narrow && { fontSize: 10.5 }, { color }, sel && { fontWeight: "800" }]} numberOfLines={1}>{t(x.label)}</Text>
           </Pressable>
         );
       })}
@@ -46,7 +47,7 @@ export function TabBar({ ctl, current }: { ctl: Ctl; current: TabGroup | null })
 
 const s = themed(() => StyleSheet.create({
   bar: { flexDirection: "row", backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 6, paddingBottom: 6 },
-  tab: { flex: 1, alignItems: "center", gap: 3, minHeight: 52, justifyContent: "center" },
+  tab: { flex: 1, paddingHorizontal: 2, alignItems: "center", gap: 3, minHeight: 52, justifyContent: "center" },
   label: { fontSize: 12, fontWeight: "600" },
   dot: { position: "absolute", top: -2, right: -4, width: 10, height: 10, borderRadius: 5, backgroundColor: C.yellow, borderWidth: 2, borderColor: C.card },
 }));

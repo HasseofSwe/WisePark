@@ -36,6 +36,7 @@ function CenterPin() {
 }
 import { Map, type MapZoom } from "../ui/Map";
 import { DriveBanner } from "../ui/DriveCard";
+import { LastNotifBanner } from "../ui/LastNotifCard";
 import type { MapPoint } from "../ui/map-html";
 
 /** Start screen: the map fills the screen, one panel at the bottom, one yellow button. */
@@ -50,8 +51,10 @@ export function Home({ ctl }: { ctl: Ctl }) {
   /** The bottom panel can be folded down so the map is visible; only "Jag har parkerat" stays. */
   const { height: winH } = useWindowDimensions();
   const [foldedPref, setFolded] = useState<boolean | null>(null);
-  /** Small screens (or the keyboard shrinking the window) start folded so the map and its buttons stay usable. */
-  const folded = foldedPref ?? winH < 700;
+  /** The panel starts folded on every screen so as much map as possible shows; the answer stays as one line above the button. */
+  const folded = foldedPref ?? true;
+  /** Panelen uppfälld på en låg skärm: kartan får inte plats för zoomknappar, kamerarunda och biltagg, så de döljs tills panelen vikts ihop. */
+  const crowded = !folded && winH < 700;
   /** Location refused for good (Android "Don't ask again"): only the phone's settings can turn it on. */
   const allowLocation = async () => {
     if (Platform.OS !== "web") {
@@ -157,25 +160,30 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <View style={{ flex: 1 }}><Logo height={26} dark={isDark()} /></View>
         <RoundBtn icon="user" label={t("tabs.profile")} onPress={() => ctl.showTab("account")} />
       </View>
-      {!picking && !act && (
-        <View style={s.search}>
-          <AddressSearch near={ctl.here?.fix} onActive={setSearching} onFound={(lat, lng) => { ctl.setManualPlace(lat, lng); }} />
+      {!picking && !(crowded && winH < 600) && (
+        <View style={s.stack} pointerEvents="box-none">
+          {!act && (
+            <View style={s.search}>
+              <AddressSearch near={ctl.here?.fix} onActive={setSearching} onFound={(lat, lng) => { ctl.setManualPlace(lat, lng); }} />
+              {ctl.here && !searching && !crowded && winH >= 600 && (
+                <Pressable onPress={switchCar} accessibilityRole="button" accessibilityLabel={t("veh.edit")} style={s.carTag}>
+                  <Text style={{ fontSize: 13, color: C.navy, fontWeight: "800" }} numberOfLines={1}>{vehicleSummary(prof, t)}{myCar ? ` · ${myCar.plate}` : ""} ›</Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+          {!act && <DriveBanner ctl={ctl} flow />}
+          {!searching && <LastNotifBanner flow />}
         </View>
       )}
-      {!picking && !act && <DriveBanner ctl={ctl} />}
-      {ctl.here && !act && !picking && (
-        <Pressable onPress={switchCar} accessibilityRole="button" accessibilityLabel={t("veh.edit")} hitSlop={8} style={s.carTag}>
-          <Text style={{ fontSize: 13, color: C.navy, fontWeight: "800" }} numberOfLines={1}>{vehicleSummary(prof, t)}{myCar ? ` · ${myCar.plate}` : ""} ›</Text>
-        </Pressable>
-      )}
       <View style={{ flex: 1 }} pointerEvents="none" />
-      {!picking && (
+      {!picking && !crowded && (
         <View style={s.fabs} pointerEvents="box-none">
           <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
         </View>
       )}
 
-      {!searching && sheetH > 0 && (
+      {!searching && !crowded && sheetH > 0 && (
         <View style={[s.zoom, { bottom: sheetH + 12 }]} pointerEvents="box-none">
           <Pressable onPress={() => zoomRef.current?.zoom(1)} accessibilityRole="button" accessibilityLabel={t("map.zoomIn")} style={({ pressed }) => [s.zoomBtn, s.zoomTop, pressed && { opacity: 0.8 }]}>
             <Text style={s.zoomTxt}>+</Text>
@@ -187,7 +195,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
       )}
 
       <View style={s.sheet} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
-        <Pressable onPress={() => setFolded(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} hitSlop={12} style={{ paddingVertical: 4 }}>
+        <Pressable onPress={() => setFolded(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} style={winH >= 500 ? { paddingVertical: 18 } : { paddingVertical: 4 }} hitSlop={winH >= 500 ? 0 : 12}>
           <View style={s.grab} />
         </Pressable>
         {folded ? (
@@ -195,7 +203,14 @@ export function Home({ ctl }: { ctl: Ctl }) {
             ? <Btn label={t("pick.choose")} variant="yellow" onPress={() => { const c = pickNow ?? pickCenter; setPicking(false); if (c) ctl.setManualPlace(c.lat, c.lng); }} />
             : act
             ? <Btn label={t("home.showActive")} variant="yellow" onPress={() => ctl.showTab("active")} />
-            : <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+            : <>
+                {ctl.here && ans && winH >= 500 && (
+                  <Pressable onPress={() => setFolded(false)} accessibilityRole="button" accessibilityLabel={t("home.unfold")} style={{ backgroundColor: { ok: C.green, warn: C.yellow, no: C.red, info: C.blueFill }[ans.tone], borderRadius: 12, minHeight: 44, justifyContent: "center", paddingVertical: 6, paddingHorizontal: 12, marginBottom: 2 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: "800", color: ans.tone === "warn" ? C.ink : "#ffffff" }}>{ans.big}</Text>
+                  </Pressable>
+                )}
+                <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+              </>
         ) : picking ? (
           <>
             <Text style={T.h1}>{t("pick.title")}</Text>
@@ -236,7 +251,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
             {ctl.here && ans && (
               <>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Text style={[T.mut, { flex: 1 }]} numberOfLines={1}>
+                  <Text style={[T.mut, { flex: 1 }]} numberOfLines={2}>
                     {t("home.youAreAt")} <Text style={{ color: C.navy, fontWeight: "800" }}>{street ?? "—"}</Text>{a?.zoneCode ? ` · ${a.zoneCode}` : ""}
                   </Text>
                   {ctl.manualPlace && <Chip label={t("home.manual")} />}
@@ -276,13 +291,14 @@ export function Home({ ctl }: { ctl: Ctl }) {
 const shadow = { shadowColor: C.ink, shadowOpacity: 0.14, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 };
 const s = themed(() => StyleSheet.create({
   top: { position: "absolute", top: 10, left: 12, right: 12, zIndex: 5, flexDirection: "row", alignItems: "center", backgroundColor: C.glass, borderRadius: 20, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, ...shadow },
-  search: { position: "absolute", top: 80, left: 12, right: 12, zIndex: 6, backgroundColor: C.glass, borderRadius: 18, padding: 8, ...shadow },
+  stack: { position: "absolute", top: 80, left: 12, right: 12, zIndex: 6 },
+  search: { zIndex: 6, backgroundColor: C.glass, borderRadius: 18, padding: 8, ...shadow },
   zoom: { position: "absolute", right: 12, zIndex: 4, borderRadius: 14, ...shadow },
   zoomBtn: { width: 48, height: 48, alignItems: "center", justifyContent: "center", backgroundColor: C.card },
   zoomTop: { borderTopLeftRadius: 14, borderTopRightRadius: 14, borderBottomWidth: 1, borderBottomColor: C.soft },
   zoomBottom: { borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
   zoomTxt: { fontSize: 28, lineHeight: 32, fontWeight: "700", color: C.navy },
-  carTag: { position: "absolute", top: 144, left: 14, zIndex: 4, backgroundColor: C.glass, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5, ...shadow },
+  carTag: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 6, marginTop: 2 },
   fabs: { alignItems: "flex-start", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10, shadowColor: C.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
   carLine: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 12, backgroundColor: C.soft },

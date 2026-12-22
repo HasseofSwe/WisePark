@@ -35,6 +35,8 @@ async function zoomWorks(pg, label) {
 async function check(pg, label, searching) {
   const over = await pg.evaluate(() => [...document.querySelectorAll('[role="button"],input')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => (e.getAttribute('aria-label') || e.innerText || e.placeholder || e.tagName).toString().slice(0, 30)));
   over.forEach((n) => problems.push(`${label}: "${n}" sticker utanför skärmens kant`));
+  const card = await pg.evaluate(() => { const t = [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.startsWith('Senaste notisen')); if (!t) return null; let c = t; while (c.parentElement && !(getComputedStyle(c).borderTopWidth === '2px')) c = c.parentElement; const z = document.querySelector('[aria-label="Zooma in"]'); const a = c.getBoundingClientRect(); const zr = z && z.getBoundingClientRect(); return { bottom: a.bottom, zoomTop: zr ? zr.top : null, zoomLeft: zr ? zr.left : null, right: a.right }; });
+  if (card && card.zoomTop !== null && card.bottom > card.zoomTop - 4) problems.push(`${label}: notiskortet (slutar ${Math.round(card.bottom)}) överlappar zoomknapparna (börjar ${Math.round(card.zoomTop)})`);
   const r = await pg.evaluate(() => {
     const out = {};
     for (const [k, name] of [["+", "Zooma in"], ["−", "Zooma ut"]]) {
@@ -61,7 +63,7 @@ async function check(pg, label, searching) {
 (async () => {
   const browser = await chromium.launch();
   for (const [w, h] of SIZES) {
-    for (const mode of ["start", "sökförslag", "pågående"]) {
+    for (const mode of ["start", "sökförslag", "pågående", "notis"]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: h }, geolocation: { latitude: 59.31779, longitude: 18.05723, accuracy: 8 }, permissions: ["geolocation"], locale: "sv-SE", timezoneId: "Europe/Stockholm" });
       await ctx.route(/^https?:\/\/(?!localhost)/, (r) => {
         const u = r.request().url();
@@ -72,7 +74,8 @@ async function check(pg, label, searching) {
         return r.fulfill({ body: "{}", contentType: "application/json" });
       });
       const st = mode === "pågående" ? { ...BASE, active: ACTIVE } : BASE;
-      await ctx.addInitScript((s) => { if (!sessionStorage.getItem("x")) { localStorage.clear(); localStorage.setItem("wp.state.v1", JSON.stringify(s)); sessionStorage.setItem("x", "1"); } }, st);
+      if (mode === "notis") await ctx.addInitScript(() => { window.__notis = true; });
+      await ctx.addInitScript((s) => { if (!sessionStorage.getItem("x")) { localStorage.clear(); localStorage.setItem("wp.state.v1", JSON.stringify(s)); if (window.__notis) localStorage.setItem("wp.lastNotif", JSON.stringify({ title: "Flytta bilen snart", body: "Du måste flytta bilen före 08:00 på grund av städning.", at: Date.now() - 600000 })); sessionStorage.setItem("x", "1"); } }, st);
       const pg = await ctx.newPage();
       await pg.goto(`http://localhost:${PORT}/app/`);
       await pg.waitForTimeout(3500);
@@ -84,6 +87,7 @@ async function check(pg, label, searching) {
           if (!(await pg.getByText("Hornstull").count())) problems.push(`${label}: sökförslag visades inte (testet ogiltigt)`);
         }
         if (process.env.SHOTS) await pg.screenshot({ path: `${process.env.SHOTS}/${label.replace(/ /g, "_")}.png` });
+        if (mode === "notis" && h >= 500 && !(await pg.getByText("Flytta bilen snart").count())) problems.push(`${label}: notiskortet visades inte (testet ogiltigt)`);
         if (mode === "start") await zoomWorks(pg, label);
         await check(pg, label, mode === "sökförslag");
       } catch (e) { problems.push(`${label}: ${e.message.split("\n")[0]}`); }

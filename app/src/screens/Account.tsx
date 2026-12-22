@@ -5,6 +5,7 @@ import { appVersion } from "../about";
 import { ensureUser, pushAccount, sendEmailCode, signOut, verifyEmailCode, type EmailMode } from "../account";
 import { registerRemotePush, resetRemotePush, sendTestNotification } from "../reminders";
 import { NotifOffCard } from "../ui/Permission";
+import { LastNotifCard } from "../ui/LastNotifCard";
 import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
@@ -212,6 +213,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
     return (
       <Screen top={topFor(t("notif.title"))}>
       <NotifOffCard />
+      <LastNotifCard />
       <Text style={[T.mut, { marginHorizontal: 4 }]}>{t("notif.intro")}</Text>
       <DriveCard ctl={ctl} dev={devMode} />
       <SectionLabel>{t("notif.secDelay")}</SectionLabel>
