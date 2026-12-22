@@ -1,13 +1,14 @@
-import { createElement, useEffect, useMemo, useRef } from "react";
+import { createElement, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { View } from "react-native";
 import { mapHtml, mapPointsJson } from "./map-html";
 import type { MapProps } from "./Map";
 
 /** Loads once; later points and centre are posted into the iframe (see Map.tsx). */
-export function Map({ points, center, height, padBottom = 0, onMove }: MapProps) {
+export function Map({ points, center, height, padBottom = 0, onMove, zoomRef }: MapProps) {
   const first = useRef({ points, center, padBottom });
   const srcDoc = useMemo(() => mapHtml(first.current.points, first.current.center, first.current.padBottom), []);
   const ref = useRef<HTMLIFrameElement | null>(null);
+  useImperativeHandle(zoomRef, () => ({ zoom: (d) => ref.current?.contentWindow?.postMessage(JSON.stringify({ t: "wp-zoom", d }), "*") }), []);
   const cb = useRef(onMove);
   cb.current = onMove;
   useEffect(() => {

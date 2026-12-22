@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from "react";
 import { View } from "react-native";
 import { WebView } from "react-native-webview";
 import { mapHtml, mapPointsJson, type MapPoint } from "./map-html";
@@ -12,15 +12,20 @@ export interface MapProps {
   padBottom?: number;
   /** Called with the map centre after the user drags or zooms. */
   onMove?: (c: { lat: number; lng: number }) => void;
+  /** Zoom buttons live in the app (Home), not in the map page, so they can sit above the sheet. */
+  zoomRef?: Ref<MapZoom>;
 }
+
+export interface MapZoom { zoom: (d: 1 | -1) => void }
 
 /**
  * The page (Leaflet + tiles) loads once; new points and a new centre are
  * sent into it, so the map never goes blank and reloads when the position
  * or the answer changes.
  */
-export function Map({ points, center, height, padBottom = 0, onMove }: MapProps) {
+export function Map({ points, center, height, padBottom = 0, onMove, zoomRef }: MapProps) {
   const ref = useRef<WebView>(null);
+  useImperativeHandle(zoomRef, () => ({ zoom: (d) => ref.current?.injectJavaScript(`window.wpZoom&&wpZoom(${d});true;`) }), []);
   // Only the first points and centre are built into the page.
   const first = useRef({ points, center, padBottom });
   const source = useMemo(() => ({ html: mapHtml(first.current.points, first.current.center, first.current.padBottom), baseUrl: "https://wisepark.app/" }), []);

@@ -14,7 +14,9 @@ import { PLACEHOLDER, s as inputStyle } from "../screens/styles";
  * typing a number that matches one address picks it by itself and shows "✓ Gatan 20".
  * "Sök" still works: first suggestion, else the phone's geocoder.
  */
-export function AddressSearch({ near, onFound, style }: {
+export function AddressSearch({ near, onFound, onActive, style }: {
+  /** True while the field has focus or suggestions are showing (the keyboard/list covers the map). */
+  onActive?: (active: boolean) => void;
   near?: { lat: number; lng: number } | null;
   onFound: (lat: number, lng: number, picked?: AddressSuggestion) => void;
   style?: ViewStyle;
@@ -29,6 +31,10 @@ export function AddressSearch({ near, onFound, style }: {
   const picked = useRef<string | null>(null);
   const seq = useRef(0);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const [focused, setFocused] = useState(false);
+  const open = focused || list.length > 0 || busy;
+  useEffect(() => { onActive?.(open); }, [open]);
+  useEffect(() => () => onActive?.(false), []);
 
   useEffect(() => {
     setNotFound(false);
@@ -86,12 +92,14 @@ export function AddressSearch({ near, onFound, style }: {
       <View style={{ flexDirection: "row", gap: 8 }}>
         <TextInput
           ref={input}
-          style={[inputStyle.input, { flex: 1 }]}
+          style={[inputStyle.input, { flex: 1, minWidth: 0 }]}
           placeholderTextColor={PLACEHOLDER} placeholder={t("pick.placeholder")}
           value={query}
           onChangeText={(q) => { picked.current = null; setQuery(q); if (chosen?.housenumber || splitHouseNumber(q)) setChosen(null); }}
           onSubmitEditing={search}
           returnKeyType="search"
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           autoCorrect={false}
         />
         <Pressable onPress={search} style={st.searchBtn} accessibilityRole="button">

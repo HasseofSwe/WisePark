@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { answerFor, permitNote, whenText } from "../answer";
 import { currentCar, recentExit, userProfile } from "../store";
@@ -34,7 +34,7 @@ function CenterPin() {
     </View>
   );
 }
-import { Map } from "../ui/Map";
+import { Map, type MapZoom } from "../ui/Map";
 import { DriveBanner } from "../ui/DriveCard";
 import type { MapPoint } from "../ui/map-html";
 
@@ -44,8 +44,14 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const [picking, setPicking] = useState(false);
   /** Height of the bottom panel: the map and its centre pin live only in the part above it. */
   const [sheetH, setSheetH] = useState(0);
+  const zoomRef = useRef<MapZoom>(null);
+  /** Search field focused or suggestions open: the keyboard and list cover the map, so the zoom buttons step aside. */
+  const [searching, setSearching] = useState(false);
   /** The bottom panel can be folded down so the map is visible; only "Jag har parkerat" stays. */
-  const [folded, setFolded] = useState(false);
+  const { height: winH } = useWindowDimensions();
+  const [foldedPref, setFolded] = useState<boolean | null>(null);
+  /** Small screens (or the keyboard shrinking the window) start folded so the map and its buttons stay usable. */
+  const folded = foldedPref ?? winH < 700;
   /** Location refused for good (Android "Don't ask again"): only the phone's settings can turn it on. */
   const allowLocation = async () => {
     if (Platform.OS !== "web") {
@@ -136,12 +142,12 @@ export function Home({ ctl }: { ctl: Ctl }) {
       <View style={[StyleSheet.absoluteFill, !act && sheetH > 0 ? { bottom: Math.max(0, sheetH - 28) } : null]}>
         {picking && pickCenter ? (
           <>
-            <Map points={[]} center={pickCenter} onMove={setPickNow} />
+            <Map points={[]} center={pickCenter} onMove={setPickNow} zoomRef={zoomRef} />
             <CenterPin />
           </>
-        ) : act ? <Map points={points} center={center} padBottom={230} /> : (
+        ) : act ? <Map points={points} center={center} padBottom={230} zoomRef={zoomRef} /> : (
           <>
-            <Map points={points} center={center} onMove={onPinMove} />
+            <Map points={points} center={center} onMove={onPinMove} zoomRef={zoomRef} />
             <CenterPin />
           </>
         )}
@@ -153,7 +159,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
       </View>
       {!picking && !act && (
         <View style={s.search}>
-          <AddressSearch near={ctl.here?.fix} onFound={(lat, lng) => { ctl.setManualPlace(lat, lng); }} />
+          <AddressSearch near={ctl.here?.fix} onActive={setSearching} onFound={(lat, lng) => { ctl.setManualPlace(lat, lng); }} />
         </View>
       )}
       {!picking && !act && <DriveBanner ctl={ctl} />}
@@ -169,8 +175,19 @@ export function Home({ ctl }: { ctl: Ctl }) {
         </View>
       )}
 
+      {!searching && sheetH > 0 && (
+        <View style={[s.zoom, { bottom: sheetH + 12 }]} pointerEvents="box-none">
+          <Pressable onPress={() => zoomRef.current?.zoom(1)} accessibilityRole="button" accessibilityLabel={t("map.zoomIn")} style={({ pressed }) => [s.zoomBtn, s.zoomTop, pressed && { opacity: 0.8 }]}>
+            <Text style={s.zoomTxt}>+</Text>
+          </Pressable>
+          <Pressable onPress={() => zoomRef.current?.zoom(-1)} accessibilityRole="button" accessibilityLabel={t("map.zoomOut")} style={({ pressed }) => [s.zoomBtn, s.zoomBottom, pressed && { opacity: 0.8 }]}>
+            <Text style={s.zoomTxt}>−</Text>
+          </Pressable>
+        </View>
+      )}
+
       <View style={s.sheet} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
-        <Pressable onPress={() => setFolded((f) => !f)} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} hitSlop={12} style={{ paddingVertical: 4 }}>
+        <Pressable onPress={() => setFolded(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} hitSlop={12} style={{ paddingVertical: 4 }}>
           <View style={s.grab} />
         </Pressable>
         {folded ? (
@@ -183,7 +200,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
           <>
             <Text style={T.h1}>{t("pick.title")}</Text>
             <Text style={[T.mut, { marginTop: 2 }]}>{t("pick.hint")}</Text>
-            <AddressSearch style={{ marginTop: 10 }} near={ctl.here?.fix} onFound={(lat, lng) => { setPickCenter({ lat, lng }); setPickNow({ lat, lng }); }} />
+            <AddressSearch style={{ marginTop: 10 }} onActive={setSearching} near={ctl.here?.fix} onFound={(lat, lng) => { setPickCenter({ lat, lng }); setPickNow({ lat, lng }); }} />
             <Btn label={t("pick.choose")} variant="yellow" onPress={() => { const c = pickNow ?? pickCenter; setPicking(false); if (c) ctl.setManualPlace(c.lat, c.lng); }} />
             <LinkBtn label={t("common.cancel")} onPress={() => setPicking(false)} />
           </>
@@ -260,6 +277,11 @@ const shadow = { shadowColor: C.ink, shadowOpacity: 0.14, shadowRadius: 12, shad
 const s = themed(() => StyleSheet.create({
   top: { position: "absolute", top: 10, left: 12, right: 12, zIndex: 5, flexDirection: "row", alignItems: "center", backgroundColor: C.glass, borderRadius: 20, paddingVertical: 8, paddingLeft: 16, paddingRight: 8, ...shadow },
   search: { position: "absolute", top: 80, left: 12, right: 12, zIndex: 6, backgroundColor: C.glass, borderRadius: 18, padding: 8, ...shadow },
+  zoom: { position: "absolute", right: 12, zIndex: 4, borderRadius: 14, ...shadow },
+  zoomBtn: { width: 48, height: 48, alignItems: "center", justifyContent: "center", backgroundColor: C.card },
+  zoomTop: { borderTopLeftRadius: 14, borderTopRightRadius: 14, borderBottomWidth: 1, borderBottomColor: C.soft },
+  zoomBottom: { borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
+  zoomTxt: { fontSize: 28, lineHeight: 32, fontWeight: "700", color: C.navy },
   carTag: { position: "absolute", top: 144, left: 14, zIndex: 4, backgroundColor: C.glass, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5, ...shadow },
   fabs: { alignItems: "flex-start", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10, shadowColor: C.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },
