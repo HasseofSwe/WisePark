@@ -22,6 +22,16 @@ const SIZES = [[320, 568], [360, 640], [390, 844], [412, 915], [768, 1024], [390
 const feat = (n, i) => ({ type: "Feature", geometry: { type: "Point", coordinates: [18.05 + i * 0.002, 59.31] }, properties: { name: n, street: n, housenumber: String(i + 1), city: "Stockholm", countrycode: "SE", osm_key: "place", osm_value: "house" } });
 const problems = [];
 
+async function zoomWorks(pg, label) {
+  const z = () => pg.evaluate(() => document.querySelector("iframe").contentWindow.m.getZoom());
+  const z0 = await z();
+  await pg.getByLabel("Zooma in").click(); await pg.waitForTimeout(400);
+  const z1 = await z();
+  await pg.getByLabel("Zooma ut").click(); await pg.waitForTimeout(400);
+  const z2 = await z();
+  if (!(z1 > z0 && z2 < z1)) problems.push(`${label}: zoomknapparna ändrar inte kartans zoom (${z0} → ${z1} → ${z2})`);
+}
+
 async function check(pg, label, searching) {
   const over = await pg.evaluate(() => [...document.querySelectorAll('[role="button"],input')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => (e.getAttribute('aria-label') || e.innerText || e.placeholder || e.tagName).toString().slice(0, 30)));
   over.forEach((n) => problems.push(`${label}: "${n}" sticker utanför skärmens kant`));
@@ -74,6 +84,7 @@ async function check(pg, label, searching) {
           if (!(await pg.getByText("Hornstull").count())) problems.push(`${label}: sökförslag visades inte (testet ogiltigt)`);
         }
         if (process.env.SHOTS) await pg.screenshot({ path: `${process.env.SHOTS}/${label.replace(/ /g, "_")}.png` });
+        if (mode === "start") await zoomWorks(pg, label);
         await check(pg, label, mode === "sökförslag");
       } catch (e) { problems.push(`${label}: ${e.message.split("\n")[0]}`); }
       await ctx.close();
