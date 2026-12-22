@@ -117,9 +117,9 @@ object DriveWatch {
     if (kind == "park") scheduleExitNotice(c, p.getInt("exit_delay_sec", 60)) else notify(c, kind)
   }
 
-  /** Shortest time between two notices of the same kind (user setting, default 10 min). */
+  /** Shortest time between two notices of the same kind (user setting, default 5 min). */
   fun setExitGap(c: Context, sec: Int) { prefs(c).edit().putInt("exit_gap_sec", sec.coerceIn(0, 24 * 3600)).apply() }
-  private fun gapMs(c: Context): Long = prefs(c).getInt("exit_gap_sec", 600) * 1000L
+  private fun gapMs(c: Context): Long = prefs(c).getInt("exit_gap_sec", 300) * 1000L
   fun setExitDelay(c: Context, sec: Int) { prefs(c).edit().putInt("exit_delay_sec", sec.coerceIn(0, 6 * 3600)).apply() }
   fun exitDelay(c: Context): Int = prefs(c).getInt("exit_delay_sec", 60)
 

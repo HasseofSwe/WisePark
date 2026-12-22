@@ -566,7 +566,7 @@ export default function App() {
       on: st.detectParking,
       parkingActive,
       exitDelaySec: st.notif.exitDelaySec ?? 60,
-      exitGapMin: st.notif.exitGapMin ?? 10,
+      exitGapMin: st.notif.exitGapMin ?? 5,
       texts: { parkTitle: t("drive.parkTitle"), parkBody: t("drive.parkBody"), stopTitle: t("drive.stopTitle"), stopBody: t("drive.stopBody") },
     });
   }, [loaded, st.detectParking, parkingActive, st.notif.exitDelaySec, st.notif.exitGapMin, t]);

@@ -76,7 +76,7 @@ export interface NotifSettings {
   boende1: boolean;
   boende0: boolean;
 }
-export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15, exitDelaySec: 60, exitGapMin: 10, place24: true, place12: true, place2: false, boende3: true, boende1: true, boende0: true };
+export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15, exitDelaySec: 60, exitGapMin: 5, place24: true, place12: true, place2: false, boende3: true, boende1: true, boende0: true };
 /** A sign photo kept with a parking (proof). Stays on the phone. */
 export interface HistoryPhoto { id: string; uri: string; at: number; lat?: number; lng?: number }
 export interface HistoryItem {
