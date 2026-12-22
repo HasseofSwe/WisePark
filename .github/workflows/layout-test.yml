@@ -1,0 +1,28 @@
+name: Layouttest
+# Zoomknapparna och sökfältet får inte ligga över varandra (6 skärmstorlekar, sökning/tangentbord, pågående parkering).
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_NO_TELEMETRY: "1"
+      EXPO_OFFLINE: "1"
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm ci
+        working-directory: app
+      - run: npx expo export -p web --output-dir /tmp/webout
+        working-directory: app
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+        working-directory: app
+      - run: node e2e/map-overlap.js /tmp/webout
+        working-directory: app
