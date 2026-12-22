@@ -28,6 +28,8 @@ class WpDriveModule : Module() {
     Function("getBtAt") { DriveWatch.btAt(ctx).toDouble() }
     Function("setExitDelay") { sec: Int -> DriveWatch.setExitDelay(ctx, sec) }
     Function("setExitGap") { sec: Int -> DriveWatch.setExitGap(ctx, sec) }
+    Function("setReminderMin") { min: Int -> DriveWatch.setReminderMin(ctx, min) }
+    Function("cancelReminder") { DriveWatch.cancelReminder(ctx, "app") }
     Function("getLog") { DriveWatch.getLog(ctx) }
     Function("clearLog") { DriveWatch.clearLog(ctx) }
   }

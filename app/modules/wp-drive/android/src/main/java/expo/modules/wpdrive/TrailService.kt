@@ -165,3 +165,17 @@ class WalkReceiver : BroadcastReceiver() {
 class ExitNoticeReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) { DriveWatch.fireExitNotice(context) }
 }
+
+/** The reminder alarm went off. */
+class ReminderReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) { DriveWatch.fireReminder(context) }
+}
+
+/** "Jag har redan parkerat" on the reminder, or the reminder swiped away: no more reminders. */
+class ReminderDoneReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    DriveWatch.cancelReminder(context, "user")
+    androidx.core.app.NotificationManagerCompat.from(context).cancel(7101)
+    androidx.core.app.NotificationManagerCompat.from(context).cancel("wp-drive-exit", 0)
+  }
+}

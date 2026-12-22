@@ -25,6 +25,7 @@ const DELAYS = [
   { sec: 120, long: "notif.d120" },
   { sec: 300, long: "notif.d300" },
 ] as const;
+const REMINDERS = [0, 5, 15, 30] as const;
 const GAPS = [0, 5, 30, 60] as const;
 type PView = "hub" | "cars" | "notif" | "acct" | "app" | "login" | "privacy" | "terms";
 
@@ -234,6 +235,15 @@ export function Account({ ctl }: { ctl: Ctl }) {
           options={GAPS.map((g) => ({ id: String(g), label: g === 0 ? t("notif.gapNone") : g < 60 ? `${g} min` : `${g / 60} h` }))}
           value={String(st.notif.exitGapMin ?? 5)}
           onChange={(v) => ctl.update({ notif: { ...st.notif, exitGapMin: Number(v) } })}
+        />
+      </Card>
+      <SectionLabel>{t("notif.secRemind")}</SectionLabel>
+      <Card>
+        <Text style={T.mut}>{t("notif.remindSub")}</Text>
+        <Segmented
+          options={REMINDERS.map((g) => ({ id: String(g), label: g === 0 ? t("notif.remindOff") : `${g} min` }))}
+          value={String(st.notif.reminderMin ?? 15)}
+          onChange={(v) => ctl.update({ notif: { ...st.notif, reminderMin: Number(v) } })}
         />
       </Card>
       <SectionLabel>{t("notif.secOther")}</SectionLabel>

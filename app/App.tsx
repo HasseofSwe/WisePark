@@ -12,7 +12,7 @@ import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedCh
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
-import { syncDriveWatch } from "./src/drive-watch";
+import { cancelDriveReminder, syncDriveWatch } from "./src/drive-watch";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
@@ -567,15 +567,22 @@ export default function App() {
       parkingActive,
       exitDelaySec: st.notif.exitDelaySec ?? 60,
       exitGapMin: st.notif.exitGapMin ?? 5,
-      texts: { parkTitle: t("drive.parkTitle"), parkBody: t("drive.parkBody"), stopTitle: t("drive.stopTitle"), stopBody: t("drive.stopBody") },
+      reminderMin: st.notif.reminderMin ?? 15,
+      texts: { parkTitle: t("drive.parkTitle"), parkBody: t("drive.parkBody"), stopTitle: t("drive.stopTitle"), stopBody: t("drive.stopBody"), reminderTitle: t("drive.parkTitle"), reminderBody: t("drive.reminderBody"), doneBtn: t("drive.doneBtn") },
     });
-  }, [loaded, st.detectParking, parkingActive, st.notif.exitDelaySec, st.notif.exitGapMin, t]);
+  }, [loaded, st.detectParking, parkingActive, st.notif.exitDelaySec, st.notif.exitGapMin, st.notif.reminderMin, t]);
 
   // Tapping the ongoing-parking notification opens the parking page.
   useEffect(() => {
     if (Platform.OS === "web") return;
     const resp = Notifications.addNotificationResponseReceivedListener((r) => {
       if (r.notification.request.content.data?.kind === "driveExit") {
+        if (r.actionIdentifier === "done") {
+          // "Jag har redan parkerat": remove the notice and cancel the reminder; no screen change.
+          cancelDriveReminder();
+          Notifications.dismissNotificationAsync(r.notification.request.identifier).catch(() => {});
+          return;
+        }
         setOverlay(null);
         if (r.actionIdentifier === "pay") {
           const op = getOperator(latest.current.st.operatorId);
