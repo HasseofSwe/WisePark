@@ -51,8 +51,8 @@ export function Home({ ctl }: { ctl: Ctl }) {
   /** The bottom panel can be folded down so the map is visible; only "Jag har parkerat" stays. */
   const { height: winH } = useWindowDimensions();
   const [foldedPref, setFolded] = useState<boolean | null>(null);
-  /** Small screens (or the keyboard shrinking the window) start folded so the map and its buttons stay usable. */
-  const folded = foldedPref ?? winH < 700;
+  /** The panel starts folded on every screen so as much map as possible shows; the answer stays as one line above the button. */
+  const folded = foldedPref ?? true;
   /** Location refused for good (Android "Don't ask again"): only the phone's settings can turn it on. */
   const allowLocation = async () => {
     if (Platform.OS !== "web") {
@@ -197,7 +197,14 @@ export function Home({ ctl }: { ctl: Ctl }) {
             ? <Btn label={t("pick.choose")} variant="yellow" onPress={() => { const c = pickNow ?? pickCenter; setPicking(false); if (c) ctl.setManualPlace(c.lat, c.lng); }} />
             : act
             ? <Btn label={t("home.showActive")} variant="yellow" onPress={() => ctl.showTab("active")} />
-            : <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+            : <>
+                {ctl.here && ans && winH >= 500 && (
+                  <Pressable onPress={() => setFolded(false)} accessibilityRole="button" accessibilityLabel={t("home.unfold")} style={{ backgroundColor: { ok: C.green, warn: C.yellow, no: C.red, info: C.blueFill }[ans.tone], borderRadius: 12, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 2 }}>
+                    <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: "800", color: ans.tone === "warn" ? C.ink : "#ffffff" }}>{ans.big}</Text>
+                  </Pressable>
+                )}
+                <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+              </>
         ) : picking ? (
           <>
             <Text style={T.h1}>{t("pick.title")}</Text>
