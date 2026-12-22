@@ -8,7 +8,6 @@
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { FixWait, getOperator, pickStopPoint } from "../../packages/core/src/index.ts";
-import { answerFor } from "./answer";
 import { checkLocation, setVehicleProfile, streetNameAt } from "./api";
 import { CHANNEL_REMINDERS, ensureChannels } from "./channels";
 import { dismissParkNotice, driveTrail } from "./drive-watch";
@@ -59,18 +58,8 @@ export async function runDriveExit(): Promise<void> {
   await saveState({ ...(await loadState()), lastExit: { lat: fix.lat, lng: fix.lng, at, street, zoneCode: check.zoneCode } });
   const op = getOperator(st.operatorId);
   const haveRules = !!check.assessment && check.match.confidence === "high" && !check.problem && !check.unclear;
-  let body: string;
-  if (haveRules) {
-    const a = answerFor(check.assessment, lang, t);
-    body = `${a.big}. ${a.sub}`.replace(/\.\.+/g, ".").trim();
-    if (check.assessment?.allowedNow) body += ` ${t("warn.banShort")}`;
-    if (check.zoneCode && op) {
-      const pr = check.assessment?.pricePerHourSek;
-      body += ` ${t("zc.notif", { zone: check.zoneCode, price: pr ? t("zc.price", { price: pr }) : "" })}`;
-    }
-  } else {
-    body = t("drive.noRules");
-  }
+  // The notice itself is just the clear call to action; street, rules and pay button wait behind the tap.
+  const body = t("drive.parkBody");
   const actions = [
     ...(haveRules && op ? [{ identifier: "pay", buttonTitle: t("pay.open", { app: op.name }), options: { opensAppToForeground: true } }] : []),
     ...(!haveRules ? [{ identifier: "sign", buttonTitle: t("drive.signBtn"), options: { opensAppToForeground: true } }] : []),
@@ -81,7 +70,7 @@ export async function runDriveExit(): Promise<void> {
   await Notifications.scheduleNotificationAsync({
     identifier: "wp-drive-exit",
     content: {
-      title: street ? t("drive.richTitle", { street }) : t("drive.parkTitle"),
+      title: t("drive.parkTitle"),
       body,
       categoryIdentifier: DRIVE_CATEGORY,
       data: { kind: "driveExit", zone: check.zoneCode ?? "" },

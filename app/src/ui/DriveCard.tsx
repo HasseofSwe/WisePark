@@ -132,18 +132,20 @@ export function DriveCard({ ctl, dev = false }: { ctl: Ctl; dev?: boolean }) {
           </Card>
         </>
       )}
-      {dev && (
+      {(on || dev) && (
         <>
-          <SectionLabel>{t("notif.secDev")}</SectionLabel>
+          <SectionLabel>{t("notif.secLog")}</SectionLabel>
           <Card>
-            <LinkBtn
-              label={t("drive.test")}
-              onPress={() => Notifications.scheduleNotificationAsync({ content: { title: t("drive.parkTitle"), body: t("drive.parkBody") }, trigger: null }).catch(() => {})}
-            />
+            {dev && (
+              <LinkBtn
+                label={t("drive.test")}
+                onPress={() => Notifications.scheduleNotificationAsync({ content: { title: t("drive.parkTitle"), body: t("drive.parkBody") }, trigger: null }).catch(() => {})}
+              />
+            )}
             <LinkBtn label={t("drive.log")} onPress={() => setLog(log ? null : driveLog())} />
             {log && (
               <>
-                {log.length === 0 ? <Text style={T.small}>–</Text> : log.slice(-25).reverse().map((l, i) => <Text key={i} style={T.small}>{l}</Text>)}
+                {log.length === 0 ? <Text style={T.small}>{t("notif.logEmpty")}</Text> : log.slice(-25).reverse().map((l, i) => <Text key={i} style={T.small}>{l}</Text>)}
                 <LinkBtn label="Rensa" onPress={() => { clearDriveLog(); setLog([]); }} />
               </>
             )}

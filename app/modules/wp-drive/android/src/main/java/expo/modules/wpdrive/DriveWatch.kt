@@ -26,7 +26,6 @@ import org.json.JSONArray
 object DriveWatch {
   private const val PREFS = "wp_drive"
   private const val CHANNEL = "wp_drive_events"
-  private const val MIN_GAP_MS = 10 * 60 * 1000L
 
   private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -105,17 +104,22 @@ object DriveWatch {
     val p = prefs(c)
     log(c, (if (entered) "event: start driving" else "event: left vehicle") + " ($source)")
     trailOnTransition(c, entered, source)
+    // Driving off again ends the previous stop: the next exit is a new one, not a duplicate of the last.
+    if (entered) p.edit().remove("last_park").apply()
     if (!p.getBoolean("enabled", false)) { log(c, "  skipped: off"); return }
     val active = p.getBoolean("active", false)
     val kind = if (entered) "stop" else "park"
     if (entered && !active) { log(c, "  skipped: no parking active"); return }
     if (!entered && active) { log(c, "  skipped: parking already active"); return }
     val now = System.currentTimeMillis()
-    if (now - p.getLong("last_$kind", 0L) < MIN_GAP_MS) { log(c, "  skipped: too soon"); return }
+    if (now - p.getLong("last_$kind", 0L) < gapMs(c)) { log(c, "  skipped: too soon"); return }
     p.edit().putLong("last_$kind", now).apply()
     if (kind == "park") scheduleExitNotice(c, p.getInt("exit_delay_sec", 60)) else notify(c, kind)
   }
 
+  /** Shortest time between two notices of the same kind (user setting, default 5 min). */
+  fun setExitGap(c: Context, sec: Int) { prefs(c).edit().putInt("exit_gap_sec", sec.coerceIn(0, 24 * 3600)).apply() }
+  private fun gapMs(c: Context): Long = prefs(c).getInt("exit_gap_sec", 300) * 1000L
   fun setExitDelay(c: Context, sec: Int) { prefs(c).edit().putInt("exit_delay_sec", sec.coerceIn(0, 6 * 3600)).apply() }
   fun exitDelay(c: Context): Int = prefs(c).getInt("exit_delay_sec", 60)
 
@@ -178,8 +182,8 @@ object DriveWatch {
   }
 
   private fun texts(c: Context, kind: String): Pair<String, String> {
-    val sv = Pair(if (kind == "park") "Du har klivit ur bilen. Har du startat parkeringen?" else "Glöm inte att stänga av parkeringen",
-      if (kind == "park") "Tryck för att se vad som gäller här och öppna din parkeringsapp." else "Du verkar börja åka. Stoppa parkeringen i din parkeringsapp.")
+    val sv = Pair(if (kind == "park") "Glöm inte starta parkeringen" else "Glöm inte att stänga av parkeringen",
+      if (kind == "park") "Tryck för att se gatan och vad som gäller här." else "Du verkar börja åka. Stoppa parkeringen i din parkeringsapp.")
     val raw = prefs(c).getString("texts", null) ?: return sv
     return try {
       val o = org.json.JSONObject(raw)
