@@ -61,6 +61,7 @@ export async function runDriveExit(): Promise<void> {
   // The notice itself is just the clear call to action; street, rules and pay button wait behind the tap.
   const body = t("drive.parkBody");
   const actions = [
+    { identifier: "done", buttonTitle: t("drive.doneBtn"), options: { opensAppToForeground: false } },
     ...(haveRules && op ? [{ identifier: "pay", buttonTitle: t("pay.open", { app: op.name }), options: { opensAppToForeground: true } }] : []),
     ...(!haveRules ? [{ identifier: "sign", buttonTitle: t("drive.signBtn"), options: { opensAppToForeground: true } }] : []),
     { identifier: "open", buttonTitle: t("drive.openBtn"), options: { opensAppToForeground: true } },

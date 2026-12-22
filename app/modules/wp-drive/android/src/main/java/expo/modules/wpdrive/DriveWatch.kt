@@ -96,7 +96,56 @@ object DriveWatch {
 
   fun setEnabled(c: Context, on: Boolean) { prefs(c).edit().putBoolean("enabled", on).apply() }
   fun isEnabled(c: Context) = prefs(c).getBoolean("enabled", false)
-  fun setParkingActive(c: Context, on: Boolean) { prefs(c).edit().putBoolean("active", on).apply() }
+  fun setParkingActive(c: Context, on: Boolean) {
+    prefs(c).edit().putBoolean("active", on).apply()
+    if (on) cancelReminder(c, "parking active")
+  }
+
+  // ---- Reminder: "Glöm inte starta parkeringen" once more if the first notice was left alone ----
+  fun setReminderMin(c: Context, min: Int) { prefs(c).edit().putInt("reminder_min", min.coerceIn(0, 240)).apply() }
+  private fun reminderAlarm(c: Context): PendingIntent =
+    PendingIntent.getBroadcast(c, 4714, Intent(c, ReminderReceiver::class.java).setPackage(c.packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  private fun scheduleReminder(c: Context) {
+    val min = prefs(c).getInt("reminder_min", 15)
+    if (min <= 0) return
+    val am = c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+    am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + min * 60_000L, reminderAlarm(c))
+    log(c, "  reminder in $min min")
+  }
+  /** Cancels a coming reminder and removes one already shown. */
+  fun cancelReminder(c: Context, why: String = "done") {
+    try { (c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).cancel(reminderAlarm(c)) } catch (_: Exception) {}
+    try { NotificationManagerCompat.from(c).cancel(7104) } catch (_: Exception) {}
+    log(c, "  reminder off ($why)")
+  }
+  /** Is the first notice still waiting in the shade? A swipe, a tap or a button press removes it. */
+  private fun noticeStillShown(c: Context): Boolean = try {
+    val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    nm.activeNotifications.any { it.id == 7101 || it.tag == "wp-drive-exit" }
+  } catch (_: Exception) { true }
+  fun fireReminder(c: Context) {
+    val p = prefs(c)
+    if (!p.getBoolean("enabled", false) || p.getBoolean("active", false)) { log(c, "reminder skipped (off or parking active)"); return }
+    if (!noticeStillShown(c)) { log(c, "reminder skipped (notice already handled)"); return }
+    val nm = NotificationManagerCompat.from(c)
+    if (!nm.areNotificationsEnabled()) { log(c, "reminder skipped: notifications off"); return }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(NotificationChannel(CHANNEL, "Bilresor", NotificationManager.IMPORTANCE_HIGH))
+    }
+    val o = try { org.json.JSONObject(p.getString("texts", "{}") ?: "{}") } catch (_: Exception) { org.json.JSONObject() }
+    val launch = c.packageManager.getLaunchIntentForPackage(c.packageName)?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP) }
+    val tap = PendingIntent.getActivity(c, 2, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val done = PendingIntent.getBroadcast(c, 4715, Intent(c, ReminderDoneReceiver::class.java).setPackage(c.packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val n = NotificationCompat.Builder(c, CHANNEL)
+      .setSmallIcon(c.applicationInfo.icon)
+      .setContentTitle(o.optString("reminderTitle", "Glöm inte starta parkeringen"))
+      .setContentText(o.optString("reminderBody", "Du klev ur bilen för en stund sedan. Tryck för att se vad som gäller."))
+      .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
+      .setAutoCancel(true).setContentIntent(tap).setDeleteIntent(done)
+      .addAction(0, o.optString("doneBtn", "Jag har redan parkerat"), done).build()
+    try { nm.notify(7104, n); log(c, "  notified: reminder") } catch (e: SecurityException) { log(c, "  notify denied") }
+  }
+
   fun setTexts(c: Context, json: String) { prefs(c).edit().putString("texts", json).apply() }
 
   /** Called by TransitionReceiver for each transition. */
@@ -105,7 +154,7 @@ object DriveWatch {
     log(c, (if (entered) "event: start driving" else "event: left vehicle") + " ($source)")
     trailOnTransition(c, entered, source)
     // Driving off again ends the previous stop: the next exit is a new one, not a duplicate of the last.
-    if (entered) p.edit().remove("last_park").apply()
+    if (entered) { p.edit().remove("last_park").apply(); cancelReminder(c, "driving again") }
     if (!p.getBoolean("enabled", false)) { log(c, "  skipped: off"); return }
     val active = p.getBoolean("active", false)
     val kind = if (entered) "stop" else "park"
@@ -150,6 +199,7 @@ object DriveWatch {
     if (!p.getBoolean("enabled", false) || p.getBoolean("active", false)) { log(c, "  notice skipped (off or parking active)"); return }
     notify(c, "park")
     startRichTask(c)
+    scheduleReminder(c)
   }
 
   /** Trail on while driving, off when you leave the car. Needs background location and the on switch. */

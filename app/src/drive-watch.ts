@@ -23,6 +23,8 @@ type Native = {
   getBtAt(): number;
   setExitDelay(sec: number): void;
   setExitGap(sec: number): void;
+  setReminderMin(min: number): void;
+  cancelReminder(): void;
   getLog(): string;
   clearLog(): void;
 };
@@ -52,13 +54,14 @@ export async function enableDriveWatch(): Promise<boolean> {
 export function disableDriveWatch() { try { native()?.stop(); } catch { /* ignore */ } }
 
 /** Keeps the native side in step with the app: is a parking active, and the notification texts. */
-export function syncDriveWatch(opts: { on: boolean; parkingActive: boolean; exitDelaySec: number; exitGapMin: number; texts: { parkTitle: string; parkBody: string; stopTitle: string; stopBody: string } }) {
+export function syncDriveWatch(opts: { on: boolean; parkingActive: boolean; exitDelaySec: number; exitGapMin: number; reminderMin: number; texts: { parkTitle: string; parkBody: string; stopTitle: string; stopBody: string; reminderTitle: string; reminderBody: string; doneBtn: string } }) {
   const m = native();
   if (!m) return;
   try {
     m.setParkingActive(opts.parkingActive);
     m.setTexts(JSON.stringify(opts.texts));
     m.setExitDelay(Math.max(0, Math.round(opts.exitDelaySec)));
+    m.setReminderMin(Math.max(0, Math.round(opts.reminderMin)));
     m.setExitGap(Math.max(0, Math.round(opts.exitGapMin)) * 60);
     // Register again at every start so a lost registration heals itself.
     if (opts.on && m.hasPermission()) m.start().catch(() => {});
@@ -104,3 +107,6 @@ export function dismissParkNotice() { try { native()?.dismissPark(); } catch { /
 export function driveTrail(): { trail: import("../../packages/core/src/index.ts").TrailPoint[]; btAt: number } {
   try { return { trail: JSON.parse(native()?.getTrail() ?? "[]"), btAt: native()?.getBtAt() ?? 0 }; } catch { return { trail: [], btAt: 0 }; }
 }
+
+/** "Jag har redan parkerat": no reminder for this stop. */
+export function cancelDriveReminder() { try { native()?.cancelReminder(); } catch { /* ignore */ } }
