@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { BACKEND } from "../api";
+import { BACKEND, TEST_TOOLS } from "../api";
+import { appVersion } from "../about";
 import { ensureUser, pushAccount, sendEmailCode, signOut, verifyEmailCode, type EmailMode } from "../account";
 import { registerRemotePush, resetRemotePush, sendTestNotification } from "../reminders";
 import { NotifOffCard } from "../ui/Permission";
@@ -17,12 +18,21 @@ import { ConfirmDialog, NavRow, SectionLabel } from "../ui/ProfileKit";
 import { DriveCard } from "../ui/DriveCard";
 import { LegalView } from "./About";
 
+const DELAYS = [
+  { sec: 0, long: "notif.delayNow" },
+  { sec: 60, long: "notif.d60" },
+  { sec: 120, long: "notif.d120" },
+  { sec: 300, long: "notif.d300" },
+] as const;
 type PView = "hub" | "cars" | "notif" | "acct" | "app" | "login" | "privacy" | "terms";
 
 export function Account({ ctl }: { ctl: Ctl }) {
   const { t, lang, setLang } = useT();
   const st = ctl.st;
-  const [notifTest, setNotifTest] = useState<string | null>(null);
+  const [devTaps, setDevTaps] = useState(0);
+  const devMode = TEST_TOOLS || devTaps >= 7;
+  const tapVersion = () => setDevTaps((n) => n + 1);
+  const delaySec = st.notif.exitDelaySec ?? 60;
   const [plate, setPlate] = useState("");
   const [addingCar, setAddingCar] = useState(st.cars.length === 0);
   const [editCar, setEditCar] = useState<string | null>(st.cars.find((c) => c.plate === st.selectedPlate && !c.vehicle)?.plate ?? null);
@@ -202,21 +212,20 @@ export function Account({ ctl }: { ctl: Ctl }) {
     return (
       <Screen top={topFor(t("notif.title"))}>
       <NotifOffCard />
-      <DriveCard ctl={ctl} />
+      <Text style={[T.mut, { marginHorizontal: 4 }]}>{t("notif.intro")}</Text>
+      <DriveCard ctl={ctl} dev={devMode} />
+      <SectionLabel>{t("notif.secDelay")}</SectionLabel>
       <Card>
-        <Text style={T.h3}>{t("notif.exitDelayTitle")}</Text>
-        <Text style={T.mut}>{t("notif.exitDelayBody")}</Text>
-        <TextInput
-          accessibilityLabel={t("notif.exitDelayTitle")}
-          style={[inputStyle.input, { marginTop: 8 }]}
-          keyboardType="number-pad"
-          value={String(st.notif.exitDelaySec ?? 60)}
-          onChangeText={(v) => { const n = parseInt(v.replace(/\D/g, ""), 10); ctl.update({ notif: { ...st.notif, exitDelaySec: Number.isFinite(n) ? Math.min(n, 21600) : 0 } }); }}
+        <Text style={T.h3}>{(DELAYS.find((d) => d.sec === delaySec)?.long) ? t(DELAYS.find((d) => d.sec === delaySec)!.long) : t("notif.delayCustom", { sec: delaySec })}</Text>
+        <Text style={T.mut}>{delaySec === 0 ? t("notif.delayWhenNow") : t("notif.delayWhen", { when: delaySec % 60 === 0 ? `${delaySec / 60} min` : `${delaySec} s` })}</Text>
+        <Segmented
+          options={DELAYS.map((d) => ({ id: String(d.sec), label: d.sec === 0 ? t("notif.delayNow") : `${d.sec / 60} min` }))}
+          value={String(delaySec)}
+          onChange={(v) => ctl.update({ notif: { ...st.notif, exitDelaySec: Number(v) } })}
         />
-        <Text style={T.small}>{t("notif.exitDelayUnit", { min: Math.round(((st.notif.exitDelaySec ?? 60) / 60) * 10) / 10 })}</Text>
       </Card>
+      <SectionLabel>{t("notif.secOther")}</SectionLabel>
       <Card>
-        <Text style={T.h3}>{t("notif.title")}</Text>
         {([["soon", "notif.soon", "notif.soonSub"], ["move", "notif.move", "notif.moveSub"]] as const).map(([key, title, sub], i) => (
           <View key={key}>
             <Row first={i === 0}>
@@ -239,12 +248,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
           </View>
         ))}
       </Card>
-      <Card>
-        <Text style={T.h3}>{t("notif.testTitle")}</Text>
-        <Text style={T.mut}>{notifTest ?? t("notif.testBody")}</Text>
-        <Btn label={t("notif.testBtn")} variant="outline" onPress={async () => setNotifTest((await sendTestNotification("WisePark", t("notif.testSent"))) ? t("notif.testWait") : t("notif.testBlocked"))} />
-      </Card>
-
+      <Text style={[T.small, { textAlign: "center", paddingVertical: 14 }]} onPress={tapVersion}>{t("about.version", { v: appVersion() })}</Text>
       </Screen>
     );
 
