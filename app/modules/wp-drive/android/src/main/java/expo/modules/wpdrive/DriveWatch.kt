@@ -105,6 +105,8 @@ object DriveWatch {
     val p = prefs(c)
     log(c, (if (entered) "event: start driving" else "event: left vehicle") + " ($source)")
     trailOnTransition(c, entered, source)
+    // Driving off again ends the previous stop: the next exit is a new one, not a duplicate of the last.
+    if (entered) p.edit().remove("last_park").apply()
     if (!p.getBoolean("enabled", false)) { log(c, "  skipped: off"); return }
     val active = p.getBoolean("active", false)
     val kind = if (entered) "stop" else "park"
