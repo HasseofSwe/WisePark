@@ -67,7 +67,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const [pickNow, setPickNow] = useState<{ lat: number; lng: number } | null>(null);
   // The picker starts where the user is: last answer/fix, else the map's position, then a fresh GPS reading replaces it.
   const startPicking = () => {
-    const c = ctl.here?.fix ?? ctl.mapPos ?? STOCKHOLM;
+    const c = ctl.here?.fix ?? (noFix ? STOCKHOLM : ctl.mapPos) ?? STOCKHOLM;
     setPickCenter({ lat: c.lat, lng: c.lng });
     setPickNow({ lat: c.lat, lng: c.lng });
     setPicking(true);
@@ -120,7 +120,9 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const car = act?.parkedAt ?? null;
   const exitSpot = recentExit(ctl.st);
   // The map shows at once: where the car is, the latest answer or GPS fix, the last known position, or Stockholm.
-  const center = car ?? meFix ?? ctl.mapPos ?? STOCKHOLM;
+  // No fix and the phone says denied/failed: never pretend the map shows where the user is (no stale position, no default street).
+  const noFix = !meFix && !act && (ctl.hereStatus === "denied" || ctl.hereStatus === "error");
+  const center = car ?? meFix ?? (noFix ? STOCKHOLM : ctl.mapPos) ?? STOCKHOLM;
   // The yellow pin stays in the middle of the map: move the map and the answer follows the pin (after a short pause).
   const lastPin = useRef<{ lat: number; lng: number } | null>(null);
   const pinTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -155,6 +157,13 @@ export function Home({ ctl }: { ctl: Ctl }) {
           </>
         )}
       </View>
+
+      {noFix && (
+        <View accessibilityRole="alert" testID="no-fix-banner" style={{ position: "absolute", top: 150, left: 12, right: 12, zIndex: 5, backgroundColor: C.yellowSoft, borderRadius: 14, padding: 12 }}>
+          <Text style={[T.small, { color: C.navy, fontWeight: "800" }]}>{ctl.hereStatus === "denied" ? t("home.noFixDenied") : t("home.noFixError")}</Text>
+          <LinkBtn label={ctl.hereStatus === "denied" ? t("home.allowLocation") : t("home.tryAgain")} onPress={ctl.hereStatus === "denied" ? allowLocation : () => ctl.locateHere(true)} />
+        </View>
+      )}
 
       <View style={s.top}>
         <View style={{ flex: 1 }}><Logo height={26} dark={isDark()} /></View>
