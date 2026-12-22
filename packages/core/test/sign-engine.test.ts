@@ -185,3 +185,32 @@ describe("catalogue", () => {
     }
   });
 });
+
+describe("skylt med pil: svaret börjar med vad skylten betyder", () => {
+  const P = (o: object) => ({ type: "tillaggstavla", ban_symbol: "none", vehicles: [], vehicles_except: false, max_minutes: null, fee: false, price_per_hour: null, disc: false, zone: false, text_kind: "none", arrow: "none", weeks: "none", times: [], date_from: null, date_to: null, boende_area: null, legible: true, text: "", ...o });
+  const tr = {
+    readable: true, problem: null, complete: true,
+    plates: [
+      P({ type: "parkering", text: "P" }),
+      P({ fee: true, text: "Avgift Taxa A" }),
+      P({ boende_area: "Solna", text: "Boende Solna" }),
+      P({ ban_symbol: "parkeringsforbud", times: [{ format: "plain", day: "thu", start: "10:00", end: "14:00" }], weeks: "even", date_from: "08-01", date_to: "06-30", text: "Torsdag 10-14 jämna veckor Augusti-Juni" }),
+      P({ arrow: "borjar", text: "Pil nedåt" }),
+    ],
+  } as never;
+  it("nämner avgift, boende, förbud och nästa förbudstid före pilen, utan rå kodsträng", () => {
+    const r = evaluateSign(tr, { y: 2026, m: 12, d: 22 });
+    expect(r.status).toBe("missing");
+    const d = r.missing!.detail;
+    expect(d).toMatch(/avgift/);
+    expect(d).toMatch(/boendeparkering Solna/);
+    expect(d).toMatch(/parkeringsförbud/);
+    expect(d).toContain("Nästa förbudstid: torsdag 24 december kl 10–14");
+    expect(d).not.toMatch(/Pil nedåt/);
+    expect(d.indexOf("Pilen")).toBeGreaterThan(d.indexOf("förbud"));
+  });
+  it("hoppar över ojämn vecka", () => {
+    const r = evaluateSign(tr, { y: 2026, m: 12, d: 25 });
+    expect(r.missing!.detail).toContain("torsdag 14 januari");
+  });
+});

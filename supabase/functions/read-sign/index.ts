@@ -56,6 +56,7 @@ times (T6): varje tidsangivelse på tavlan:
 - start/end som "HH:MM": "7–19" blir "07:00" och "19:00", "0–6" blir "00:00" och "06:00", "22–06" blir "22:00" och "06:00", "8.30–16" blir "08:30" och "16:00".
 - Ingen tid på tavlan: [].
 
+weeks: "even" om tavlan säger "jämna veckor", "odd" om den säger "udda veckor", annars "none".
 date_from / date_to: en datumperiod på tavlan som "MM-DD": "1 nov–15 maj" blir "11-01" och "05-15". Annars null.
 boende_area (T19): "Boende Kungsholmen" ger "Kungsholmen". Annars null.
 

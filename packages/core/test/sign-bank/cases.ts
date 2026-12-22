@@ -48,7 +48,7 @@ export interface BankCase {
 // ---- builders
 const plate = (p: Partial<Plate>): Plate => ({
   type: "tillaggstavla", ban_symbol: "none", vehicles: [], vehicles_except: false, max_minutes: null, fee: false,
-  price_per_hour: null, disc: false, zone: false, text_kind: "none", arrow: "none", times: [], date_from: null, date_to: null, boende_area: null, legible: true, text: "", ...p,
+  price_per_hour: null, disc: false, zone: false, text_kind: "none", arrow: "none", times: [], date_from: null, date_to: null, weeks: "none", boende_area: null, legible: true, text: "", ...p,
 });
 const t = (start: string, end: string, format: PlateTime["format"] = "plain", day: PlateTime["day"] = null): PlateTime => ({ format, day, start, end });
 const P = plate({ type: "parkering", text: "P" });
