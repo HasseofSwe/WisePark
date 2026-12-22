@@ -305,7 +305,7 @@ export default function App() {
   hereStatusRef.current = hereStatus;
   useEffect(() => {
     if (!loaded) return;
-    const sub = RNAppState.addEventListener("change", (x) => { if (x === "active" && hereStatusRef.current === "denied") locateHere(false); });
+    const sub = RNAppState.addEventListener("change", (x) => { if (x === "active" && hereStatusRef.current !== "locating" && !manualFix.current && !latest.current.st.active) locateHere(false); });
     return () => sub.remove();
   }, [loaded, locateHere]);
 
