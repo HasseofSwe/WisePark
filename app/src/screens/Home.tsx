@@ -36,6 +36,7 @@ function CenterPin() {
 }
 import { Map, type MapZoom } from "../ui/Map";
 import { DriveBanner } from "../ui/DriveCard";
+import { LastNotifBanner } from "../ui/LastNotifCard";
 import type { MapPoint } from "../ui/map-html";
 
 /** Start screen: the map fills the screen, one panel at the bottom, one yellow button. */
@@ -163,6 +164,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
         </View>
       )}
       {!picking && !act && <DriveBanner ctl={ctl} />}
+      {!picking && <LastNotifBanner />}
       {ctl.here && !act && !picking && (
         <Pressable onPress={switchCar} accessibilityRole="button" accessibilityLabel={t("veh.edit")} hitSlop={8} style={s.carTag}>
           <Text style={{ fontSize: 13, color: C.navy, fontWeight: "800" }} numberOfLines={1}>{vehicleSummary(prof, t)}{myCar ? ` · ${myCar.plate}` : ""} ›</Text>
