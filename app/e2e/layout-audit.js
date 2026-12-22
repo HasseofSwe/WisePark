@@ -143,7 +143,7 @@ async function audit(pg) {
   const routesByVariant = {};
   for (const [vname, state] of VARIANTS) {
     if (process.env.VARIANT && vname !== process.env.VARIANT) continue;
-    if (process.env.QUICK && !/^(sv-ljus-pågående|onboarding)$/.test(vname)) continue;
+    if (process.env.QUICK && !/^(sv-ljus|sv-ljus-pågående|onboarding)$/.test(vname)) continue;
     const queue = [[]], seen = new Set(), routes = [];
     while (queue.length) {
       const route = queue.shift();
@@ -167,7 +167,7 @@ async function audit(pg) {
   for (const [vname, state] of VARIANTS) {
     const routes = routesByVariant[vname]; if (!routes) continue;
     if (process.env.VARIANT && vname !== process.env.VARIANT) continue;
-    const sizes = process.env.QUICK ? [SIZES[0], SIZES[2]] : SIZES;
+    const sizes = process.env.QUICK ? [SIZES[0], SIZES[1], SIZES[2]] : SIZES;
     for (const size of sizes) {
       for (const route of routes) {
         const { ctx, pg } = await open(browser, size, state);

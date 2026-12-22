@@ -15,12 +15,12 @@ export function openBatterySettings() {
 }
 
 /** Big prompt on the map while the "you left the car" reminder is off: the app's main function. */
-export function DriveBanner({ ctl }: { ctl: Ctl }) {
+export function DriveBanner({ ctl, flow }: { ctl: Ctl; flow?: boolean }) {
   const { t } = useT();
   const [denied, setDenied] = useState(false);
   if (!driveWatchAvailable() || ctl.st.detectParking) return null;
   return (
-    <Card style={{ position: "absolute", top: 144, left: 14, right: 14, zIndex: 20, borderWidth: 2, borderColor: C.yellow }}>
+    <Card style={{ ...(flow ? { marginTop: 6, marginHorizontal: 2 } : { position: "absolute", top: 144, left: 14, right: 14 }), zIndex: 20, borderWidth: 2, borderColor: C.yellow }}>
       <Text style={T.h3}>{t("drive.bannerTitle")}</Text>
       <Text style={T.mut}>{t("drive.bannerBody")}</Text>
       <Btn
