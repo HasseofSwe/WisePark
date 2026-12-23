@@ -8,6 +8,7 @@ import type { Ctl } from "../ctl";
 import { banTimeText, banWeek, dayShort, ruleText } from "../place-text";
 import { newId, type Place } from "../store";
 import { AddressSearch } from "../ui/AddressSearch";
+import { Map } from "../ui/Map";
 import { AnswerBox, Badge, Btn, C, Card, LinkBtn, Row, Screen, T, TopBar } from "../ui/kit";
 import { PLACEHOLDER, s as inputStyle } from "./styles";
 
@@ -52,9 +53,16 @@ function List({ ctl, onOpen, onEdit }: { ctl: Ctl; onOpen: (id: string) => void;
       </Row>
     );
   };
+  const pins = places.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+  const label = (p: Place) => (p.id === "home" ? t("mp.home") : p.id === "work" ? t("mp.work") : p.name);
   return (
     <Screen top={<TopBar title={t("mp.title")} />}>
       <Text style={[T.mut, { marginBottom: 10 }]}>{t("mp.intro")}</Text>
+      {pins.length > 0 && (
+        <View style={{ borderRadius: 20, overflow: "hidden", marginBottom: 12 }} accessibilityLabel={t("mp.title")}>
+          <Map points={pins.map((p) => ({ lat: p.lat, lng: p.lng, kind: "place" as const, label: label(p) }))} center={{ lat: pins[0].lat, lng: pins[0].lng }} height={190} />
+        </View>
+      )}
       <Card>
         {fixedRow("home")}
         {fixedRow("work")}
