@@ -42,7 +42,7 @@ for i in range(45):
     time.sleep(3)
     ts = texts()
     names = [t for t, _, _ in ts]
-    print(i, names if i in (3, 4, 10) or len(names) < 14 else names[:12])
+    print(i, names[:14])
     if any(t in HOME for t in names):
         reached = True
         break
@@ -53,9 +53,10 @@ for i in range(45):
             break
     else:
         # Ingen knapp syns: knappen ligger troligen under skärmkanten (bilsteget är högt). Skrolla upp och försök igen.
-        adb("shell", "input", "swipe", "540", "1700", "540", "500", "300", check=False)
-        if i in (4, 10):
-            print("UI-XML:", adb("shell", "cat", "/sdcard/ui.xml", check=False)[:6000])
+        # Skärmen i emulatorn är liten (t.ex. 320x640): räkna swipen från den riktiga storleken, inte från en fast telefon.
+        m = re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size", check=False))
+        W, H = (int(m.group(1)), int(m.group(2))) if m else (320, 640)
+        adb("shell", "input", "swipe", str(W // 2), str(int(H * 0.8)), str(W // 2), str(int(H * 0.2)), "300", check=False)
 shot("1-start")
 print("startsidan nåddes:", reached)
 time.sleep(20)  # kartbilderna
