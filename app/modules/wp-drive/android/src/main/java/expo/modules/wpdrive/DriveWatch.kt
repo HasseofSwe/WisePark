@@ -102,14 +102,14 @@ object DriveWatch {
   }
 
   // ---- Reminder: "Glöm inte starta parkeringen" once more if the first notice was left alone ----
-  fun setReminderMin(c: Context, min: Int) { prefs(c).edit().putInt("reminder_min", min.coerceIn(0, 240)).apply() }
+  fun setReminderMin(c: Context, min: Int) { prefs(c).edit().putInt("reminder_min", DriveDecision.clampReminderMin(min)).apply() }
   private fun reminderAlarm(c: Context): PendingIntent =
     PendingIntent.getBroadcast(c, 4714, Intent(c, ReminderReceiver::class.java).setPackage(c.packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   private fun scheduleReminder(c: Context) {
     val min = prefs(c).getInt("reminder_min", 15)
-    if (min <= 0) return
+    val delay = DriveDecision.reminderDelayMs(min) ?: return
     val am = c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-    am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + min * 60_000L, reminderAlarm(c))
+    am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delay, reminderAlarm(c))
     log(c, "  reminder in $min min")
   }
   /** Cancels a coming reminder and removes one already shown. */
@@ -125,10 +125,9 @@ object DriveWatch {
   } catch (_: Exception) { true }
   fun fireReminder(c: Context) {
     val p = prefs(c)
-    if (!p.getBoolean("enabled", false) || p.getBoolean("active", false)) { log(c, "reminder skipped (off or parking active)"); return }
-    if (!noticeStillShown(c)) { log(c, "reminder skipped (notice already handled)"); return }
     val nm = NotificationManagerCompat.from(c)
-    if (!nm.areNotificationsEnabled()) { log(c, "reminder skipped: notifications off"); return }
+    val d = DriveDecision.reminder(p.getBoolean("enabled", false), p.getBoolean("active", false), noticeStillShown(c), nm.areNotificationsEnabled())
+    if (d != DriveDecision.Reminder.FIRE) { log(c, d.logLine ?: "reminder skipped"); return }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(NotificationChannel(CHANNEL, "Bilresor", NotificationManager.IMPORTANCE_HIGH))
     }
@@ -155,31 +154,28 @@ object DriveWatch {
     trailOnTransition(c, entered, source)
     // Driving off again ends the previous stop: the next exit is a new one, not a duplicate of the last.
     if (entered) { p.edit().remove("last_park").apply(); cancelReminder(c, "driving again") }
-    if (!p.getBoolean("enabled", false)) { log(c, "  skipped: off"); return }
-    val active = p.getBoolean("active", false)
     val kind = if (entered) "stop" else "park"
-    if (entered && !active) { log(c, "  skipped: no parking active"); return }
-    if (!entered && active) { log(c, "  skipped: parking already active"); return }
     val now = System.currentTimeMillis()
-    if (now - p.getLong("last_$kind", 0L) < gapMs(c)) { log(c, "  skipped: too soon"); return }
+    val d = DriveDecision.transition(entered, p.getBoolean("enabled", false), p.getBoolean("active", false), p.getLong("last_$kind", 0L), now, gapMs(c))
+    if (d.logLine != null) { log(c, d.logLine); return }
     p.edit().putLong("last_$kind", now).apply()
     if (kind == "park") scheduleExitNotice(c, p.getInt("exit_delay_sec", 60)) else notify(c, kind)
   }
 
   /** Shortest time between two notices of the same kind (user setting, default 5 min). */
-  fun setExitGap(c: Context, sec: Int) { prefs(c).edit().putInt("exit_gap_sec", sec.coerceIn(0, 24 * 3600)).apply() }
+  fun setExitGap(c: Context, sec: Int) { prefs(c).edit().putInt("exit_gap_sec", DriveDecision.clampExitGapSec(sec)).apply() }
   private fun gapMs(c: Context): Long = prefs(c).getInt("exit_gap_sec", 300) * 1000L
-  fun setExitDelay(c: Context, sec: Int) { prefs(c).edit().putInt("exit_delay_sec", sec.coerceIn(0, 6 * 3600)).apply() }
+  fun setExitDelay(c: Context, sec: Int) { prefs(c).edit().putInt("exit_delay_sec", DriveDecision.clampExitDelaySec(sec)).apply() }
   fun exitDelay(c: Context): Int = prefs(c).getInt("exit_delay_sec", 60)
 
   /** The "you left the car" notice, after the user's chosen delay (0 = at once). */
   private fun scheduleExitNotice(c: Context, delaySec: Int) {
     cancelExitNotice(c)
-    when {
-      delaySec <= 0 -> fireExitNotice(c)
+    when (DriveDecision.exitWay(delaySec, TrailService.isRunning(c))) {
+      DriveDecision.ExitWay.AT_ONCE -> fireExitNotice(c)
       // The trail service is a foreground service: it keeps the process alive for exact short delays.
-      TrailService.isRunning(c) -> { TrailService.finishIn(c, delaySec); log(c, "  notice in $delaySec s (service)") }
-      else -> {
+      DriveDecision.ExitWay.VIA_SERVICE -> { TrailService.finishIn(c, delaySec); log(c, "  notice in $delaySec s (service)") }
+      DriveDecision.ExitWay.VIA_ALARM -> {
         val am = c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
         am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + delaySec * 1000L, exitAlarm(c))
         log(c, "  notice in $delaySec s (alarm)")
@@ -196,7 +192,7 @@ object DriveWatch {
   /** Posts the plain notice and starts the rich one, unless a parking was started meanwhile. */
   fun fireExitNotice(c: Context) {
     val p = prefs(c)
-    if (!p.getBoolean("enabled", false) || p.getBoolean("active", false)) { log(c, "  notice skipped (off or parking active)"); return }
+    if (!DriveDecision.shouldFireExitNotice(p.getBoolean("enabled", false), p.getBoolean("active", false))) { log(c, "  notice skipped (off or parking active)"); return }
     notify(c, "park")
     startRichTask(c)
     scheduleReminder(c)
@@ -247,7 +243,7 @@ object DriveWatch {
     val stamp = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())
     arr.put("$stamp $line")
     val keep = JSONArray()
-    for (i in maxOf(0, arr.length() - 60) until arr.length()) keep.put(arr.get(i))
+    for (i in maxOf(0, arr.length() - 60) until arr.length()) keep.put(arr.get(i))  // = DriveDecision.trimLog
     p.edit().putString("log", keep.toString()).apply()
   }
 

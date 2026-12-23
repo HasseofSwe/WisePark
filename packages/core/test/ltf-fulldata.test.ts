@@ -46,7 +46,7 @@ describe("slumpade gatupunkter över hela staden", () => {
     }
     expect(matched).toBeGreaterThan(500);
     expect(worst).toBeLessThan(0.3);
-  });
+  }, 60_000); // tungt test: gick över 5 s på långsam CI-maskin
 });
 
 describe("servicetid mot stadens egen text", () => {
