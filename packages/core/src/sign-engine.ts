@@ -27,7 +27,7 @@
  * bind the main sign and every condition on that plate. Outside the times the
  * sign does not apply and the general rules do (the city data covers those).
  */
-import { addDays, signDayType, weekdayOf, type CalDate } from "./calendar.ts";
+import { addDays, isoWeekNumber, signDayType, weekdayOf, type CalDate } from "./calendar.ts";
 import type { Rule, TimeWindow, Weekday } from "./rules.ts";
 import { DEFAULT_SIGN_USER, reservedText, type SignUser, type SignVehicle } from "./sign-read.ts";
 
@@ -131,6 +131,8 @@ export interface Plate {
   /** A date period on the plate, "1 nov–15 maj" -> "11-01" / "05-15". */
   date_from: string | null;
   date_to: string | null;
+  /** "Jämna veckor" / "Udda veckor" on the plate (ISO week number parity), else "none". Optional for older readings. */
+  weeks?: "none" | "even" | "odd";
   /** T19 "Boende Kungsholmen" etc., else null. */
   boende_area: string | null;
   /** Every character, symbol and time on the plate could be read with certainty. */
@@ -182,7 +184,7 @@ export const SIGN_TRANSCRIPTION_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["type", "ban_symbol", "vehicles", "vehicles_except", "max_minutes", "fee", "price_per_hour", "disc", "zone", "text_kind", "arrow", "times", "date_from", "date_to", "boende_area", "legible", "text"],
+        required: ["type", "ban_symbol", "vehicles", "vehicles_except", "max_minutes", "fee", "price_per_hour", "disc", "zone", "text_kind", "arrow", "times", "date_from", "date_to", "weeks", "boende_area", "legible", "text"],
         properties: {
           type: { type: "string", enum: PLATE_TYPES },
           ban_symbol: { type: "string", enum: ["none", "parkeringsforbud", "stoppforbud"] },
@@ -198,6 +200,7 @@ export const SIGN_TRANSCRIPTION_SCHEMA = {
           times: { type: "array", items: TIME_SCHEMA },
           date_from: { type: ["string", "null"] },
           date_to: { type: ["string", "null"] },
+          weeks: { type: "string", enum: ["none", "even", "odd"] },
           boende_area: { type: ["string", "null"] },
           legible: { type: "boolean" },
           text: { type: "string" },
@@ -365,6 +368,61 @@ const isService = (g: PlateGroup) => g.plates.some((p) => textKind(p) === "servi
 const PARITY_SV = (d: CalDate) => (d.d % 2 ? "udda" : "jämnt");
 const periodSv = (p: Period) => (p.from && p.to ? ` (${p.from.replace("-", "/")}–${p.to.replace("-", "/")})` : "");
 
+/** One plain-Swedish sentence about what the sign says, so a direction caveat never comes first. */
+function groupSummary(g: PlateGroup): string {
+  const parts: string[] = [];
+  const mainLabel: Partial<Record<PlateType, string>> = { parkering: "Skylten tillåter parkering", parkeringsforbud: "Parkeringsförbud gäller", stoppforbud: "Stoppförbud gäller" };
+  const main = mainLabel[g.main as PlateType];
+  for (const p of g.plates) {
+    if (p === g.plates[0] && (MAIN_SIGNS as PlateType[]).includes(p.type) && !p.fee && !p.max_minutes && !p.times.length && !p.boende_area) continue;
+    if (p.arrow && p.arrow !== "none" && !p.fee && !p.times.length && !p.boende_area && p.ban_symbol === "none" && !p.max_minutes) continue;
+    const t = p.text.replace(/\s+/g, " ").trim();
+    if (p.ban_symbol !== "none") parts.push(`${p.ban_symbol === "stoppforbud" ? "stoppförbud" : "parkeringsförbud"}${t ? ` ${t.charAt(0).toLowerCase()}${t.slice(1)}` : ""}`);
+    else if (p.boende_area) parts.push(`boendeparkering ${p.boende_area}`);
+    else if (p.fee) parts.push("avgift");
+    else if (p.max_minutes) parts.push(`högst ${p.max_minutes >= 60 && p.max_minutes % 60 === 0 ? `${p.max_minutes / 60} tim` : `${p.max_minutes} min`}`);
+    else if (t) parts.push(t);
+  }
+  if (parts.length && g.plates.some((p) => p.weeks === "even" || p.weeks === "odd") && !/veck/i.test(parts.join(" "))) parts.push(g.plates.find((p) => p.weeks === "even" || p.weeks === "odd")!.weeks === "even" ? "jämna veckor" : "udda veckor");
+  const body = parts.join(", ");
+  return [main ?? (g.main === "ban_tavla_p" || g.main === "ban_tavla_s" ? "Dessutom" : "Skylten gäller"), body && (main ? `med ${body}` : body)].filter(Boolean).join(" ") + ".";
+}
+
+/** Week parity filter from a group's plates ("jämna veckor"), or undefined when no plate has one. */
+function weekFilter(g: PlateGroup): ((d: Day) => boolean) | undefined {
+  const w = g.plates.find((p) => p.weeks === "even" || p.weeks === "odd")?.weeks;
+  if (!w) return undefined;
+  return (d) => (isoWeekNumber(d.date) % 2 === 0) === (w === "even");
+}
+const WD_SV = ["", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag", "söndag"];
+const MON_SV = ["", "januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
+
+/** Next time a ban in this group applies, from today, as plain Swedish. Null if none within a year or no ban. */
+function nextBan(g: PlateGroup, today: CalDate): string | null {
+  const banPlates = g.plates.filter((p) => p.times.length);
+  if (!banPlates.length) return null;
+  const isBan = g.main === "parkeringsforbud" || g.main === "stoppforbud" || g.main === "ban_tavla_p" || g.main === "ban_tavla_s";
+  if (!isBan) return null;
+  const times = g.plates.flatMap((p) => p.times);
+  const pp = g.plates.find((p) => p.date_from && p.date_to);
+  const period: Period = { from: pp?.date_from ?? null, to: pp?.date_to ?? null };
+  const wf = weekFilter(g);
+  for (let i = 0; i < 400; i++) {
+    const date = addDays(today, i);
+    const day: Day = { date, wd: weekdayOf(date) as Weekday, cls: signDayType(date) };
+    if (wf && !wf(day)) continue;
+    const w = windows(times, [day], period)[0];
+    if (!w) continue;
+    const hhmm = (m: number) => (m % 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}` : `${Math.floor(m / 60)}`);
+    const when = i === 0 ? "idag" : i === 1 ? "imorgon" : `${WD_SV[day.wd]} ${date.d} ${MON_SV[date.m]}`;
+    return `${when} kl ${hhmm(w.start)}–${hhmm(w.end)}`;
+  }
+  return null;
+}
+
+const signSummary = (groups: PlateGroup[]) => groups.filter((g) => g.main !== "zon_slut" && g.main !== "slut_plats").map(groupSummary).join(" ");
+const nextBanAny = (groups: PlateGroup[], today: CalDate) => { for (const g of groups) { const n = nextBan(g, today); if (n) return ` Nästa förbudstid: ${n}.`; } return ""; };
+
 /** What to tell the driver when one thing we need is not on the photo or not in the catalogue. Null: nothing missing. */
 function missingInfo(groups: PlateGroup[], today: CalDate): EngineResult["missing"] | null {
   for (const g of groups) {
@@ -429,13 +487,13 @@ function missingInfo(groups: PlateGroup[], today: CalDate): EngineResult["missin
     if (oneWay) {
       return {
         title: "Gäller bara åt ett håll",
-        detail: `Pilen på "${oneWay.text.trim() || "tavlan"}" visar att skylten bara gäller åt det håll pilen pekar. Vi ser inte om du står före eller efter skylten. Titta åt vilket håll pilen pekar och stå på den sidan.`,
+        detail: `${signSummary(groups)}${nextBanAny(groups, today)} Pilen betyder att skylten bara gäller åt det håll den pekar. Vi ser inte om du står före eller efter skylten, så titta åt vilket håll pilen pekar och stå på den sidan.`,
       };
     }
     if (g.plates.some((p) => p.arrow === "slutar")) {
       return {
         title: "Står du före eller efter skylten?",
-        detail: `Pilen visar att "${g.plates[0]!.text.trim()}" slutar gälla vid den här stolpen. Den gäller bara på sträckan fram till skylten, inte efter den.`,
+        detail: `${signSummary(groups)}${nextBanAny(groups, today)} Pilen betyder att det slutar gälla vid den här stolpen. Det gäller bara på sträckan fram till skylten, inte efter den.`,
       };
     }
   }
@@ -580,7 +638,8 @@ export function evaluateSign(tr: SignTranscription, today: CalDate, user: SignUs
     }
     const service = isService(g);
     const parity = g.main === "forbud_udda_datum" ? 1 : g.main === "forbud_jamna_datum" ? 0 : null;
-    const onlyDates = parity === null ? undefined : (d: Day) => d.date.d % 2 === parity;
+    const wf = weekFilter(g);
+    const onlyDates = parity === null && !wf ? undefined : (d: Day) => (parity === null || d.date.d % 2 === parity) && (!wf || wf(d));
     const label = g.main === "vandplats" ? "Vändplats, parkering förbjuden"
       : g.main === "noduppstallning" ? "Nöduppställningsplats, bara vid haveri"
       : parity === 1 ? "Parkeringsförbud udda datum" : parity === 0 ? "Parkeringsförbud jämna datum" : stop ? "Stoppförbud" : service ? "Städning" : "Parkeringsförbud";

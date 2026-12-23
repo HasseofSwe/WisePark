@@ -61,7 +61,7 @@ export interface SignTranscription {
     type: string; ban_symbol: string; vehicles: string[]; vehicles_except: boolean; max_minutes: number | null; fee: boolean;
     price_per_hour: number | null; disc: boolean; zone: boolean; text_kind: string; arrow: string;
     times: { format: string; day: string | null; start: string; end: string }[];
-    date_from: string | null; date_to: string | null; boende_area: string | null; legible: boolean; text: string;
+    date_from: string | null; date_to: string | null; weeks: string; boende_area: string | null; legible: boolean; text: string;
   }[];
 }
 
@@ -93,7 +93,7 @@ export const SIGN_TRANSCRIPTION_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["type", "ban_symbol", "vehicles", "vehicles_except", "max_minutes", "fee", "price_per_hour", "disc", "zone", "text_kind", "arrow", "times", "date_from", "date_to", "boende_area", "legible", "text"],
+        required: ["type", "ban_symbol", "vehicles", "vehicles_except", "max_minutes", "fee", "price_per_hour", "disc", "zone", "text_kind", "arrow", "times", "date_from", "date_to", "weeks", "boende_area", "legible", "text"],
         properties: {
           type: { type: "string", enum: PLATE_TYPES },
           ban_symbol: { type: "string", enum: ["none", "parkeringsforbud", "stoppforbud"] },
@@ -109,6 +109,7 @@ export const SIGN_TRANSCRIPTION_SCHEMA = {
           times: { type: "array", items: TIME_SCHEMA },
           date_from: { type: ["string", "null"] },
           date_to: { type: ["string", "null"] },
+          weeks: { type: "string", enum: ["none", "even", "odd"] },
           boende_area: { type: ["string", "null"] },
           legible: { type: "boolean" },
           text: { type: "string" },
