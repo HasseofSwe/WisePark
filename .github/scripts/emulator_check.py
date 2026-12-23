@@ -51,6 +51,9 @@ for i in range(45):
         if hit:
             adb("shell", "input", "tap", str(hit[1]), str(hit[2]))
             break
+    else:
+        # Ingen knapp syns: knappen ligger troligen under skärmkanten (bilsteget är högt). Skrolla upp och försök igen.
+        adb("shell", "input", "swipe", "540", "1700", "540", "500", "300", check=False)
 shot("1-start")
 print("startsidan nåddes:", reached)
 time.sleep(20)  # kartbilderna
