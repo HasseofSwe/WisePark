@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Animated, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { answerFor, permitNote, whenText } from "../answer";
 import { currentCar, recentExit, userProfile } from "../store";
@@ -7,7 +7,7 @@ import { vehicleSummary } from "../ui/VehicleForm";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
-import { AnswerBox, Btn, C, Chip, LinkBtn, RoundBtn, T, themed, isDark } from "../ui/kit";
+import { AnswerBox, Btn, C, Chip, LinkBtn, Icon, RoundBtn, T, themed, isDark } from "../ui/kit";
 import { BanWarning } from "../ui/BanWarning";
 import { distanceMeters, nextPlaceBan } from "../../../packages/core/src/index.ts";
 import { AddressSearch } from "../ui/AddressSearch";
@@ -17,6 +17,8 @@ import { openAppSettings, openDirections } from "../about";
 
 /** The last "choose on the map" request the start screen has opened. */
 let pickHandled = 0;
+/** The pull-up hint bounces until the user has opened the panel once. */
+let unfoldedOnce = false;
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
 
@@ -53,6 +55,27 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const [foldedPref, setFolded] = useState<boolean | null>(null);
   /** The panel starts folded on every screen so as much map as possible shows; the answer stays as one line above the button. */
   const folded = foldedPref ?? true;
+  const bounce = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!folded || unfoldedOnce) { bounce.setValue(0); return; }
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(bounce, { toValue: -5, duration: 450, useNativeDriver: Platform.OS !== "web" }),
+      Animated.timing(bounce, { toValue: 0, duration: 450, useNativeDriver: Platform.OS !== "web" }),
+      Animated.delay(1200),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [folded, bounce]);
+  /** Dragging the handle up opens the panel, down folds it. */
+  const foldRef = useRef(folded);
+  foldRef.current = folded;
+  const pan = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dy) > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+    onPanResponderRelease: (_e, g) => {
+      if (g.dy < -24 && foldRef.current) { unfoldedOnce = true; setFolded(false); }
+      else if (g.dy > 24 && !foldRef.current) setFolded(true);
+    },
+  }), []);
   /** Panelen uppfälld på en låg skärm: kartan får inte plats för zoomknappar, kamerarunda och biltagg, så de döljs tills panelen vikts ihop. */
   const crowded = !folded && winH < 700;
   /** Location refused for good (Android "Don't ask again"): only the phone's settings can turn it on. */
@@ -204,9 +227,13 @@ export function Home({ ctl }: { ctl: Ctl }) {
       )}
 
       <View style={s.sheet} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
-        <Pressable onPress={() => setFolded(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} style={winH >= 500 ? { paddingVertical: 18 } : { paddingVertical: 4 }} hitSlop={winH >= 500 ? 0 : 12}>
-          <View style={s.grab} />
-        </Pressable>
+        <View {...pan.panHandlers}>
+          <Pressable onPress={() => { unfoldedOnce = true; setFolded(!folded); }} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} style={winH >= 500 ? { paddingTop: 8, paddingBottom: 10, alignItems: "center", minHeight: 48 } : { paddingVertical: 4 }} hitSlop={winH >= 500 ? 0 : 12}>
+            {winH >= 500 && <Animated.View style={{ transform: [{ translateY: bounce }] }}><Icon name={folded ? "chevronUp" : "chevronDown"} color={C.blue} size={22} /></Animated.View>}
+            <View style={s.grab} />
+            {folded && winH >= 500 && <Text style={{ fontSize: 13, fontWeight: "800", color: C.blue }}>{t("home.pullHint")}</Text>}
+          </Pressable>
+        </View>
         {folded ? (
           picking
             ? <Btn label={t("pick.choose")} variant="yellow" onPress={() => { const c = pickNow ?? pickCenter; setPicking(false); if (c) ctl.setManualPlace(c.lat, c.lng); }} />

@@ -4,6 +4,7 @@ export * from "./zone-match.ts";
 export * from "./fix-wait.ts";
 export * from "./time.ts";
 export * from "./reminders.ts";
+export * from "./custom-time.ts";
 export * from "./operators.ts";
 export * from "./departure.ts";
 export * from "./calendar.ts";

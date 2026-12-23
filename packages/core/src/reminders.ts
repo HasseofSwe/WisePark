@@ -40,11 +40,25 @@ export function reminderPlan(a: Assessment, street: string, warnBefore = WARN_BE
  * Street cleaning (städdag): remind the evening before at 20:00 and one hour before it starts.
  * Times already past, or too close to each other, are left out.
  */
-export function cleaningReminderTimes(deadlineAt: number, now: number): { at: number; kind: "evening" | "hour" }[] {
+export interface CleaningOpts {
+  /** Minutes after midnight the evening before; null = no evening reminder. Default 20:00. */
+  eveningMin?: number | null;
+  /** Minutes before the cleaning for the second reminder; null/0 = none. Default 60. */
+  beforeMin?: number | null;
+}
+
+export function cleaningReminderTimes(deadlineAt: number, now: number, opts: CleaningOpts = {}): { at: number; kind: "evening" | "hour" }[] {
   const out: { at: number; kind: "evening" | "hour" }[] = [];
-  const evening = stockholmEpoch(addDays(stockholmDate(new Date(deadlineAt)), -1), 20 * 60);
-  if (evening > now + 60_000 && evening < deadlineAt - 90 * 60_000) out.push({ at: evening, kind: "evening" });
-  const hour = deadlineAt - 60 * 60_000;
-  if (hour > now + 60_000) out.push({ at: hour, kind: "hour" });
+  const eveningMin = opts.eveningMin === undefined ? 20 * 60 : opts.eveningMin;
+  const beforeMin = opts.beforeMin === undefined ? 60 : opts.beforeMin;
+  const gap = Math.max(30, beforeMin ?? 0) + 30;
+  if (eveningMin !== null) {
+    const evening = stockholmEpoch(addDays(stockholmDate(new Date(deadlineAt)), -1), eveningMin);
+    if (evening > now + 60_000 && evening < deadlineAt - gap * 60_000) out.push({ at: evening, kind: "evening" });
+  }
+  if (beforeMin) {
+    const hour = deadlineAt - beforeMin * 60_000;
+    if (hour > now + 60_000) out.push({ at: hour, kind: "hour" });
+  }
   return out;
 }

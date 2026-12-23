@@ -216,11 +216,13 @@ export const T = themed(() => ({
 
 /* ---- pages and icons ---- */
 export type Tab = "home" | "sign" | "active" | "places" | "account" | "about";
-export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "map" | "pin";
+export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "map" | "pin" | "chevronUp" | "chevronDown";
 export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; color?: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 2.2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
+      {name === "chevronUp" && <Path d="M5 15l7-7 7 7" {...p} />}
+      {name === "chevronDown" && <Path d="M5 9l7 7 7-7" {...p} />}
       {name === "camera" && (<><Rect x={3} y={7} width={18} height={13} rx={3} {...p} /><Circle cx={12} cy={13.5} r={3.5} {...p} /><Path d="M9 7l1.5-3h3L15 7" {...p} /></>)}
       {name === "locate" && (<><Path d="M12 2v3M12 19v3M2 12h3M19 12h3" {...p} /><Circle cx={12} cy={12} r={6} {...p} /><Circle cx={12} cy={12} r={2} fill={color} /></>)}
       {name === "menu" && <Path d="M4 7h16M4 12h16M4 17h16" {...p} strokeWidth={2.4} />}
