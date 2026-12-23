@@ -42,7 +42,7 @@ for i in range(45):
     time.sleep(3)
     ts = texts()
     names = [t for t, _, _ in ts]
-    print(i, names[:12])
+    print(i, names if i in (3, 4, 10) or len(names) < 14 else names[:12])
     if any(t in HOME for t in names):
         reached = True
         break
@@ -54,6 +54,8 @@ for i in range(45):
     else:
         # Ingen knapp syns: knappen ligger troligen under skärmkanten (bilsteget är högt). Skrolla upp och försök igen.
         adb("shell", "input", "swipe", "540", "1700", "540", "500", "300", check=False)
+        if i in (4, 10):
+            print("UI-XML:", adb("shell", "cat", "/sdcard/ui.xml", check=False)[:6000])
 shot("1-start")
 print("startsidan nåddes:", reached)
 time.sleep(20)  # kartbilderna
