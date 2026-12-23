@@ -18,6 +18,8 @@ import { PasswordAuth, SetPassword } from "../ui/PasswordAuth";
 import { ConfirmDialog, NavRow, SectionLabel } from "../ui/ProfileKit";
 import { DriveCard } from "../ui/DriveCard";
 import { LegalView } from "./About";
+import { ClockChoice, TimeChoice, ValueRow } from "../ui/TimePick";
+import { formatClock, formatMinutes } from "../../../packages/core/src/index.ts";
 
 const DELAYS = [
   { sec: 0, long: "notif.delayNow" },
@@ -36,6 +38,11 @@ export function Account({ ctl }: { ctl: Ctl }) {
   const devMode = TEST_TOOLS || devTaps >= 7;
   const tapVersion = () => setDevTaps((n) => n + 1);
   const delaySec = st.notif.exitDelaySec ?? 60;
+  const gapMin = st.notif.exitGapMin ?? 5;
+  const remindMin = st.notif.reminderMin ?? 15;
+  const eveMin = st.notif.cleanEveMin === undefined ? 1200 : st.notif.cleanEveMin;
+  const beforeMin = st.notif.cleanBeforeMin === undefined ? 60 : st.notif.cleanBeforeMin ?? 0;
+  const fmtSec = (sec: number) => (sec % 60 === 0 ? `${sec / 60} min` : `${sec} s`);
   const [plate, setPlate] = useState("");
   const [addingCar, setAddingCar] = useState(st.cars.length === 0);
   const [editCar, setEditCar] = useState<string | null>(st.cars.find((c) => c.plate === st.selectedPlate && !c.vehicle)?.plate ?? null);
@@ -218,35 +225,20 @@ export function Account({ ctl }: { ctl: Ctl }) {
       <LastNotifCard />
       <Text style={[T.mut, { marginHorizontal: 4 }]}>{t("notif.intro")}</Text>
       <DriveCard ctl={ctl} dev={devMode} />
-      <SectionLabel>{t("notif.secDelay")}</SectionLabel>
+      <SectionLabel>{t("notif.grpExit")}</SectionLabel>
       <Card>
-        <Text style={T.h3}>{(DELAYS.find((d) => d.sec === delaySec)?.long) ? t(DELAYS.find((d) => d.sec === delaySec)!.long) : t("notif.delayCustom", { sec: delaySec })}</Text>
-        <Text style={T.mut}>{delaySec === 0 ? t("notif.delayWhenNow") : t("notif.delayWhen", { when: delaySec % 60 === 0 ? `${delaySec / 60} min` : `${delaySec} s` })}</Text>
-        <Segmented
-          options={DELAYS.map((d) => ({ id: String(d.sec), label: d.sec === 0 ? t("notif.delayNow") : `${d.sec / 60} min` }))}
-          value={String(delaySec)}
-          onChange={(v) => ctl.update({ notif: { ...st.notif, exitDelaySec: Number(v) } })}
-        />
+        <ValueRow first title={t("notif.secDelay")} sub={t("notif.delaySub")} valueLabel={delaySec === 0 ? t("notif.delayNow") : fmtSec(delaySec)}>
+          {(close) => <TimeChoice options={DELAYS.map((d) => ({ value: d.sec / 60, label: d.sec === 0 ? t("notif.delayNow") : `${d.sec / 60} min` }))} value={delaySec / 60} max={60} onChange={(v) => { ctl.update({ notif: { ...st.notif, exitDelaySec: (v ?? 0) * 60 } }); close(); }} />}
+        </ValueRow>
+        <ValueRow title={t("notif.secGap")} sub={t("notif.gapSub")} valueLabel={gapMin === 0 ? t("notif.gapNone") : formatMinutes(gapMin, lang)}>
+          {(close) => <TimeChoice options={GAPS.map((g) => ({ value: g, label: g === 0 ? t("notif.gapNone") : formatMinutes(g, lang) }))} value={gapMin} max={720} onChange={(v) => { ctl.update({ notif: { ...st.notif, exitGapMin: v ?? 0 } }); close(); }} />}
+        </ValueRow>
+        <ValueRow title={t("notif.secRemind")} sub={t("notif.remindShort")} valueLabel={remindMin === 0 ? t("notif.remindOff") : formatMinutes(remindMin, lang)}>
+          {(close) => <TimeChoice options={REMINDERS.map((g) => ({ value: g, label: g === 0 ? t("notif.remindOff") : formatMinutes(g, lang) }))} value={remindMin} max={240} onChange={(v) => { ctl.update({ notif: { ...st.notif, reminderMin: v ?? 0 } }); close(); }} />}
+        </ValueRow>
+        <Text style={[T.small, { marginTop: 4 }]}>{t("notif.remindSub")}</Text>
       </Card>
-      <SectionLabel>{t("notif.secGap")}</SectionLabel>
-      <Card>
-        <Text style={T.mut}>{t("notif.gapSub")}</Text>
-        <Segmented
-          options={GAPS.map((g) => ({ id: String(g), label: g === 0 ? t("notif.gapNone") : g < 60 ? `${g} min` : `${g / 60} h` }))}
-          value={String(st.notif.exitGapMin ?? 5)}
-          onChange={(v) => ctl.update({ notif: { ...st.notif, exitGapMin: Number(v) } })}
-        />
-      </Card>
-      <SectionLabel>{t("notif.secRemind")}</SectionLabel>
-      <Card>
-        <Text style={T.mut}>{t("notif.remindSub")}</Text>
-        <Segmented
-          options={REMINDERS.map((g) => ({ id: String(g), label: g === 0 ? t("notif.remindOff") : `${g} min` }))}
-          value={String(st.notif.reminderMin ?? 15)}
-          onChange={(v) => ctl.update({ notif: { ...st.notif, reminderMin: Number(v) } })}
-        />
-      </Card>
-      <SectionLabel>{t("notif.secOther")}</SectionLabel>
+      <SectionLabel>{t("notif.grpEnd")}</SectionLabel>
       <Card>
         {([["soon", "notif.soon", "notif.soonSub"], ["move", "notif.move", "notif.moveSub"]] as const).map(([key, title, sub], i) => (
           <View key={key}>
@@ -258,14 +250,19 @@ export function Account({ ctl }: { ctl: Ctl }) {
               <Toggle value={st.notif[key]} onChange={(v) => ctl.update({ notif: { ...st.notif, [key]: v } })} label={t(title)} />
             </Row>
             {key === "soon" && st.notif.soon && (
-              <View style={{ paddingBottom: 10, gap: 6 }}>
-                <Text style={T.small}>{t("notif.soonBefore")}</Text>
-                <Segmented
-                  options={[5, 15, 30].map((m) => ({ id: String(m), label: `${m} min` }))}
-                  value={String(st.notif.soonMinutes)}
-                  onChange={(v) => ctl.update({ notif: { ...st.notif, soonMinutes: Number(v) as 5 | 15 | 30 } })}
-                />
-              </View>
+              <ValueRow first title={t("notif.soonBefore")} valueLabel={formatMinutes(st.notif.soonMinutes, lang)}>
+                {(close) => <TimeChoice options={[5, 15, 30, 60].map((m) => ({ value: m, label: formatMinutes(m, lang) }))} value={st.notif.soonMinutes} max={720} onChange={(v) => { if (v) ctl.update({ notif: { ...st.notif, soonMinutes: v } }); close(); }} />}
+              </ValueRow>
+            )}
+            {key === "move" && st.notif.move && (
+              <>
+                <ValueRow first title={t("notif.cleanEve")} sub={t("notif.cleanEveSub")} valueLabel={eveMin === null ? t("notif.off") : formatClock(eveMin)}>
+                  {(close) => <ClockChoice value={eveMin} onChange={(v) => { ctl.update({ notif: { ...st.notif, cleanEveMin: v } }); close(); }} />}
+                </ValueRow>
+                <ValueRow title={t("notif.cleanBefore")} sub={t("notif.cleanBeforeSub")} valueLabel={beforeMin === 0 ? t("notif.off") : formatMinutes(beforeMin, lang)}>
+                  {(close) => <TimeChoice options={[0, 30, 60, 120].map((m) => ({ value: m, label: m === 0 ? t("notif.off") : formatMinutes(m, lang) }))} value={beforeMin} max={720} onChange={(v) => { ctl.update({ notif: { ...st.notif, cleanBeforeMin: v ?? 0 } }); close(); }} />}
+                </ValueRow>
+              </>
             )}
           </View>
         ))}

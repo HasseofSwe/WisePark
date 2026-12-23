@@ -448,7 +448,7 @@ export default function App() {
         deadlineReason = "Städning (din sparade tid)";
       }
       // Street cleaning: the evening before (20:00) and one hour before, instead of only 15 minutes before.
-      const cleaning = deadlineAt && ns.move && !ownBan?.now && (ownBan || plan.some((r) => r.kind === "service_day") || /^Städning/.test(a.deadlineReason ?? "")) ? cleaningReminderTimes(deadlineAt, now) : [];
+      const cleaning = deadlineAt && ns.move && !ownBan?.now && (ownBan || plan.some((r) => r.kind === "service_day") || /^Städning/.test(a.deadlineReason ?? "")) ? cleaningReminderTimes(deadlineAt, now, { eveningMin: ns.cleanEveMin, beforeMin: ns.cleanBeforeMin }) : [];
       const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan
         .filter((r) => !(cleaning.length && r.kind === "service_day"))
         .map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
@@ -502,18 +502,18 @@ export default function App() {
 
   confirmRef.current = confirm;
 
-  /** Lengthen the chosen parking time (never past the rules' deadline) and move the "Tiden går ut snart" reminder. */
-  const extend = useCallback(async (minutes: number) => {
+  /** Move the chosen end time (never past the rules' deadline) and re-plan the "Tiden går ut snart" reminder. */
+  const moveEnd = useCallback(async (wanted: number | null) => {
     const a = latest.current.st.active;
     if (!a) return;
     const now = Date.now();
-    let endAt = Math.max(a.endAt ?? now, now) + minutes * 60_000;
-    if (a.deadlineAt && endAt > a.deadlineAt) endAt = a.deadlineAt;
+    let endAt = wanted;
+    if (endAt !== null && a.deadlineAt && endAt > a.deadlineAt) endAt = a.deadlineAt;
     const ns = latest.current.st.notif;
-    const hm = new Date(endAt).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+    const hm = (ms: number) => new Date(ms).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
     const keep = a.reminders.filter((r) => r.kind !== "end" && r.at > now);
-    if (ns.soon && endAt - ns.soonMinutes * 60_000 > now + 60_000)
-      keep.push({ at: endAt - ns.soonMinutes * 60_000, title: t("rem.endTitle"), body: t("rem.endBody", { street: a.street, time: hm }), kind: "end" });
+    if (endAt !== null && ns.soon && endAt - ns.soonMinutes * 60_000 > now + 60_000)
+      keep.push({ at: endAt - ns.soonMinutes * 60_000, title: t("rem.endTitle"), body: t("rem.endBody", { street: a.street, time: hm(endAt) }), kind: "end" });
     keep.sort((x, y) => x.at - y.at);
     await cancelReminders(a.reminderIds, a.sessionId).catch(() => {});
     const ids: string[] = [];
@@ -521,6 +521,19 @@ export default function App() {
       for (const r of keep) { const id = await scheduleAt(r.at, r.title, r.body); if (id) ids.push(id); }
     setSt((cur) => (cur.active && cur.active.sessionId === a.sessionId ? { ...cur, active: { ...cur.active, endAt, reminders: keep, reminderIds: ids } } : cur));
   }, [lang, t]);
+
+  /** Lengthen the chosen parking time. */
+  const extend = useCallback(async (minutes: number) => {
+    const a = latest.current.st.active;
+    if (!a) return;
+    const now = Date.now();
+    await moveEnd(Math.max(a.endAt ?? now, now) + minutes * 60_000);
+  }, [moveEnd]);
+
+  /** Set the time from now (or none). */
+  const setDuration = useCallback(async (minutes: number | null) => {
+    await moveEnd(minutes && minutes > 0 ? Date.now() + minutes * 60_000 : null);
+  }, [moveEnd]);
 
   const stop = useCallback(async () => {
     const a = latest.current.st.active;
@@ -694,7 +707,7 @@ export default function App() {
     st, busy, error, message, here, hereStatus, mapPos, parkCheck, signedIn, seek, retryRules, cancelSeek,
     pickReq, requestPick: () => { cancelSeek(); setTab("home"); setPickReq((n) => n + 1); },
     setManualPlace, manualPlace: manual,
-    update, go: setOverlay, showTab, back, locateHere, iParked, confirm, extend, stop, fixNow,
+    update, go: setOverlay, showTab, back, locateHere, iParked, confirm, extend, setDuration, stop, fixNow,
     deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
   };

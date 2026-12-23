@@ -2,13 +2,14 @@ import { BanWarning } from "../ui/BanWarning";
 import { PayApp } from "../ui/PayApp";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { cleaningReminderTimes } from "../../../packages/core/src/index.ts";
+import { cleaningReminderTimes, formatMinutes } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote, whenText } from "../answer";
 import { userProfile } from "../store";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Screen, T, TopBar } from "../ui/kit";
 import { Map } from "../ui/Map";
+import { TimeChoice } from "../ui/TimePick";
 
 /** Rules for the street where the user parked, then a confirmation sheet. */
 export function Zone({ ctl }: { ctl: Ctl }) {
@@ -71,7 +72,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
         {a.allowedNow && !pc.check.unclear && <BanWarning />}
         {a.allowedNow && a.minutesUntilDeadline !== null && (() => {
           const nowMs = Date.now();
-          const cleaning = /^(Servicedag|Städning)/.test(a.deadlineReason ?? "") ? cleaningReminderTimes(nowMs + a.minutesUntilDeadline * 60_000, nowMs) : [];
+          const cleaning = /^(Servicedag|Städning)/.test(a.deadlineReason ?? "") ? cleaningReminderTimes(nowMs + a.minutesUntilDeadline * 60_000, nowMs, { eveningMin: ctl.st.notif.cleanEveMin, beforeMin: ctl.st.notif.cleanBeforeMin }) : [];
           const times = cleaning.length
             ? cleaning.map((c) => whenText(lang, t, c.at, nowMs)).join(" · ")
             : whenText(lang, t, nowMs + Math.max(0, a.minutesUntilDeadline - ctl.st.notif.soonMinutes) * 60_000, nowMs);
@@ -80,14 +81,13 @@ export function Zone({ ctl }: { ctl: Ctl }) {
         {a.allowedNow && (
           <View style={{ marginTop: 14 }}>
             <Text style={[T.b, { marginBottom: 8 }]}>{t("zone.howLong")}</Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {([null, 30, 60, 120, 180] as (number | null)[]).filter((m) => m === null || a.minutesUntilDeadline === null || m <= a.minutesUntilDeadline).map((m) => (
-                <Pressable key={String(m)} onPress={() => setMins(m)} accessibilityRole="button" accessibilityState={{ selected: mins === m }} aria-selected={mins === m}
-                  style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 14, borderWidth: 2, borderColor: mins === m ? C.blue : C.border, backgroundColor: mins === m ? C.selected : C.field }}>
-                  <Text style={{ fontWeight: "800", color: C.navy }}>{m === null ? t("zone.noLimit") : m < 60 ? `${m} min` : `${m / 60} ${lang === "sv" ? "tim" : "h"}`}</Text>
-                </Pressable>
-              ))}
-            </View>
+            <TimeChoice
+              options={([null, 30, 60, 120, 180] as (number | null)[]).filter((m) => m === null || a.minutesUntilDeadline === null || m <= a.minutesUntilDeadline).map((m) => ({ value: m, label: m === null ? t("zone.noLimit") : formatMinutes(m, lang) }))}
+              value={mins}
+              onChange={setMins}
+              max={a.minutesUntilDeadline ?? undefined}
+              clock
+            />
           </View>
         )}
         {a.allowedNow

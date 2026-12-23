@@ -5,6 +5,8 @@ import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Btn, C, Card, LinkBtn, Screen, T, TopBar } from "../ui/kit";
 import { Map } from "../ui/Map";
+import { TimeChoice } from "../ui/TimePick";
+import { formatMinutes } from "../../../packages/core/src/index.ts";
 import { NotifOffCard } from "../ui/Permission";
 import { PayApp } from "../ui/PayApp";
 import { ExitSpotCard } from "../ui/ExitSpotCard";
@@ -24,6 +26,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
   const top = <TopBar title={t("tabs.parking")} />;
   const [now, setNow] = useState(Date.now());
   const [extending, setExtending] = useState(false);
+  const [changing, setChanging] = useState(false);
   const [ending, setEnding] = useState(false);
   const [zoneOk, setZoneOk] = useState(false);
   useEffect(() => {
@@ -93,6 +96,21 @@ export function Active({ ctl }: { ctl: Ctl }) {
             ))}
           </View>
           <LinkBtn label={t("common.cancel")} color={C.mut} onPress={() => setExtending(false)} />
+        </Card>
+      )}
+      {!changing && <LinkBtn label={t("mp2.change")} onPress={() => { setExtending(false); setChanging(true); }} />}
+      {changing && (
+        <Card>
+          <Text style={T.h3}>{t("mp2.changeTitle")}</Text>
+          <Text style={[T.mut, { marginBottom: 10 }]}>{t("mp2.changeSub")}</Text>
+          {a.deadlineAt && <Text style={[T.small, { marginBottom: 8 }]}>{t("mp2.capped", { time: whenText(lang, t, a.deadlineAt, now) })}</Text>}
+          <TimeChoice
+            options={[{ value: null, label: t("zone.noLimit") }, ...[30, 60, 120, 180].filter((m) => !a.deadlineAt || now + m * 60_000 <= a.deadlineAt).map((m) => ({ value: m, label: formatMinutes(m, lang) }))]}
+            onChange={async (m) => { await ctl.setDuration(m); setChanging(false); }}
+            max={a.deadlineAt ? Math.max(1, Math.floor((a.deadlineAt - now) / 60_000)) : undefined}
+            clock
+          />
+          <LinkBtn label={t("common.cancel")} color={C.mut} onPress={() => setChanging(false)} />
         </Card>
       )}
       <Btn label={t("active.findCar")} variant="primary" onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
