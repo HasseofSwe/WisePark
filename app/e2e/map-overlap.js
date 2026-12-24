@@ -87,7 +87,7 @@ async function check(pg, label, searching) {
           if (!(await pg.getByText("Hornstull").count())) problems.push(`${label}: sökförslag visades inte (testet ogiltigt)`);
         }
         if (process.env.SHOTS) await pg.screenshot({ path: `${process.env.SHOTS}/${label.replace(/ /g, "_")}.png` });
-        if (mode === "notis" && h >= 500 && !(await pg.getByText("Flytta bilen snart").count())) problems.push(`${label}: notiskortet visades inte (testet ogiltigt)`);
+        if (mode === "notis" && (await pg.getByText("Flytta bilen snart").count())) problems.push(`${label}: "Senaste notisen" ska inte visas på kartan (Hassan 2026-12-24)`);
         if (mode === "start") await zoomWorks(pg, label);
         await check(pg, label, mode === "sökförslag");
       } catch (e) { problems.push(`${label}: ${e.message.split("\n")[0]}`); }

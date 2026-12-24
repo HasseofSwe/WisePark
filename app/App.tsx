@@ -549,7 +549,8 @@ export default function App() {
       const r = await stopParking(a.sessionId, a.partnerSessionId);
       await cancelReminders(a.departureNoticeId ? [...a.reminderIds, a.departureNoticeId] : a.reminderIds, a.sessionId);
       setSt((cur) => ({ ...cur, active: null }));
-      setMessage(r.totalSek !== undefined ? t("active.endedCost", { cost: r.totalSek.toFixed(2) }) : t("active.ended"));
+      // Ingen "Parkeringen avslutad"-remsa: det som hände syns i Historik, inte som kvarglömd rad på skärmen.
+      void r;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
