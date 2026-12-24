@@ -38,7 +38,6 @@ function CenterPin() {
 }
 import { Map, type MapZoom } from "../ui/Map";
 import { DriveBanner } from "../ui/DriveCard";
-import { LastNotifBanner } from "../ui/LastNotifCard";
 import type { MapPoint } from "../ui/map-html";
 
 /** Start screen: the map fills the screen, one panel at the bottom, one yellow button. */
@@ -205,7 +204,6 @@ export function Home({ ctl }: { ctl: Ctl }) {
             </View>
           )}
           {!act && <DriveBanner ctl={ctl} flow />}
-          {!searching && <LastNotifBanner flow />}
         </View>
       )}
       <View style={{ flex: 1 }} pointerEvents="none" />
