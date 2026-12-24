@@ -35,7 +35,7 @@ for p in ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_L
 adb("emu", "geo", "fix", "18.05723", "59.31779", check=False)
 adb("shell", "monkey", "-p", PKG, "-c", "android.intent.category.LAUNCHER", "1")
 # "Do it later" hoppar över bilfrågan i introt: ingen text skrivs, så skärmen kan inte fastna (förut skrevs regnumret om och om igen).
-PRIORITY = ["Do it later", "Gör det senare", "Get started", "Allow and start", "Kom igång", "Tillåt och börja", "Continue", "Fortsätt", "Done", "Klar", "Skip", "Hoppa över", "Allow", "Tillåt", "Save", "Spara", "Next", "Nästa"]
+PRIORITY = ["Open the map", "Öppna kartan", "Do it later", "Gör det senare", "Get started", "Allow and start", "Kom igång", "Tillåt och börja", "Continue", "Fortsätt", "Done", "Klar", "Skip", "Hoppa över", "Allow", "Tillåt", "Save", "Spara", "Next", "Nästa"]
 HOME = {"Jag har parkerat", "I've parked", "I\u2019ve parked"}
 reached = False
 for i in range(45):
