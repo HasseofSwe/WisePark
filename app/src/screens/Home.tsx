@@ -36,10 +36,10 @@ function CenterPin() {
     </View>
   );
 }
+import { ColorKey } from "../ui/kit";
 import { addressAt } from "../address-api";
 import { Map, type MapZoom } from "../ui/Map";
 import { DriveBanner } from "../ui/DriveCard";
-import { LastNotifBanner } from "../ui/LastNotifCard";
 import type { MapPoint } from "../ui/map-html";
 
 /** Start screen: the map fills the screen, one panel at the bottom, one yellow button. */
@@ -114,6 +114,9 @@ export function Home({ ctl }: { ctl: Ctl }) {
     return () => { dead = true; clearTimeout(timer); };
   }, [picking, pickNow?.lat, pickNow?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
   const [hereFill, setHereFill] = useState<string | null>(null);
+  /** A place found by search or by moving the map is only a suggestion until the user taps "Välj plats". */
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  useEffect(() => { if (!ctl.manualPlace) setUnconfirmed(false); }, [ctl.manualPlace]);
   const act = ctl.st.active;
   const a = ctl.here?.check.assessment ?? null;
   const street = ctl.here?.check.streetName;
@@ -137,6 +140,18 @@ export function Home({ ctl }: { ctl: Ctl }) {
     addressAt(manualFix.lat, manualFix.lng).then((x) => { if (!dead) setHereFill(x ?? street ?? null); });
     return () => { dead = true; };
   }, [manualFix?.lat, manualFix?.lng, street]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choosing = ctl.manualPlace && unconfirmed;
+  const chosenOk = ctl.manualPlace && !unconfirmed;
+  const chosenLine = chosenOk ? (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 6 }} accessibilityLiveRegion="polite">
+      <Text style={{ color: C.green, fontWeight: "900", fontSize: 16 }}>✓</Text>
+      <Text style={[T.b, { flex: 1 }]} numberOfLines={1}>{hereFill ?? street ?? t("home.manual")}</Text>
+      <Pressable onPress={() => setUnconfirmed(true)} accessibilityRole="button" hitSlop={8}><Text style={{ color: C.blue, fontWeight: "800" }}>{t("home.changePlace")}</Text></Pressable>
+    </View>
+  ) : null;
+  const mainBtn = choosing
+    ? <Btn label={t("home.choosePlace")} variant="yellow" onPress={() => setUnconfirmed(false)} />
+    : <Btn label={chosenOk ? t("home.parkHere") : t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />;
   const myCar = currentCar(ctl.st);
   const asked = !!(myCar?.vehicle || ctl.st.vehicleDefault?.vehicle);
   // Quick switch: tap the car line to drive another saved car; one car (or none) opens Konto.
@@ -173,7 +188,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
     if (m < 25) return;
     lastPin.current = c;
     if (pinTimer.current) clearTimeout(pinTimer.current);
-    pinTimer.current = setTimeout(() => { ctl.setManualPlace(c.lat, c.lng); }, 700);
+    pinTimer.current = setTimeout(() => { setUnconfirmed(true); ctl.setManualPlace(c.lat, c.lng); }, 700);
   };
   useEffect(() => { lastPin.current = null; }, [ctl.here?.fix?.lat, ctl.here?.fix?.lng]);
   useEffect(() => () => { if (pinTimer.current) clearTimeout(pinTimer.current); }, []);
@@ -213,7 +228,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <View style={s.stack} pointerEvents="box-none">
           {!act && (
             <View style={s.search}>
-              <AddressSearch fill={ctl.manualPlace ? hereFill : null} near={ctl.here?.fix} onActive={setSearching} onFound={(lat, lng) => { ctl.setManualPlace(lat, lng); }} />
+              <AddressSearch fill={ctl.manualPlace ? hereFill : null} near={ctl.here?.fix} onActive={setSearching} onFound={(lat, lng) => { setUnconfirmed(true); ctl.setManualPlace(lat, lng); }} />
               {ctl.here && !searching && !crowded && winH >= 600 && (
                 <Pressable onPress={switchCar} accessibilityRole="button" accessibilityLabel={t("veh.edit")} style={s.carTag}>
                   <Text style={{ fontSize: 13, color: C.navy, fontWeight: "800" }} numberOfLines={1}>{vehicleSummary(prof, t)}{myCar ? ` · ${myCar.plate}` : ""} ›</Text>
@@ -222,7 +237,6 @@ export function Home({ ctl }: { ctl: Ctl }) {
             </View>
           )}
           {!act && <DriveBanner ctl={ctl} flow />}
-          {!searching && <LastNotifBanner flow />}
         </View>
       )}
       <View style={{ flex: 1 }} pointerEvents="none" />
@@ -244,6 +258,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
       )}
 
       <View style={s.sheet} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
+        {!act && !picking && ctl.here && <ColorKey />}
         <View {...pan.panHandlers}>
           <Pressable onPress={() => { unfoldedOnce = true; setFolded(!folded); }} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} style={winH >= 500 ? { paddingTop: 8, paddingBottom: 10, alignItems: "center", minHeight: 48 } : { paddingVertical: 4 }} hitSlop={winH >= 500 ? 0 : 12}>
             {winH >= 500 && <Animated.View style={{ transform: [{ translateY: bounce }] }}><Icon name={folded ? "chevronUp" : "chevronDown"} color={C.blue} size={22} /></Animated.View>}
@@ -262,7 +277,8 @@ export function Home({ ctl }: { ctl: Ctl }) {
                     <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: "800", color: ans.tone === "warn" ? C.ink : "#ffffff" }}>{ans.big}</Text>
                   </Pressable>
                 )}
-                <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+                {chosenLine}
+                {mainBtn}
               </>
         ) : picking ? (
           <>
@@ -325,14 +341,15 @@ export function Home({ ctl }: { ctl: Ctl }) {
             {ctl.hereStatus === "error" && !ctl.here && <Text style={T.mut}>{t("home.uncertain")}</Text>}
             {problem
               ? <>
-                  <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
+                  {chosenLine}
+                  {mainBtn}
                 </>
               : chk && !a
               ? <>
                   <Btn label={t("home.camera")} variant="yellow" onPress={() => ctl.showTab("sign")} />
                   <LinkBtn label={t("home.iParked")} onPress={ctl.iParked} />
                 </>
-              : <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />}
+              : <>{chosenLine}{mainBtn}</>}
             {ctl.manualPlace && <LinkBtn label={t("home.useGps")} onPress={() => ctl.locateHere(true)} />}
           </>
         )}

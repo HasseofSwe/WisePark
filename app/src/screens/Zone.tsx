@@ -2,7 +2,7 @@ import { BanWarning } from "../ui/BanWarning";
 import { PayApp } from "../ui/PayApp";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { cleaningReminderTimes } from "../../../packages/core/src/index.ts";
+import { cleaningReminderTimes, formatMinutes } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote, whenText } from "../answer";
 import { userProfile } from "../store";
 import { useT } from "../i18n";
@@ -10,12 +10,14 @@ import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Screen, T, TopBar } from "../ui/kit";
 import { Map } from "../ui/Map";
 import { EndPick } from "../ui/EndPick";
+import { DurationDial } from "../ui/ClockRing";
 
 /** Rules for the street where the user parked, then a confirmation sheet. */
 export function Zone({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   /** Parking time chosen for the countdown (minutes); null = until the rules say move. */
-  const [mins, setMins] = useState<number | null>(null);
+  const [mins, setMins] = useState<number | null>(60);
+  const [byDate, setByDate] = useState(false);
   const pc = ctl.parkCheck;
   const a = pc?.check.assessment ?? null;
   const street = pc?.check.streetName ?? "";
@@ -81,7 +83,21 @@ export function Zone({ ctl }: { ctl: Ctl }) {
         {a.allowedNow && (
           <View style={{ marginTop: 14 }}>
             <Text style={[T.b, { marginBottom: 8 }]}>{t("zone.howLong")}</Text>
-            <EndPick onChange={setMins} maxMinutes={a.minutesUntilDeadline ?? undefined} noneLabel={t("ep.none")} />
+            {(() => {
+              const cap = a.minutesUntilDeadline;
+              const full = cap !== null && cap <= 720 ? Math.max(10, cap) : 360;
+              const m = Math.min(mins ?? Math.min(60, full), full);
+              const endText = new Date(Date.now() + m * 60_000).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+              return (
+                <>
+                  <DurationDial minutes={m} maxMin={full} onChange={setMins} top={mins === null ? t("ep.none") : formatMinutes(m, lang)} sub={mins === null ? "" : t("ep.endsShort", { time: endText })} />
+                  <Text style={{ textAlign: "center", color: C.mut, marginTop: 4 }}>{t("ep.dragHint")}</Text>
+                  {byDate && <EndPick onChange={setMins} maxMinutes={cap ?? undefined} />}
+                  <LinkBtn label={byDate ? t("ep.useDial") : t("ep.byDate")} onPress={() => setByDate(!byDate)} />
+                  <LinkBtn label={t("ep.none")} onPress={() => setMins(null)} />
+                </>
+              );
+            })()}
           </View>
         )}
         {a.allowedNow

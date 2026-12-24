@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { whenText } from "../answer";
+import { formatMinutes } from "../../../packages/core/src/index.ts";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Btn, C, Card, LinkBtn, Screen, T, TopBar } from "../ui/kit";
 import { Map } from "../ui/Map";
 import { EndPick } from "../ui/EndPick";
+import { ClockRing, DurationDial } from "../ui/ClockRing";
 import { NotifOffCard } from "../ui/Permission";
 import { PayApp } from "../ui/PayApp";
 import { ExitSpotCard } from "../ui/ExitSpotCard";
@@ -26,7 +28,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
   const [now, setNow] = useState(Date.now());
   const [extending, setExtending] = useState(false);
   const [changing, setChanging] = useState(false);
-  const [ending, setEnding] = useState(false);
+  const [dialMin, setDialMin] = useState<number | null>(60);
   const [zoneOk, setZoneOk] = useState(false);
   useEffect(() => {
     if (!a) return;
@@ -69,7 +71,8 @@ export function Active({ ctl }: { ctl: Ctl }) {
             <Text style={[T.big, { fontSize: 22 }]}>{t("mp2.noLimitLeft")}</Text>
           ) : (
             <>
-              <Text accessibilityLabel={`${clock(left)} ${t("mp2.left")}`} style={{ fontSize: 44, fontWeight: "900", color: left < 15 * 60_000 ? C.red : C.navy, fontVariant: ["tabular-nums"], letterSpacing: -1 }}>{clock(left)}</Text>
+              <ClockRing fraction={(until! - now) / Math.max(60_000, until! - a.startedAt)} top={formatMinutes(Math.max(0, Math.ceil(left / 60_000)), lang)} sub={t("mp2.left").toUpperCase()} size={150} warn={left < 5 * 60_000} />
+              <Text accessibilityLabel={`${clock(left)} ${t("mp2.left")}`} style={{ fontSize: 22, fontWeight: "900", marginTop: 8, color: left < 15 * 60_000 ? C.red : C.navy, fontVariant: ["tabular-nums"], letterSpacing: -1 }}>{clock(left)}</Text>
               <Text style={T.mut}>{t("mp2.left")} · {a.endAt ? t("mp2.endsAt", { time: whenText(lang, t, until!, now) }) : `${t("mp2.moveBy", { time: whenText(lang, t, until!, now) })}${a.deadlineReason ? ` · ${reasonText(lang, a.deadlineReason)}` : ""}`}</Text>
             </>
           )}
@@ -80,6 +83,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
           </Text>
         )}
       </Card>
+      <Btn label={t("mp2.closedOff")} variant="yellow" onPress={end} disabled={ctl.busy} />
       <NotifOffCard />
       {canExtend && !extending && <Btn label={t("mp2.extend")} variant="yellow" onPress={() => setExtending(true)} />}
       {extending && (
@@ -103,11 +107,21 @@ export function Active({ ctl }: { ctl: Ctl }) {
           <Text style={T.h3}>{t("mp2.changeTitle")}</Text>
           <Text style={[T.mut, { marginBottom: 10 }]}>{t("mp2.changeSub")}</Text>
           {a.deadlineAt && <Text style={[T.small, { marginBottom: 8 }]}>{t("mp2.capped", { time: whenText(lang, t, a.deadlineAt, now) })}</Text>}
-          <EndPick
-            noneLabel={t("ep.none")} alwaysNone
-            onChange={async (m) => { await ctl.setDuration(m); setChanging(false); }}
-            maxMinutes={a.deadlineAt ? Math.max(1, Math.floor((a.deadlineAt - now) / 60_000)) : undefined}
-          />
+          {(() => {
+            const cap = a.deadlineAt ? Math.max(1, Math.floor((a.deadlineAt - now) / 60_000)) : undefined;
+            const full = cap !== undefined && cap <= 720 ? Math.max(10, cap) : 360;
+            const m = Math.min(dialMin ?? Math.min(60, full), full);
+            const endText = new Date(now + m * 60_000).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+            return (
+              <>
+                <DurationDial minutes={m} maxMin={full} onChange={setDialMin} top={dialMin === null ? t("ep.none") : formatMinutes(m, lang)} sub={dialMin === null ? "" : t("ep.endsShort", { time: endText })} />
+                <Text style={{ textAlign: "center", color: C.mut, marginTop: 4 }}>{t("ep.dragHint")}</Text>
+                <Btn label={t("ep.save")} variant="yellow" onPress={async () => { await ctl.setDuration(dialMin === null ? null : m); setChanging(false); }} />
+                <EndPick onChange={async (v) => { await ctl.setDuration(v); setChanging(false); }} maxMinutes={cap} />
+                <LinkBtn label={t("ep.none")} onPress={() => setDialMin(null)} />
+              </>
+            );
+          })()}
           <LinkBtn label={t("common.cancel")} color={C.mut} onPress={() => setChanging(false)} />
         </Card>
       )}
@@ -127,16 +141,6 @@ export function Active({ ctl }: { ctl: Ctl }) {
         </Card>
       )}
       <PayApp ctl={ctl} zoneCode={a.zoneCode} />
-      {ending ? (
-        <Card>
-          <Text style={T.h3}>{t("mp2.endAsk")}</Text>
-          <Text style={T.mut}>{t("mp2.endBody")}</Text>
-          <Btn label={t("mp2.endYes")} variant="danger" onPress={end} disabled={ctl.busy} />
-          <LinkBtn label={t("common.cancel")} color={C.mut} onPress={() => setEnding(false)} />
-        </Card>
-      ) : (
-        <Btn label={t("active.end")} variant="grey" onPress={() => setEnding(true)} disabled={ctl.busy} />
-      )}
     </Screen>
   );
 }
