@@ -195,10 +195,10 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     const nearest = (fc.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((x, y) => x.d - y.d)[0];
     const name = geo !== UNKNOWN ? geo : nearest && nearest.d < 60 ? String(nearest.f.properties.STREET_NAME ?? "") || geo : geo;
     const reason = other
-      ? `Vi har inte stadens regler för ${other} än`
+      ? `Vi har inga regler för just den här platsen i ${other} än`
       : nothing
-        ? "Stockholms data har inga parkeringsregler just här"
-        : "Stockholms data har bara särskilda platser här (t.ex. lastplats eller taxi)";
+        ? "Vi har inga parkeringsregler för just den här platsen än"
+        : "Vi har bara särskilda platser här (t.ex. lastplats eller taxi)";
     return { match: { confidence: "none", reason }, streetName: name, zoneCode: null, assessment: null, source: "ltf" };
   }
   let rules = ltfRules(seg, stockholmDate(now));
