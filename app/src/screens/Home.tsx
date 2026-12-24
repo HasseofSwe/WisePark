@@ -36,6 +36,7 @@ function CenterPin() {
     </View>
   );
 }
+import { addressAt } from "../address-api";
 import { Map, type MapZoom } from "../ui/Map";
 import { DriveBanner } from "../ui/DriveCard";
 import { LastNotifBanner } from "../ui/LastNotifCard";
@@ -104,6 +105,15 @@ export function Home({ ctl }: { ctl: Ctl }) {
       setPickNow(here);
     }).catch(() => {});
   };
+  /** The address of the place chosen on the map, shown in the search field (not just the placeholder example). */
+  const [pickFill, setPickFill] = useState<string | null>(null);
+  useEffect(() => {
+    if (!picking || !pickNow) return;
+    let dead = false;
+    const timer = setTimeout(async () => { const x = await addressAt(pickNow.lat, pickNow.lng); if (!dead && x) setPickFill(x); }, 500);
+    return () => { dead = true; clearTimeout(timer); };
+  }, [picking, pickNow?.lat, pickNow?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [hereFill, setHereFill] = useState<string | null>(null);
   const act = ctl.st.active;
   const a = ctl.here?.check.assessment ?? null;
   const street = ctl.here?.check.streetName;
@@ -120,6 +130,13 @@ export function Home({ ctl }: { ctl: Ctl }) {
     sub: problem === "gps" ? t("seek.gpsSub") : t("seek.netSub"),
     map: { tone: "no" as const, label: "?" },
   } : chk ? answerFor(a, lang, t, Date.now(), { unclear: chk.unclear, reason: chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, prof.boende, t) }) : null;
+  const manualFix = ctl.manualPlace ? ctl.here?.fix : null;
+  useEffect(() => {
+    if (!manualFix) return;
+    let dead = false;
+    addressAt(manualFix.lat, manualFix.lng).then((x) => { if (!dead) setHereFill(x ?? street ?? null); });
+    return () => { dead = true; };
+  }, [manualFix?.lat, manualFix?.lng, street]); // eslint-disable-line react-hooks/exhaustive-deps
   const myCar = currentCar(ctl.st);
   const asked = !!(myCar?.vehicle || ctl.st.vehicleDefault?.vehicle);
   // Quick switch: tap the car line to drive another saved car; one car (or none) opens Konto.
@@ -196,7 +213,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <View style={s.stack} pointerEvents="box-none">
           {!act && (
             <View style={s.search}>
-              <AddressSearch near={ctl.here?.fix} onActive={setSearching} onFound={(lat, lng) => { ctl.setManualPlace(lat, lng); }} />
+              <AddressSearch fill={ctl.manualPlace ? hereFill : null} near={ctl.here?.fix} onActive={setSearching} onFound={(lat, lng) => { ctl.setManualPlace(lat, lng); }} />
               {ctl.here && !searching && !crowded && winH >= 600 && (
                 <Pressable onPress={switchCar} accessibilityRole="button" accessibilityLabel={t("veh.edit")} style={s.carTag}>
                   <Text style={{ fontSize: 13, color: C.navy, fontWeight: "800" }} numberOfLines={1}>{vehicleSummary(prof, t)}{myCar ? ` · ${myCar.plate}` : ""} ›</Text>
@@ -251,7 +268,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
           <>
             <Text style={T.h1}>{t("pick.title")}</Text>
             <Text style={[T.mut, { marginTop: 2 }]}>{t("pick.hint")}</Text>
-            <AddressSearch style={{ marginTop: 10 }} onActive={setSearching} near={ctl.here?.fix} onFound={(lat, lng) => { setPickCenter({ lat, lng }); setPickNow({ lat, lng }); }} />
+            <AddressSearch fill={pickFill} style={{ marginTop: 10 }} onActive={setSearching} near={ctl.here?.fix} onFound={(lat, lng) => { setPickCenter({ lat, lng }); setPickNow({ lat, lng }); }} />
             <Btn label={t("pick.choose")} variant="yellow" onPress={() => { const c = pickNow ?? pickCenter; setPicking(false); if (c) ctl.setManualPlace(c.lat, c.lng); }} />
             <LinkBtn label={t("common.cancel")} onPress={() => setPicking(false)} />
           </>

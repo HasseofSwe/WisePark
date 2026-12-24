@@ -2,14 +2,14 @@ import { BanWarning } from "../ui/BanWarning";
 import { PayApp } from "../ui/PayApp";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { cleaningReminderTimes, formatMinutes } from "../../../packages/core/src/index.ts";
+import { cleaningReminderTimes } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote, whenText } from "../answer";
 import { userProfile } from "../store";
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Screen, T, TopBar } from "../ui/kit";
 import { Map } from "../ui/Map";
-import { TimeChoice } from "../ui/TimePick";
+import { EndPick } from "../ui/EndPick";
 
 /** Rules for the street where the user parked, then a confirmation sheet. */
 export function Zone({ ctl }: { ctl: Ctl }) {
@@ -81,13 +81,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
         {a.allowedNow && (
           <View style={{ marginTop: 14 }}>
             <Text style={[T.b, { marginBottom: 8 }]}>{t("zone.howLong")}</Text>
-            <TimeChoice
-              options={([null, 30, 60, 120, 180] as (number | null)[]).filter((m) => m === null || a.minutesUntilDeadline === null || m <= a.minutesUntilDeadline).map((m) => ({ value: m, label: m === null ? t("zone.noLimit") : formatMinutes(m, lang) }))}
-              value={mins}
-              onChange={setMins}
-              max={a.minutesUntilDeadline ?? undefined}
-              clock
-            />
+            <EndPick onChange={setMins} maxMinutes={a.minutesUntilDeadline ?? undefined} noneLabel={t("ep.none")} />
           </View>
         )}
         {a.allowedNow

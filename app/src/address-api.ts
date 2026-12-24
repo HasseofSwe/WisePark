@@ -65,3 +65,14 @@ export async function suggestAddresses(query: string, near?: { lat: number; lng:
   const merged = rankForQuery([...f, ...p.items.filter((x) => !f.some((y) => y.title === x.title))], query, 5);
   return { items: merged };
 }
+
+/** "Hornsgatan 12" for a map position (the phone's reverse geocoder), or null when unknown/offline/web. */
+export async function addressAt(lat: number, lng: number): Promise<string | null> {
+  if (Platform.OS === "web") return null;
+  try {
+    const [r] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+    return r?.street ? [r.street, r.streetNumber].filter(Boolean).join(" ") : null;
+  } catch {
+    return null;
+  }
+}

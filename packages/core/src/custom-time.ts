@@ -41,3 +41,9 @@ export function formatMinutes(min: number, lang: "sv" | "en" = "sv"): string {
   if (h === 0) return `${m} min`;
   return m === 0 ? `${h} ${hu}` : `${h} ${hu} ${m} min`;
 }
+
+/** Whole minutes from `nowMs` until `targetMs` (rounded up), or null when the target is not in the future. */
+export function minutesUntilDate(targetMs: number, nowMs: number): number | null {
+  const m = Math.ceil((targetMs - nowMs) / 60_000);
+  return m > 0 ? m : null;
+}

@@ -3,11 +3,12 @@
  * The code login stays as "Logga in med kod i stället".
  * Konto (inloggad): SetPassword = Byt / Skapa lösenord.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { authErrorKind, passwordProblem, PASSWORD_MIN, type AuthErrorKind } from "../../../packages/core/src/index.ts";
 import { finishPasswordReset, finishSignUp, sendPasswordReset, setPassword, signInWithPassword, startSignUp } from "../password";
 import { useT } from "../i18n";
+import { clearSavedLogin, loadSavedLogin, saveLogin } from "../saved-login";
 import { PLACEHOLDER, s as inputStyle } from "../screens/styles";
 import { Btn, C, LinkBtn, Segmented, T } from "./kit";
 
@@ -83,6 +84,11 @@ export function PasswordAuth({ onSignedIn, onUseCode, onCancel }: { onSignedIn: 
   const [working, setWorking] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [okNote, setOkNote] = useState<string | null>(null);
+  /** "Spara lösenord": fylls i från telefonens krypterade förråd när rutan var ibockad förra gången. */
+  const [remember, setRemember] = useState(false);
+  useEffect(() => {
+    loadSavedLogin().then((v) => { if (v) { setEmail(v.email); setPw(v.password); setRemember(true); } });
+  }, []);
   const addr = email.trim().toLowerCase();
   const cleanCode = code.replace(/\s/g, "");
 
@@ -106,7 +112,11 @@ export function PasswordAuth({ onSignedIn, onUseCode, onCancel }: { onSignedIn: 
     if (!EMAIL_RE.test(addr)) return setNote(err("badEmail"));
     if (step === "form" && tab === "login") {
       if (!pw) return setNote(t("pw.enter"));
-      return run(async () => onSignedIn(await signInWithPassword(addr, pw)));
+      return run(async () => {
+        const who = await signInWithPassword(addr, pw);
+        if (remember) await saveLogin({ email: addr, password: pw }); else await clearSavedLogin();
+        await onSignedIn(who);
+      });
     }
     if (step === "form" && tab === "signup") {
       const p = passwordProblem(pw);
@@ -141,6 +151,19 @@ export function PasswordAuth({ onSignedIn, onUseCode, onCancel }: { onSignedIn: 
       <Text style={[T.small, { marginTop: 12 }]}>{t("account.emailLabel")}</Text>
       <TextInput accessibilityLabel={t("account.emailLabel")} style={[inputStyle.input, { marginTop: 4 }]} placeholderTextColor={PLACEHOLDER} placeholder={t("account.emailPlaceholder")} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="username" value={email} onChangeText={setEmail} editable={step === "form" || step === "forgot"} />
       {step === "form" && <PasswordField label={t("pw.label")} value={pw} onChange={setPw} isNew={tab === "signup"} />}
+      {step === "form" && tab === "login" && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 }}>
+        <Pressable onPress={() => setRemember(!remember)} accessibilityRole="checkbox" accessibilityState={{ checked: remember }} accessibilityLabel={t("pw.remember")} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 }}>
+          <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: remember ? C.blue : C.border, backgroundColor: remember ? C.blue : C.field, alignItems: "center", justifyContent: "center" }}>
+            {remember && <Text style={{ color: "#fff", fontWeight: "900", fontSize: 16, lineHeight: 20 }}>✓</Text>}
+          </View>
+          <Text style={[T.b, { flex: 1 }]}>{t("pw.remember")}</Text>
+        </Pressable>
+        <Pressable onPress={() => { setStep("forgot"); setNote(null); }} accessibilityRole="button" hitSlop={6} style={{ minHeight: 48, justifyContent: "center" }}>
+          <Text style={{ color: C.blue, fontWeight: "700", fontSize: 15 }}>{t("pw.forgot")}</Text>
+        </Pressable>
+        </View>
+      )}
       {step === "signupCode" && <CodeField value={code} onChange={setCode} hint={t("pw.signupCodeSent", { email: addr })} />}
       {step === "forgotCode" && <CodeField value={code} onChange={setCode} hint={t("pw.resetCodeSent", { email: addr })} />}
       {step === "forgotCode" && <PasswordField label={t("pw.newLabel")} value={pw} onChange={setPw} isNew />}
@@ -148,7 +171,6 @@ export function PasswordAuth({ onSignedIn, onUseCode, onCancel }: { onSignedIn: 
       {note && <Text style={[T.body, { color: C.red, marginTop: 8 }]}>{note}</Text>}
       {okNote && <Text style={[T.body, { color: C.green, marginTop: 8 }]}>{okNote}</Text>}
       <Btn label={button} onPress={submit} disabled={working} />
-      {step === "form" && tab === "login" && <LinkBtn label={t("pw.forgot")} onPress={() => { setStep("forgot"); setNote(null); }} />}
       {step === "form" && <LinkBtn label={t("pw.useCode")} onPress={onUseCode} />}
       {(step === "signupCode" || step === "forgotCode") && <LinkBtn label={t("account.resend")} onPress={resend} />}
       {step === "form" ? <LinkBtn label={t("common.cancel")} color={C.mut} onPress={onCancel} /> : <LinkBtn label={t("common.back")} color={C.mut} onPress={back} />}
