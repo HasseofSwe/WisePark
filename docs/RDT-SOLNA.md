@@ -7,4 +7,4 @@ Datafilen `app/src/data/solna-rdt.json` byggs i förväg (inte i appen) av:
 
 Så svarar appen: närmaste segment inom 18 m; olika regler på vägens två sidor ger gult; avgift ger gult med taxa ("avgiftstider på skylten", avgiftstider ingår inte i RDT-datan).
 Källa och licens: Transportstyrelsen (öppna data), NVDB/Trafikverket (CC0).
-Täckning v1: 552 av 1 096 parkeringsföreskrifter (852 vägavsnitt). Saknas: vinkelparkering, stoppförbud, rörelsehindrade, dagslag (vardag/helgdag), ordningsdagar, regler utan sträcka.
+Täckning v1: 642 av 1 096 parkeringsföreskrifter (1 447 vägavsnitt). Saknas: vinkelparkering, stoppförbud, rörelsehindrade, dagslag (vardag/helgdag), ordningsdagar, regler utan sträcka.
