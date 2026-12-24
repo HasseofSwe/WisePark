@@ -148,7 +148,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
     );
   else {
     const a = info.check.assessment;
-    const ans = answerFor(a, lang, t, now, { unclear: info.check.unclear, reason: info.check.match.confidence !== "high" ? info.check.match.reason : undefined });
+    const ans = answerFor(a, lang, t, now, { noPermission: info.check.noPermission, unclear: info.check.unclear, reason: info.check.match.confidence !== "high" ? info.check.match.reason : undefined });
     const paidRule = a?.upcoming.find((u) => u.rule.kind === "paid")?.rule;
     const fee = a?.pricePerHourSek ?? (paidRule && "pricePerHourSek" in paidRule ? paidRule.pricePerHourSek : null);
     const cleaningUp = a?.upcoming.find((u) => u.rule.kind === "service_day");

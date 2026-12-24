@@ -47,7 +47,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
       </Screen>
     );
   }
-  const ans = answerFor(a, lang, t, Date.now(), { unclear: pc.check.unclear, reason: pc.check.match.confidence !== "high" ? pc.check.match.reason : undefined, extra: permitNote(pc.check, userProfile(ctl.st).boende, t) });
+  const ans = answerFor(a, lang, t, Date.now(), { noPermission: pc.check.noPermission, unclear: pc.check.unclear, reason: pc.check.match.confidence !== "high" ? pc.check.match.reason : undefined, extra: permitNote(pc.check, userProfile(ctl.st).boende, t) });
   const demoRules = pc.check.source === "demo";
   if (!a)
     return (

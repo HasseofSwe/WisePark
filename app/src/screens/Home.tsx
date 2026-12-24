@@ -129,7 +129,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
     big: problem === "gps" ? t("seek.gpsBig") : t("seek.netBig"),
     sub: problem === "gps" ? t("seek.gpsSub") : t("seek.netSub"),
     map: { tone: "no" as const, label: "?" },
-  } : chk ? answerFor(a, lang, t, Date.now(), { unclear: chk.unclear, reason: chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, prof.boende, t) }) : null;
+  } : chk ? answerFor(a, lang, t, Date.now(), { noPermission: chk.noPermission, unclear: chk.unclear, reason: chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, prof.boende, t) }) : null;
   const manualFix = ctl.manualPlace ? ctl.here?.fix : null;
   useEffect(() => {
     if (!manualFix) return;

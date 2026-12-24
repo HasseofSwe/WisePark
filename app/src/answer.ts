@@ -34,7 +34,9 @@ function feeText(t: TFn, price: number | null): string {
   return price && price > 0 ? t("ans.feeAmount", { price }) : t("ans.fee");
 }
 
-export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.now(), opts: { unclear?: boolean | { what?: string; general?: boolean }; reason?: string; extra?: string | null } = {}): Answer {
+export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.now(), opts: { unclear?: boolean | { what?: string; general?: boolean }; reason?: string; extra?: string | null; noPermission?: boolean } = {}): Answer {
+  if (!a && opts.noPermission)
+    return { tone: "no", label: t("ans.noPermLabel"), big: t("ans.noPermBig"), sub: t("ans.noPermSub"), map: { tone: "no", label: t("map.no") } };
   if (!a)
     return { tone: "warn", label: opts.reason ?? t("ans.unsure"), big: t("ans.unsureBig"), sub: t("ans.unsureSub"), map: { tone: "no", label: "?" } };
   const at = (min: number) => whenText(lang, t, now + min * 60_000, now);
