@@ -9,7 +9,8 @@ import "./polyfill";
 import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
-import { assess, weakFix, boendeApplies, reservedText, signUserFor, withBoende, type SignVehicle, type VehicleProfile, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, placeRulesFromService, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type PlaceRule, type Rule } from "../../packages/core/src/index.ts";
+import SOLNA_RDT from "./data/solna-rdt.json";
+import { pickRdtSegment, rdtRulesFor, rdtUnclearText, type RdtSegment, assess, weakFix, boendeApplies, reservedText, signUserFor, withBoende, type SignVehicle, type VehicleProfile, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, placeRulesFromService, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type PlaceRule, type Rule } from "../../packages/core/src/index.ts";
 import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -156,6 +157,22 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     };
   }
   if (!seg) {
+    // Outside Stockholm city: Solna's own rules from Transportstyrelsen (RDT), where we fully understand them.
+    const rdt = pickRdtSegment(SOLNA_RDT as RdtSegment[], lat, lng);
+    if (rdt && !weakFix(accuracy)) {
+      const rules = rdtRulesFor(rdt, stockholmDate(now));
+      const what = rdtUnclearText(rdt);
+      const street = rdt.segments[0].s || geo;
+      return {
+        match: { confidence: "high", match: { segmentId: street, zoneCode: rdt.segments[0].t, distanceM: rdt.distanceM } },
+        streetName: geo !== UNKNOWN && geo.toLowerCase().startsWith(street.toLowerCase()) ? geo : street || geo,
+        zoneCode: rdt.segments[0].t,
+        assessment: assess(rules, stockholmLocalTime(now), 7 * 24 * 60),
+        rules,
+        source: "ltf",
+        unclear: what ? { what } : false,
+      };
+    }
     if (pick.match.confidence === "low") return { match: pick.match, streetName: geo, zoneCode: null, assessment: null, source: "ltf" };
     // No "parkering tillåten" street here. If the city has service days (städning) for the street,
     // it is an ordinary street and the general rules apply: free, max 24 h in a row.
