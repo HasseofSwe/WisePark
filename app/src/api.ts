@@ -194,11 +194,8 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     const other = nothing ? outsideStockholm(place.city, place.subregion) : null;
     const nearest = (fc.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((x, y) => x.d - y.d)[0];
     const name = geo !== UNKNOWN ? geo : nearest && nearest.d < 60 ? String(nearest.f.properties.STREET_NAME ?? "") || geo : geo;
-    const reason = other
-      ? `Vi har inga regler för just den här platsen i ${other} än`
-      : nothing
-        ? "Vi har inga parkeringsregler för just den här platsen än"
-        : "Vi har bara särskilda platser här (t.ex. lastplats eller taxi)";
+    // No data: the app's own wording (sv/en) is used ("Vi saknar säker information ..."): empty reason.
+    const reason = other || nothing ? "" : "Vi har bara särskilda platser här (t.ex. lastplats eller taxi)";
     return { match: { confidence: "none", reason }, streetName: name, zoneCode: null, assessment: null, source: "ltf" };
   }
   let rules = ltfRules(seg, stockholmDate(now));
