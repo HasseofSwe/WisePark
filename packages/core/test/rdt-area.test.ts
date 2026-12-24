@@ -25,6 +25,16 @@ describe("pickRdtSegment", () => {
   });
 });
 
+describe("förbud (stopp/parkering förbjuden)", () => {
+  const BAN: RdtSegment = { s: "Annerovägen", t: null, f: 0, m: null, b: 1, x: [], l: line(59.36), k: "middle" };
+  it("är rött hela tiden", () => {
+    const p = pickRdtSegment([BAN], 59.36, 18.0008)!;
+    const a = assess(rdtRulesFor(p, { y: 2026, m: 12, d: 23 }), { weekday: 3, minute: 12 * 60 }, 7 * 24 * 60);
+    expect(a.allowedNow).toBe(false);
+    expect(rdtUnclearText(p)).toBeNull();
+  });
+});
+
 describe("rdtRules", () => {
   // 2026-12-23 is a Wednesday, ISO week 52 (even): forbidden 10:00-14:00.
   const wed = { y: 2026, m: 12, d: 23 };
@@ -62,7 +72,7 @@ describe("Solnas riktiga data", () => {
     for (const s of data) {
       expect(s.l.length).toBeGreaterThan(1);
       for (const [lat, lng] of s.l) { expect(lat).toBeGreaterThan(59.3); expect(lat).toBeLessThan(59.42); expect(lng).toBeGreaterThan(17.9); expect(lng).toBeLessThan(18.1); }
-      for (const [, from, to] of s.x) expect(from === 0 && to === 1440).toBe(false);
+      for (const [, from, to] of s.x) expect(from === 0 && to === 1440).toBe(false); // helt förbud är markerat med b, aldrig som tid
     }
   });
   it("hittar en gata vid en av segmentens egna punkter", () => {

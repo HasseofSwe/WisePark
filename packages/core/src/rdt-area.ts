@@ -19,6 +19,8 @@ export interface RdtSegment {
   f: 0 | 1;
   /** max parking time in minutes, if any */
   m: number | null;
+  /** stopping/parking is forbidden all the time (förbud) */
+  b?: 0 | 1;
   /** forbidden windows (street cleaning etc.) */
   x: RdtForbid[];
   /** polyline [lat, lng][] */
@@ -53,7 +55,7 @@ export interface RdtPick {
 }
 
 const sameRules = (a: RdtSegment, b: RdtSegment) =>
-  a.t === b.t && a.f === b.f && a.m === b.m && JSON.stringify(a.x) === JSON.stringify(b.x);
+  a.t === b.t && a.f === b.f && a.m === b.m && !!a.b === !!b.b && JSON.stringify(a.x) === JSON.stringify(b.x);
 
 /** Closest regulated street segment within maxM metres, or null. */
 export function pickRdtSegment(data: RdtSegment[], lat: number, lng: number, maxM = 18): RdtPick | null {
@@ -73,6 +75,7 @@ function inMonths(m: [number, number] | null, month: number): boolean {
 /** Rules for the next 7 days starting `today`: forbidden windows and the time limit. */
 export function rdtRules(seg: RdtSegment, today: CalDate): Rule[] {
   const rules: Rule[] = [];
+  if (seg.b) rules.push({ kind: "no_parking", note: "Stannande eller parkering förbjuden här", window: { days: [1, 2, 3, 4, 5, 6, 7], start: 0, end: 1440 } });
   for (let i = 0; i < 7; i++) {
     const d = addDays(today, i);
     const dw = weekdayOf(d) as Weekday;

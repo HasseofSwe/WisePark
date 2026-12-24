@@ -38,7 +38,7 @@ export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.n
   if (!a && opts.noPermission)
     return { tone: "no", label: t("ans.noPermLabel"), big: t("ans.noPermBig"), sub: t("ans.noPermSub"), map: { tone: "no", label: t("map.no") } };
   if (!a)
-    return { tone: "warn", label: opts.reason ?? t("ans.unsure"), big: t("ans.unsureBig"), sub: t("ans.unsureSub"), map: { tone: "no", label: "?" } };
+    return { tone: "warn", label: opts.reason || t("ans.unsure"), big: t("ans.unsureBig"), sub: t("ans.unsureSub"), map: { tone: "no", label: "?" } };
   const at = (min: number) => whenText(lang, t, now + min * 60_000, now);
   if (!a.allowedNow)
     return {
