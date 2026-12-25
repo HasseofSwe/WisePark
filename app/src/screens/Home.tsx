@@ -52,7 +52,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
   /** Search field focused or suggestions open: the keyboard and list cover the map, so the zoom buttons step aside. */
   const [searching, setSearching] = useState(false);
   /** The bottom panel can be folded down so the map is visible; only "Jag har parkerat" stays. */
-  const { height: winH } = useWindowDimensions();
+  const { height: winH, width: winW } = useWindowDimensions();
   const [foldedPref, setFolded] = useState<boolean | null>(null);
   /** The panel starts folded on every screen so as much map as possible shows; the answer stays as one line above the button. */
   const folded = foldedPref ?? true;
@@ -242,7 +242,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
       <View style={{ flex: 1 }} pointerEvents="none" />
       {!picking && !crowded && (
         <View style={s.fabs} pointerEvents="box-none">
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={winW >= 400 ? { flexDirection: "row", alignItems: "center", gap: 10 } : { gap: 10, alignItems: "flex-start" }}>
           <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
           {!act && (
             <Pressable onPress={() => ctl.go("nearby")} accessibilityRole="button" accessibilityLabel={t("near.btn")} style={({ pressed }) => [s.nearBtn, pressed && { opacity: 0.8 }]}>

@@ -152,18 +152,18 @@ export function Nearby({ ctl }: { ctl: Ctl }) {
           {items.map((it, n) => {
             const row = rowText(it, ctl, lang, t, now);
             return (
-              <Pressable key={it.id} onPress={() => setSel(n)} accessibilityRole="button" accessibilityLabel={`${n + 1}. ${it.name}. ${row.big}`} style={({ pressed }) => [{ flexDirection: "row", gap: 12, alignItems: "center", paddingVertical: 12, borderTopWidth: n ? 1 : 0, borderTopColor: C.soft }, pressed && { opacity: 0.7 }]}>
+              <Pressable key={it.id} onPress={() => setSel(n)} accessibilityRole="button" accessibilityLabel={`${n + 1}. ${it.name}. ${row.big}`} style={({ pressed }) => [{ flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 12, borderTopWidth: n ? 1 : 0, borderTopColor: C.soft }, pressed && { opacity: 0.7 }]}>
                 <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: COLOR[it.tone], alignItems: "center", justifyContent: "center" }}>
                   <Text style={{ fontWeight: "900", color: it.tone === "warn" ? C.ink : "#fff" }}>{n + 1}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[T.b, { fontSize: 16 }]} numberOfLines={1}>{it.kind === "garage" ? "🅿 " : ""}{it.name}</Text>
+                  <Text style={[T.b, { fontSize: 15 }]} numberOfLines={2}>{it.kind === "garage" ? "🅿 " : ""}{it.name}</Text>
                   <Text style={T.body} numberOfLines={2}>{row.big}</Text>
                   {!!row.fee && <Text style={T.small} numberOfLines={1}>{row.fee}</Text>}
                 </View>
                 <View style={{ alignItems: "flex-end" }}>
-                  <Text style={[T.b, { fontSize: 16 }]}>{it.distanceM} m</Text>
-                  <Text style={T.small}>{t("near.walk", { m: it.distanceM, min: walkMin(it.distanceM) }).split(" · ")[1]}</Text>
+                  <Text style={[T.b, { fontSize: 15 }]}>{it.distanceM} m</Text>
+                  <Text style={T.small}>{walkMin(it.distanceM)} min</Text>
                 </View>
               </Pressable>
             );
