@@ -160,11 +160,11 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
   }
   if (!seg) {
     // Outside Stockholm city: Solna's own rules from Transportstyrelsen (RDT), where we fully understand them.
-    const rdt = pickRdtSegment(SOLNA_RDT as RdtSegment[], lat, lng);
+    const rdt = pickRdtSegment(SOLNA_RDT as RdtSegment[], lat, lng, 18, geo !== UNKNOWN ? geo : null);
     if (rdt && !weakFix(accuracy)) {
-      const rules = rdtRulesFor(rdt, stockholmDate(now));
+      const rules = rdt.otherStreet ? [] : rdtRulesFor(rdt, stockholmDate(now));
       const what = rdtUnclearText(rdt);
-      const street = rdt.segments[0].s || geo;
+      const street = rdt.otherStreet ? geo : rdt.segments[0].s || geo;
       return {
         match: { confidence: "high", match: { segmentId: street, zoneCode: rdt.segments[0].t, distanceM: rdt.distanceM } },
         streetName: geo !== UNKNOWN && geo.toLowerCase().startsWith(street.toLowerCase()) ? geo : street || geo,
