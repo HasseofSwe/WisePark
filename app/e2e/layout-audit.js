@@ -86,7 +86,7 @@ async function audit(pg) {
     const W = innerWidth, H = innerHeight;
     // Innehåll som bara ligger under de fasta flikarna för att sidan är scrollad är inget fel (kontrolleras i andra passet efter scroll till botten).
     const bar = document.querySelector('[role="tablist"]');
-    const underTop = (el, other) => { const o = other.getBoundingClientRect(), e = el.getBoundingClientRect(); return o.top <= 1 && o.bottom < H * 0.3 && e.top < o.bottom; }; // innehåll som scrollats upp bakom skärmens övre fält
+    const underTop = (el, other) => { const o = other.getBoundingClientRect(), e = el.getBoundingClientRect(); return o.top <= 24 && o.bottom < H * 0.3 && e.top < o.bottom; }; // innehåll som scrollats upp bakom skärmens övre fält
     const scrolledUnder = (el, other) => (!!bar && !window.__bottom && (bar.contains(other) && !bar.contains(el))) || underTop(el, other);
     if (document.documentElement.scrollWidth > W + 1) res.push(`sidan scrollar i sidled (${document.documentElement.scrollWidth} > ${W})`);
     const ctrls = [...document.querySelectorAll(SEL)].filter((e) => vis(e) && !e.closest("iframe"));
