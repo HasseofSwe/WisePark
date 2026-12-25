@@ -17,6 +17,9 @@ const srv = http.createServer((req, res) => {
 }).listen(PORT);
 const GARAGE = [{ Namn: "Testgaraget", Adress: "Torkel Knutssonsgatan 1", AdressLatitud: 59.3183, AdressLongitud: 18.0575, AntalBesokPlatser: 40, Besokstaxa: "20 kr/tim", Zonkod: "1234", Typ: "Garage" }];
 let fails = 0;
+const SHOTS = process.env.SHOTS;
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const shot = async (p, name, full) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, name + ".png"), fullPage: !!full }); };
 const ok = (c, m) => { console.log((c ? "ok   " : "FEL  ") + m); if (!c) fails++; };
 
 async function session(browser, opts, fn) {
@@ -27,6 +30,7 @@ async function session(browser, opts, fn) {
     if (u.includes("ptillaten")) {
       if (opts.netDown) return r.abort();
       if (u.includes("radius=1030")) seen.wide++;
+      if (opts.reservedOnly) { const j = JSON.parse(fs.readFileSync(FX + "/ltf-ptillaten-sodermalm.json", "utf8")); j.features.forEach((f) => { f.properties.VF_PLATS_TYP = "Reserverad p-plats lastbil"; f.properties.VEHICLE = "fordon"; }); return r.fulfill({ body: JSON.stringify(j), contentType: "application/json" }); }
       return r.fulfill(opts.emptyCity ? { body: '{"type":"FeatureCollection","features":[]}', contentType: "application/json" } : { path: FX + "/ltf-ptillaten-sodermalm.json", contentType: "application/json" });
     }
     if (u.includes("servicedagar")) return opts.noService ? r.abort() : r.fulfill({ body: '{"type":"FeatureCollection","features":[]}', contentType: "application/json" });
@@ -54,8 +58,11 @@ async function session(browser, opts, fn) {
 (async () => {
   const b = await chromium.launch();
   await session(b, {}, async (p, seen) => {
+    await shot(p, "1-karta");
     await p.getByRole("button", { name: "Hitta närmaste parkering" }).click();
     await p.getByText("Platser där din bil får stå").waitFor({ timeout: 15000 });
+    await p.waitForTimeout(800);
+    await shot(p, "2-lista");
     await p.screenshot({ path: "/tmp/near-list.png", fullPage: true });
     const body = await p.innerText("body");
     ok(/Inom 500 m, närmast först/.test(body), "listan säger 500 m och närmast först");
@@ -67,6 +74,7 @@ async function session(browser, opts, fn) {
     await p.getByText("Testgaraget").first().click();
     await p.getByText("Besökstaxa: 20 kr/tim").first().waitFor({ timeout: 5000 });
     const gd = await p.innerText("body");
+    await shot(p, "4-garage");
     ok(/Zonkod: 1234/.test(gd) && /40 besöksplatser/.test(gd), "garagedetalj med zonkod och platser");
     ok(/Vi vet inte om det finns lediga platser/.test(gd), "garaget lovar inga lediga platser");
     await p.getByRole("button", { name: "Visa vägen" }).click();
@@ -84,11 +92,14 @@ async function session(browser, opts, fn) {
       await p.getByRole("button", { name: "Parkera här" }).or(p.getByText("Tillbaka till listan")).first().waitFor({ timeout: 5000 });
       const d = await p.innerText("body");
       ok(/Du får|Vi behöver|Osäker|inte stå|Städdata/i.test(d), `gatudetalj ${i + 1} har ett tydligt svar`);
+      await shot(p, "3-gata");
       await p.getByText("Tillbaka till listan").click();
       break;
     }
     await p.getByRole("button", { name: "Leta längre bort (1 km)" }).click();
     await p.getByText("Inom 1 km, närmast först").waitFor({ timeout: 15000 });
+    await p.waitForTimeout(800);
+    await shot(p, "5-1km");
     ok(seen.wide >= 1, "1 km-sökning gjordes");
     await p.getByRole("button", { name: "Tillbaka" }).first().click();
     await p.waitForTimeout(500);
@@ -105,12 +116,13 @@ async function session(browser, opts, fn) {
     await p.waitForTimeout(400);
     const d = await p.innerText("body");
     ok(/Städdata saknas just nu|städskyltar/i.test(d) || /Du får inte stå/.test(d), "utan städdata: aldrig ett rent grönt svar");
-    await p.screenshot({ path: "/tmp/near-nocleaning.png", fullPage: true });
+    await shot(p, "6-stad-saknas");
   });
 
   await session(b, { netDown: true }, async (p) => {
     await p.getByRole("button", { name: "Hitta närmaste parkering" }).click();
     await p.getByText("Kunde inte hämta reglerna just nu.").waitFor({ timeout: 25000 });
+    await shot(p, "7-natfel");
     ok(true, "nätfel visas med Försök igen");
     ok(await p.getByRole("button", { name: "Försök igen" }).isVisible(), "knappen Försök igen finns");
   });
@@ -120,7 +132,14 @@ async function session(browser, opts, fn) {
     await p.getByText("Vi har inga regler här än").waitFor({ timeout: 15000 });
     ok(true, "utanför täckning: Vi har inga regler här än");
     ok(await p.getByRole("button", { name: "Fota skylt" }).first().isVisible(), "utanför täckning: Fota skylt");
-    await p.screenshot({ path: "/tmp/near-outside.png", fullPage: true });
+    await shot(p, "8-utanfor");
+  });
+
+  await session(b, { reservedOnly: true, noGarage: true }, async (p) => {
+    await p.getByRole("button", { name: "Hitta närmaste parkering" }).click();
+    await p.getByText("Inget hittat inom 500 m").waitFor({ timeout: 15000 });
+    ok(await p.getByRole("button", { name: "Leta längre bort (1 km)" }).isVisible(), "inget hittat: erbjuder 1 km");
+    await shot(p, "9-inget");
   });
 
   await b.close();
