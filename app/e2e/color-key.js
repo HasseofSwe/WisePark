@@ -13,7 +13,7 @@ const srv = http.createServer((req, res) => { let f = path.join(WEB, decodeURICo
 (async () => {
   const b = await chromium.launch();
   const problems = [];
-  for (const theme of ["light", "dark"]) for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }]) {
+  for (const theme of ["light", "dark"]) for (const size of [{ width: 390, height: 844 }, { width: 360, height: 640 }, { width: 320, height: 568 }]) {
     const label = `${theme} ${size.width}x${size.height}`;
     const ctx = await b.newContext({ viewport: size, geolocation: { latitude: 59.31779, longitude: 18.05723, accuracy: 8 }, permissions: ["geolocation"], locale: "sv-SE", timezoneId: "Europe/Stockholm" });
     await ctx.route(/^https?:\/\/(?!localhost)/, (r) => {
@@ -37,12 +37,12 @@ const srv = http.createServer((req, res) => { let f = path.join(WEB, decodeURICo
         if (!el) return { missing: true };
         const bb = el.getBoundingClientRect();
         const pts = [[bb.left + 4, bb.top + 4], [bb.right - 4, bb.top + 4], [bb.left + 4, bb.bottom - 4], [bb.right - 4, bb.bottom - 4], [bb.left + bb.width / 2, bb.top + bb.height / 2]];
-        const covered = pts.filter(([x, y]) => { const t = document.elementFromPoint(x, y); return !t || !el.contains(t); }).length;
-        return { covered, inView: bb.left >= 0 && bb.top >= 0 && bb.right <= innerWidth && bb.bottom <= innerHeight, clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1, h: Math.round(bb.height) };
+        const covered = pts.filter(([x, y]) => { const t = document.elementFromPoint(x, y); return !t || !el.contains(t); }).length; window.__cov = pts.map(([x,y])=>{const t=document.elementFromPoint(x,y);return t && !el.contains(t) ? (t.textContent||t.className).slice(0,40)+" @"+Math.round(x)+","+Math.round(y) : null}).filter(Boolean);
+        return { covered, cov: window.__cov, inView: bb.left >= 0 && bb.top >= 0 && bb.right <= innerWidth && bb.bottom <= innerHeight, clipped: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1, h: Math.round(bb.height) };
       }, want);
       if (r.missing) problems.push(`${label} ${name}: förklaringen visades inte`);
       else {
-        if (r.covered) problems.push(`${label} ${name}: förklaringen täcks av något annat på ${r.covered} av 5 punkter`);
+        if (r.covered) problems.push(`${label} ${name}: förklaringen täcks av något annat på ${r.covered} av 5 punkter: ${r.cov}`);
         if (!r.inView) problems.push(`${label} ${name}: förklaringen ligger delvis utanför skärmen`);
         if (r.clipped) problems.push(`${label} ${name}: texten klipps`);
       }
