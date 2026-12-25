@@ -24,6 +24,8 @@ jobs:
         working-directory: app
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
         working-directory: app
+      - run: node e2e/color-key.js /tmp/webout
+        working-directory: app
       - run: node e2e/gps-vs-manual.js /tmp/webout
         working-directory: app
       - run: node e2e/map-overlap.js /tmp/webout

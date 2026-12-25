@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useT } from "../i18n";
 
@@ -273,17 +273,17 @@ export function AnswerBox({ tone, label, big, sub, style }: { tone: "ok" | "warn
 }
 
 /** Three small dots in the corner (green check, yellow question mark, red cross): tap one to read what that colour means. */
-export function ColorKey({ style, onOpen }: { style?: StyleProp<ViewStyle>; onOpen?: (open: boolean) => void }) {
+export function ColorKey({ style }: { style?: StyleProp<ViewStyle> }) {
   const { t } = useT();
-  const [open, setOpen0] = useState<"ok" | "warn" | "no" | null>(null);
-  const setOpen = (v: "ok" | "warn" | "no" | null) => { setOpen0(v); onOpen?.(v !== null); };
+  const [open, setOpen] = useState<"ok" | "warn" | "no" | null>(null);
+  const winW = useWindowDimensions().width;
   const dots = [
     { k: "ok" as const, bg: C.green, fg: "#ffffff", d: "M4 12.5l5 5L20 6.5", name: "Grön" },
     { k: "warn" as const, bg: C.yellow, fg: C.ink, d: "M9 9a3 3 0 1 1 4.2 2.7c-.9.5-1.2 1.2-1.2 2.3M12 18h.01", name: "Gul" },
     { k: "no" as const, bg: C.red, fg: "#ffffff", d: "M5 5l14 14M19 5L5 19", name: "Röd" },
   ];
   return (
-    <View style={[{ position: "relative", zIndex: 30 }, style]}>
+    <View style={[{ position: "relative", zIndex: 30, elevation: 30 }, style]}>
       <View style={{ flexDirection: "row" }}>
         {dots.map((x) => (
           <Pressable key={x.k} onPress={() => setOpen(open === x.k ? null : x.k)} accessibilityRole="button" accessibilityLabel={`${x.name}: ${t(`key.${x.k}`)}`} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
@@ -294,7 +294,7 @@ export function ColorKey({ style, onOpen }: { style?: StyleProp<ViewStyle>; onOp
         ))}
       </View>
       {open && (
-        <Pressable onPress={() => setOpen(null)} style={{ position: "absolute", top: 46, right: 0, zIndex: 40, width: 240, backgroundColor: "#0b1726", borderRadius: 12, padding: 10 }}>
+        <Pressable onPress={() => setOpen(null)} style={{ position: "absolute", bottom: 46, right: 60, zIndex: 40, elevation: 24, width: Math.min(232, winW - 150), backgroundColor: isDark() ? "#27406a" : "#0b1726", borderRadius: 12, padding: 12 }} testID="color-key-text">
           <Text style={{ color: "#fff", fontSize: 13, lineHeight: 18 }}>{t(`key.${open}`)}</Text>
         </Pressable>
       )}

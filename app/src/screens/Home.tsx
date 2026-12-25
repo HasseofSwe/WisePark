@@ -48,8 +48,6 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const [picking, setPicking] = useState(false);
   /** Height of the bottom panel: the map and its centre pin live only in the part above it. */
   const [sheetH, setSheetH] = useState(0);
-  /** The colour-key popup covers the map corner, so the "nearest parking" button steps aside while it is open. */
-  const [keyOpen, setKeyOpen] = useState(false);
   const zoomRef = useRef<MapZoom>(null);
   /** Search field focused or suggestions open: the keyboard and list cover the map, so the zoom buttons step aside. */
   const [searching, setSearching] = useState(false);
@@ -246,7 +244,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <View style={s.fabs} pointerEvents="box-none">
           <View style={winW >= 400 ? { flexDirection: "row", alignItems: "center", gap: 10 } : { gap: 10, alignItems: "flex-start" }}>
           <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
-          {!act && !keyOpen && (
+          {!act && (
             <Pressable onPress={() => ctl.go("nearby")} accessibilityRole="button" accessibilityLabel={t("near.btn")} style={({ pressed }) => [s.nearBtn, pressed && { opacity: 0.8 }]}>
               <Icon name="pin" color={C.ink} size={20} />
               <Text style={{ fontSize: 15, fontWeight: "800", color: C.ink }}>{t("near.btn")}</Text>
@@ -268,13 +266,13 @@ export function Home({ ctl }: { ctl: Ctl }) {
       )}
 
       <View style={s.sheet} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
-        <View {...pan.panHandlers} style={{ flexDirection: "row", alignItems: "flex-start" }}>
+        <View {...pan.panHandlers} style={{ flexDirection: "row", alignItems: "flex-start", zIndex: 20, elevation: 20 }}>
           <Pressable onPress={() => { unfoldedOnce = true; setFolded(!folded); }} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} style={winH >= 500 ? { flex: 1, paddingTop: 8, paddingBottom: 10, alignItems: "center", minHeight: 48 } : { flex: 1, paddingVertical: 4 }} hitSlop={winH >= 500 ? 0 : 12}>
             {winH >= 500 && <Animated.View style={{ transform: [{ translateY: bounce }] }}><Icon name={folded ? "chevronUp" : "chevronDown"} color={C.blue} size={22} /></Animated.View>}
             <View style={s.grab} />
             {folded && winH >= 500 && <Text style={{ fontSize: 13, fontWeight: "800", color: C.blue }}>{t("home.pullHint")}</Text>}
           </Pressable>
-          {!act && !picking && ctl.here && winH >= 500 && <ColorKey onOpen={setKeyOpen} />}
+          {!act && !picking && ctl.here && winH >= 500 && <ColorKey />}
         </View>
         {folded ? (
           picking
