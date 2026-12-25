@@ -282,17 +282,18 @@ export function ColorKey({ style }: { style?: StyleProp<ViewStyle> }) {
     { k: "no" as const, bg: C.red, fg: "#ffffff", d: "M5 5l14 14M19 5L5 19", name: "Röd" },
   ];
   return (
-    <View style={[{ position: "absolute", top: 8, right: 14, zIndex: 30, alignItems: "flex-end" }, style]}>
-      <View style={{ flexDirection: "row", gap: 6 }}>
+    <View style={[{ position: "relative", zIndex: 30 }, style]}>
+      <View style={{ flexDirection: "row" }}>
         {dots.map((x) => (
-          <Pressable key={x.k} onPress={() => setOpen(open === x.k ? null : x.k)} accessibilityRole="button" accessibilityLabel={`${x.name}: ${t(`key.${x.k}`)}`} hitSlop={6}
-            style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: x.bg, alignItems: "center", justifyContent: "center", borderWidth: open === x.k ? 2 : 0, borderColor: "#0a4ea2" }}>
-            <Svg width={14} height={14} viewBox="0 0 24 24"><Path d={x.d} stroke={x.fg} strokeWidth={3.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
+          <Pressable key={x.k} onPress={() => setOpen(open === x.k ? null : x.k)} accessibilityRole="button" accessibilityLabel={`${x.name}: ${t(`key.${x.k}`)}`} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: x.bg, alignItems: "center", justifyContent: "center", borderWidth: open === x.k ? 2 : 0, borderColor: "#0a4ea2" }}>
+              <Svg width={14} height={14} viewBox="0 0 24 24"><Path d={x.d} stroke={x.fg} strokeWidth={3.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            </View>
           </Pressable>
         ))}
       </View>
       {open && (
-        <Pressable onPress={() => setOpen(null)} style={{ marginTop: 6, width: 240, backgroundColor: "#0b1726", borderRadius: 12, padding: 10 }}>
+        <Pressable onPress={() => setOpen(null)} style={{ position: "absolute", top: 46, right: 0, zIndex: 40, width: 240, backgroundColor: "#0b1726", borderRadius: 12, padding: 10 }}>
           <Text style={{ color: "#fff", fontSize: 13, lineHeight: 18 }}>{t(`key.${open}`)}</Text>
         </Pressable>
       )}

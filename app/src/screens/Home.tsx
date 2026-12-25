@@ -258,13 +258,13 @@ export function Home({ ctl }: { ctl: Ctl }) {
       )}
 
       <View style={s.sheet} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
-        {!act && !picking && ctl.here && <ColorKey />}
-        <View {...pan.panHandlers}>
-          <Pressable onPress={() => { unfoldedOnce = true; setFolded(!folded); }} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} style={winH >= 500 ? { paddingTop: 8, paddingBottom: 10, alignItems: "center", minHeight: 48 } : { paddingVertical: 4 }} hitSlop={winH >= 500 ? 0 : 12}>
+        <View {...pan.panHandlers} style={{ flexDirection: "row", alignItems: "flex-start" }}>
+          <Pressable onPress={() => { unfoldedOnce = true; setFolded(!folded); }} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} style={winH >= 500 ? { flex: 1, paddingTop: 8, paddingBottom: 10, alignItems: "center", minHeight: 48 } : { flex: 1, paddingVertical: 4 }} hitSlop={winH >= 500 ? 0 : 12}>
             {winH >= 500 && <Animated.View style={{ transform: [{ translateY: bounce }] }}><Icon name={folded ? "chevronUp" : "chevronDown"} color={C.blue} size={22} /></Animated.View>}
             <View style={s.grab} />
             {folded && winH >= 500 && <Text style={{ fontSize: 13, fontWeight: "800", color: C.blue }}>{t("home.pullHint")}</Text>}
           </Pressable>
+          {!act && !picking && ctl.here && winH >= 500 && <ColorKey />}
         </View>
         {folded ? (
           picking
