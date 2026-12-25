@@ -123,7 +123,7 @@ async function audit(pg) {
       const cx = Math.min(Math.max(r.left + r.width / 2, 1), W - 1), cy = Math.min(Math.max(r.top + r.height / 2, 1), H - 1);
       if (r.top > H || r.bottom < 0) continue;
       const t = document.elementFromPoint(cx, cy);
-      if (t && !scrolledUnder(el, t) && !el.contains(t) && !t.contains(el) && !(t.closest && t.closest("iframe") === null && false)) res.push(`skyms: "${nm(el)}" av "${nm(t)}"`);
+      if (t && !scrolledUnder(el, t) && !el.contains(t) && !t.contains(el) && !(t.closest && t.closest("iframe") === null && false)) { const q = (e) => { const b = e.getBoundingClientRect(); return `${Math.round(b.left)},${Math.round(b.top)},${Math.round(b.right)},${Math.round(b.bottom)}`; }; res.push(`skyms: "${nm(el)}" [${q(el)}] av "${nm(t)}" [${q(t)}]`); }
     }
     for (let i = 0; i < ctrls.length; i++) for (let j = i + 1; j < ctrls.length; j++) {
       const a = ctrls[i], b = ctrls[j];
