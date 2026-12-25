@@ -273,9 +273,10 @@ export function AnswerBox({ tone, label, big, sub, style }: { tone: "ok" | "warn
 }
 
 /** Three small dots in the corner (green check, yellow question mark, red cross): tap one to read what that colour means. */
-export function ColorKey({ style }: { style?: StyleProp<ViewStyle> }) {
+export function ColorKey({ style, onOpen }: { style?: StyleProp<ViewStyle>; onOpen?: (open: boolean) => void }) {
   const { t } = useT();
-  const [open, setOpen] = useState<"ok" | "warn" | "no" | null>(null);
+  const [open, setOpen0] = useState<"ok" | "warn" | "no" | null>(null);
+  const setOpen = (v: "ok" | "warn" | "no" | null) => { setOpen0(v); onOpen?.(v !== null); };
   const dots = [
     { k: "ok" as const, bg: C.green, fg: "#ffffff", d: "M4 12.5l5 5L20 6.5", name: "Grön" },
     { k: "warn" as const, bg: C.yellow, fg: C.ink, d: "M9 9a3 3 0 1 1 4.2 2.7c-.9.5-1.2 1.2-1.2 2.3M12 18h.01", name: "Gul" },
