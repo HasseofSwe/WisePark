@@ -46,8 +46,7 @@ const srv = http.createServer((req, res) => {
   const left = await pg.getByText("kvar", { exact: false }).count(); console.log(left ? "nedräkning syns" : "FEL: ingen nedräkning");
   await step("10-forlang", () => tap("Förläng parkering"));
   await step("10b-plus30", () => tap("+ 30 min"));
-  await step("10c-avsluta-fraga", () => tap("Avsluta parkering"));
-  await step("10d-avslutad", () => tap("Ja, avsluta"));
+  await step("10d-avslutad", () => tap("Jag har stängt av"));
   await step("10e-ingen-parkering", () => tap("Min parkering"));
   await step("11-kontrollera", () => pg.getByRole("tab", { name: "Kontrollera" }).click());
   await step("11b-mina-platser", () => pg.getByRole("tab", { name: "Mina platser" }).click());

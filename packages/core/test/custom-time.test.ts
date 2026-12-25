@@ -36,3 +36,14 @@ describe("custom time", () => {
     expect(cleaningReminderTimes(deadline, now, { beforeMin: 0 }).map((x) => x.kind)).toEqual(["evening"]);
   });
 });
+
+import { minutesUntilDate } from "../src/custom-time.ts";
+import { describe as d2, expect as e2, it as i2 } from "vitest";
+d2("minutesUntilDate", () => {
+  i2("rounds up and rejects the past", () => {
+    e2(minutesUntilDate(1_000_000 + 90_000, 1_000_000)).toBe(2);
+    e2(minutesUntilDate(1_000_000 + 3_600_000, 1_000_000)).toBe(60);
+    e2(minutesUntilDate(1_000_000, 1_000_000)).toBeNull();
+    e2(minutesUntilDate(900_000, 1_000_000)).toBeNull();
+  });
+});

@@ -153,6 +153,12 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // Confirmations ("Parkering avslutad") disappear by themselves; errors stay until tapped.
+  useEffect(() => {
+    if (!message) return;
+    const id = setTimeout(() => setMessage(null), 4000);
+    return () => clearTimeout(id);
+  }, [message]);
   const [here, setHere] = useState<Ctl["here"]>(null);
   const [hereStatus, setHereStatus] = useState<Ctl["hereStatus"]>("idle");
   const [seek, setSeek] = useState<Ctl["seek"]>(null);
@@ -543,7 +549,8 @@ export default function App() {
       const r = await stopParking(a.sessionId, a.partnerSessionId);
       await cancelReminders(a.departureNoticeId ? [...a.reminderIds, a.departureNoticeId] : a.reminderIds, a.sessionId);
       setSt((cur) => ({ ...cur, active: null }));
-      setMessage(r.totalSek !== undefined ? t("active.endedCost", { cost: r.totalSek.toFixed(2) }) : t("active.ended"));
+      // Ingen "Parkeringen avslutad"-remsa: det som hände syns i Historik, inte som kvarglömd rad på skärmen.
+      void r;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -612,6 +619,10 @@ export default function App() {
       } else if (r.notification.request.content.data?.kind === "ongoing") {
         setOverlay(null);
         setTab(latest.current.st.active ? "active" : "home");
+      } else if (latest.current.st.active) {
+        // Any other reminder ("Glöm inte stänga av parkeringen", "Snart slut") opens the parking page with its big button.
+        setOverlay(null);
+        setTab("active");
       }
     });
     return () => resp.remove();

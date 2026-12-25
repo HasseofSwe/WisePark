@@ -84,7 +84,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
   const shown = shot ? photos[0] : null;
   if (shot && shown) {
     const chk = shot.check;
-    const city = answerFor(chk?.assessment ?? null, lang, t, Date.now(), { unclear: chk?.unclear, reason: chk && chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, userProfile(ctl.st).boende, t) });
+    const city = answerFor(chk?.assessment ?? null, lang, t, Date.now(), { noPermission: chk?.noPermission, unclear: chk?.unclear, reason: chk && chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, userProfile(ctl.st).boende, t) });
     const street = shown.street ?? chk?.streetName ?? t("sign.title");
     const ai = shot.ai;
     const reading: SignReading | null = ai?.ok ? ai.data.reading : null;

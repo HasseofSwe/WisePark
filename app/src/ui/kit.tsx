@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useT } from "../i18n";
@@ -260,14 +260,43 @@ export function AnswerBox({ tone, label, big, sub, style }: { tone: "ok" | "warn
   const mark = { ok: "M4 12.5l5 5L20 6.5", warn: "M9 9a3 3 0 1 1 4.2 2.7c-.9.5-1.2 1.2-1.2 2.3M12 18h.01", no: "M5 5l14 14M19 5L5 19", info: "M12 8h.01M11 12h1v5h1" }[tone];
   return (
     <View style={[s.ans, { backgroundColor: bg }, style]}>
-      <View style={s.ansMark} pointerEvents="none">
-        <Svg width={110} height={110} viewBox="0 0 24 24">
-          <Path d={mark} stroke={fg} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" opacity={0.16} />
+      <View style={[s.ansBadge, tone === "warn" && { backgroundColor: "#0b1726" }]} pointerEvents="none">
+        <Svg width={26} height={26} viewBox="0 0 24 24">
+          <Path d={mark} stroke={tone === "warn" ? "#ffd21f" : bg} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       </View>
       <Text style={{ fontSize: 14, fontWeight: "800", color: fg, letterSpacing: 0, opacity: 0.92 }}>{label}</Text>
       <Text style={[s.ansBig, { color: fg }]} adjustsFontSizeToFit numberOfLines={2}>{big}</Text>
       {sub ? <Text style={{ fontSize: 13, color: fg, lineHeight: 17, opacity: 0.95 }}>{sub}</Text> : null}
+    </View>
+  );
+}
+
+/** Three small dots in the corner (green check, yellow question mark, red cross): tap one to read what that colour means. */
+export function ColorKey({ style }: { style?: StyleProp<ViewStyle> }) {
+  const { t } = useT();
+  const [open, setOpen] = useState<"ok" | "warn" | "no" | null>(null);
+  const dots = [
+    { k: "ok" as const, bg: C.green, fg: "#ffffff", d: "M4 12.5l5 5L20 6.5", name: "Grön" },
+    { k: "warn" as const, bg: C.yellow, fg: C.ink, d: "M9 9a3 3 0 1 1 4.2 2.7c-.9.5-1.2 1.2-1.2 2.3M12 18h.01", name: "Gul" },
+    { k: "no" as const, bg: C.red, fg: "#ffffff", d: "M5 5l14 14M19 5L5 19", name: "Röd" },
+  ];
+  return (
+    <View style={[{ position: "relative", zIndex: 30 }, style]}>
+      <View style={{ flexDirection: "row" }}>
+        {dots.map((x) => (
+          <Pressable key={x.k} onPress={() => setOpen(open === x.k ? null : x.k)} accessibilityRole="button" accessibilityLabel={`${x.name}: ${t(`key.${x.k}`)}`} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: x.bg, alignItems: "center", justifyContent: "center", borderWidth: open === x.k ? 2 : 0, borderColor: "#0a4ea2" }}>
+              <Svg width={14} height={14} viewBox="0 0 24 24"><Path d={x.d} stroke={x.fg} strokeWidth={3.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      {open && (
+        <Pressable onPress={() => setOpen(null)} style={{ position: "absolute", top: 46, right: 0, zIndex: 40, width: 240, backgroundColor: "#0b1726", borderRadius: 12, padding: 10 }}>
+          <Text style={{ color: "#fff", fontSize: 13, lineHeight: 18 }}>{t(`key.${open}`)}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -348,7 +377,8 @@ const s = themed(() => StyleSheet.create({
   seg: { flex: 1, borderWidth: 2, borderColor: C.border, borderRadius: 14, paddingVertical: 10, alignItems: "center", backgroundColor: C.field },
   segOn: { borderColor: C.blue, backgroundColor: C.selected },
   round: { width: 50, height: 50, borderRadius: 16, backgroundColor: C.card, alignItems: "center", justifyContent: "center", shadowColor: C.ink, shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
-  ans: { borderRadius: 20, paddingVertical: 11, paddingHorizontal: 16, overflow: "hidden" },
+  ans: { borderRadius: 20, paddingVertical: 11, paddingLeft: 70, paddingRight: 16, minHeight: 64, overflow: "hidden", justifyContent: "center" },
+  ansBadge: { position: "absolute", left: 14, top: "50%", marginTop: -20, width: 40, height: 40, borderRadius: 20, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
   ansMark: { position: "absolute", right: -8, top: -8 },
   ansBig: { fontSize: 28, fontWeight: "900", letterSpacing: -0.8, marginVertical: 1 },
   lnk: { minHeight: 40, paddingTop: 8, paddingBottom: 2, justifyContent: "center" },

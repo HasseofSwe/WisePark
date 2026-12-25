@@ -53,6 +53,8 @@ export interface CheckResult {
   /** No answer yet, and not because the city lacks rules: "network" = the city's data could
    *  not be fetched (try again), "gps" = the position is too rough to tell the street. */
   problem?: "network" | "gps";
+  /** An ordinary named street in a town we have data for, but no rule or sign allows parking here: shown red ("Stå inte här än"), not yellow. */
+  noPermission?: boolean;
 }
 
 /** The car the user drives now: vehicle type and permits. Set by the app when it changes. */
@@ -196,7 +198,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     const name = geo !== UNKNOWN ? geo : nearest && nearest.d < 60 ? String(nearest.f.properties.STREET_NAME ?? "") || geo : geo;
     // No data: the app's own wording (sv/en, "Osäker plats") is used: empty reason.
     const reason = other || nothing ? "" : "Vi har bara särskilda platser här (t.ex. lastplats eller taxi)";
-    return { match: { confidence: "none", reason }, streetName: name, zoneCode: null, assessment: null, source: "ltf" };
+    return { match: { confidence: "none", reason }, streetName: name, zoneCode: null, assessment: null, source: "ltf", noPermission: !other && geo !== UNKNOWN };
   }
   let rules = ltfRules(seg, stockholmDate(now));
   const boende = boendeApplies(seg.features, seg.rateText, profile);

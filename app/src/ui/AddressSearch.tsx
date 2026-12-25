@@ -14,12 +14,14 @@ import { PLACEHOLDER, s as inputStyle } from "../screens/styles";
  * typing a number that matches one address picks it by itself and shows "✓ Gatan 20".
  * "Sök" still works: first suggestion, else the phone's geocoder.
  */
-export function AddressSearch({ near, onFound, onActive, style }: {
+export function AddressSearch({ near, onFound, onActive, style, fill }: {
   /** True while the field has focus or suggestions are showing (the keyboard/list covers the map). */
   onActive?: (active: boolean) => void;
   near?: { lat: number; lng: number } | null;
   onFound: (lat: number, lng: number, picked?: AddressSuggestion) => void;
   style?: ViewStyle;
+  /** The address of the place picked some other way (pin on the map): written into the field, replacing the typed text. null = leave the field alone. */
+  fill?: string | null;
 }) {
   const { t } = useT();
   const [query, setQuery] = useState("");
@@ -30,11 +32,21 @@ export function AddressSearch({ near, onFound, onActive, style }: {
   const [chosen, setChosen] = useState<AddressSuggestion | null>(null);
   const picked = useRef<string | null>(null);
   const seq = useRef(0);
+  const foundAt = useRef(0);
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
   const open = focused || list.length > 0 || busy;
   useEffect(() => { onActive?.(open); }, [open]);
   useEffect(() => () => onActive?.(false), []);
+
+  useEffect(() => {
+    // Right after the user picked an address here, the reverse geocoder may name the neighbour house: keep what they picked.
+    if (!fill || fill === picked.current || Date.now() - foundAt.current < 4000) return;
+    picked.current = fill;
+    setQuery(fill);
+    setList([]);
+    setChosen(null);
+  }, [fill]);
 
   useEffect(() => {
     setNotFound(false);
@@ -53,6 +65,7 @@ export function AddressSearch({ near, onFound, onActive, style }: {
         picked.current = query;
         setList([]);
         setChosen(exact);
+        foundAt.current = Date.now();
         onFound(exact.lat, exact.lng, exact);
         return;
       }
@@ -69,6 +82,7 @@ export function AddressSearch({ near, onFound, onActive, style }: {
     setQuery(text);
     setList([]);
     setChosen(a);
+    foundAt.current = Date.now();
     onFound(a.lat, a.lng, a);
     if (bare) setTimeout(() => input.current?.focus(), 50);
   };
@@ -81,6 +95,7 @@ export function AddressSearch({ near, onFound, onActive, style }: {
       const [r] = await Location.geocodeAsync(/stockholm/i.test(query) ? query : `${query}, Stockholm`);
       if (!r) return setNotFound(true);
       setChosen({ title: query.trim(), sub: "", lat: r.latitude, lng: r.longitude });
+      foundAt.current = Date.now();
       onFound(r.latitude, r.longitude);
     } catch {
       setNotFound(true);
