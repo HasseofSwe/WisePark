@@ -53,6 +53,7 @@ export function Nearby({ ctl }: { ctl: Ctl }) {
   useEffect(() => { search(radius); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const wider = () => { setRadius(NEARBY_WIDE_RADIUS_M); search(NEARBY_WIDE_RADIUS_M); };
 
+  const [showMap, setShowMap] = useState(false);
   const prof = userProfile(ctl.st);
   const car = currentCar(ctl.st);
   const carText = `${vehicleSummary(prof, t)}${car ? ` · ${car.plate}` : ""}`;
@@ -141,34 +142,33 @@ export function Nearby({ ctl }: { ctl: Ctl }) {
       </Screen>
     );
 
+  const shown = items.slice(0, 5);
+  const ord = (n: number) => (n === 0 ? "Närmaste" : n === 1 ? "Nästa" : `${n + 1}:a`);
+  const glyph = { ok: "✓", warn: "?", no: "✕" } as const;
   return (
     <Screen top={top}>
-      {map}
+      {showMap && map}
       <Card>
-        <Text style={T.h3}>{t("near.found")}</Text>
-        <Text style={T.mut}>{t("near.foundSub", { r: radiusText(radius) })}</Text>
-        <Text style={[T.small, { marginTop: 2 }]}>{t("near.car", { car: carText })}</Text>
+        <Text style={T.mut}>Inom {radiusText(radius)} · {carText}</Text>
         <View style={{ marginTop: 6 }}>
-          {items.map((it, n) => {
+          {shown.map((it, n) => {
             const row = rowText(it, ctl, lang, t, now);
             return (
-              <Pressable key={it.id} onPress={() => setSel(n)} accessibilityRole="button" accessibilityLabel={`${n + 1}. ${it.name}. ${row.big}`} style={({ pressed }) => [{ flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 12, borderTopWidth: n ? 1 : 0, borderTopColor: C.soft }, pressed && { opacity: 0.7 }]}>
-                <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: COLOR[it.tone], alignItems: "center", justifyContent: "center" }}>
-                  <Text style={{ fontWeight: "900", color: it.tone === "warn" ? C.ink : "#fff" }}>{n + 1}</Text>
+              <Pressable key={it.id} onPress={() => setSel(n)} accessibilityRole="button" accessibilityLabel={`${n + 1}. ${it.name}. ${row.big}`} style={({ pressed }) => [{ flexDirection: "row", gap: 12, alignItems: "flex-start", paddingVertical: 14, borderTopWidth: n ? 1 : 0, borderTopColor: C.soft }, pressed && { opacity: 0.7 }]}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: COLOR[it.tone], alignItems: "center", justifyContent: "center" }}>
+                  <Text style={{ fontWeight: "900", fontSize: 18, color: it.tone === "warn" ? C.ink : "#fff" }}>{glyph[it.tone]}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[T.b, { fontSize: 15 }]} numberOfLines={2}>{it.kind === "garage" ? "🅿 " : ""}{it.name}</Text>
-                  <Text style={T.body} numberOfLines={2}>{row.big}</Text>
-                  {!!row.fee && <Text style={T.small} numberOfLines={1}>{row.fee}</Text>}
-                </View>
-                <View style={{ alignItems: "flex-end" }}>
-                  <Text style={[T.b, { fontSize: 15 }]}>{it.distanceM} m</Text>
-                  <Text style={T.small}>{walkMin(it.distanceM)} min</Text>
+                  <Text style={[T.small, { fontWeight: "800" }]}>{n + 1}. {ord(n)} · {it.distanceM} m · {it.kind === "garage" ? "Garage" : "Gatuparkering"}</Text>
+                  <Text style={[T.b, { fontSize: 16 }]} numberOfLines={2}>{it.name}</Text>
+                  <Text style={T.body} numberOfLines={3}>{row.big}</Text>
+                  {!!row.fee && <Text style={T.small} numberOfLines={2}>{row.fee}</Text>}
                 </View>
               </Pressable>
             );
           })}
         </View>
+        <LinkBtn label={showMap ? "Dölj kartan" : "Visa på karta"} onPress={() => setShowMap(!showMap)} />
         {radius < NEARBY_WIDE_RADIUS_M && <LinkBtn label={t("near.wider")} onPress={wider} />}
         {footer}
       </Card>

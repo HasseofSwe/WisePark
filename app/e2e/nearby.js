@@ -60,12 +60,12 @@ async function session(browser, opts, fn) {
   await session(b, {}, async (p, seen) => {
     await shot(p, "1-karta");
     await p.getByRole("button", { name: "Hitta närmaste parkering" }).click();
-    await p.getByText("Platser där din bil får stå").waitFor({ timeout: 15000 });
+    await p.getByText(/1\. Närmaste/).waitFor({ timeout: 15000 });
     await p.waitForTimeout(800);
     await shot(p, "2-lista");
     await p.screenshot({ path: "/tmp/near-list.png", fullPage: true });
     const body = await p.innerText("body");
-    ok(/Inom 500 m, närmast först/.test(body), "listan säger 500 m och närmast först");
+    ok(/Inom 500 m/.test(body), "listan säger 500 m och närmast först");
     ok(/min till fots|min$/m.test(body) || /\d+ m/.test(body), "avstånd visas");
     ok(/Kolla alltid skylten/.test(body), "ärlig not om regler, inte lediga platser");
     ok(/Städdata saknas|städskyltar/i.test(body) === false, "städdata fanns: ingen städvarning");
@@ -80,7 +80,7 @@ async function session(browser, opts, fn) {
     await p.getByRole("button", { name: "Visa vägen" }).click();
     ok((await p.evaluate(() => window.__opened.length)) >= 1, "Visa vägen öppnar kartappen");
     await p.getByText("Tillbaka till listan").click();
-    await p.getByText("Platser där din bil får stå").waitFor({ timeout: 5000 });
+    await p.getByText(/1\. Närmaste/).waitFor({ timeout: 5000 });
     // en gatuplats
     const rows = p.getByRole("button", { name: /^\d+\. / });
     const n = await rows.count();
@@ -97,7 +97,7 @@ async function session(browser, opts, fn) {
       break;
     }
     await p.getByRole("button", { name: "Leta längre bort (1 km)" }).click();
-    await p.getByText("Inom 1 km, närmast först").waitFor({ timeout: 15000 });
+    await p.getByText(/Inom 1 km/).first().waitFor({ timeout: 15000 });
     await p.waitForTimeout(800);
     await shot(p, "5-1km");
     ok(seen.wide >= 1, "1 km-sökning gjordes");
@@ -108,7 +108,7 @@ async function session(browser, opts, fn) {
 
   await session(b, { noService: true, noGarage: true }, async (p) => {
     await p.getByRole("button", { name: "Hitta närmaste parkering" }).click();
-    await p.getByText("Platser där din bil får stå").waitFor({ timeout: 15000 });
+    await p.getByText(/1\. Närmaste/).waitFor({ timeout: 15000 });
     const body = await p.innerText("body");
     ok(/Garagedata kunde inte hämtas/.test(body), "garagefel förklaras, listan finns kvar");
     const rows = p.getByRole("button", { name: /^\d+\. / });
