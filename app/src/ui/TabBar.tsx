@@ -6,8 +6,7 @@ import { C, Icon, type IconName, type Tab, themed } from "./kit";
 export type TabGroup = "map" | "parking" | "sign" | "places";
 const TABS: { id: TabGroup; icon: IconName; label: Key; tab: Tab }[] = [
   { id: "map", icon: "map", label: "tabs.map", tab: "home" },
-  { id: "parking", icon: "clock", label: "tabs.parking", tab: "active" },
-  { id: "sign", icon: "camera", label: "tabs.check", tab: "sign" },
+  { id: "sign", icon: "camera", label: "tabs.sign", tab: "sign" },
   { id: "places", icon: "pin", label: "tabs.places", tab: "places" },
 ];
 
@@ -15,7 +14,7 @@ const TABS: { id: TabGroup; icon: IconName; label: Key; tab: Tab }[] = [
 export function groupOf(tab: Tab, overlay: Overlay): TabGroup | null {
   if (overlay === "zone" || overlay === "nearby") return "map";
   if (tab === "home") return "map";
-  if (tab === "active") return "parking";
+  if (tab === "active") return "map";
   if (tab === "sign") return "sign";
   if (tab === "places") return "places";
   return null;

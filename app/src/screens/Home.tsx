@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { EXTRAS } from "../extras";
 import { ActivityIndicator, Animated, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { answerFor, permitNote, whenText } from "../answer";
@@ -246,7 +247,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <View style={s.fabs} pointerEvents="box-none">
           <View style={winW >= 400 ? { flexDirection: "row", alignItems: "center", gap: 10 } : { gap: 10, alignItems: "flex-start" }}>
           <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
-          {!act && !keyOpen && (
+          {EXTRAS && !act && !keyOpen && (
             <Pressable onPress={() => ctl.go("nearby")} accessibilityRole="button" accessibilityLabel={t("near.btn")} style={({ pressed }) => [s.nearBtn, pressed && { opacity: 0.8 }]}>
               <Icon name="pin" color={C.ink} size={20} />
               <Text style={{ fontSize: 15, fontWeight: "800", color: C.ink }}>{t("near.btn")}</Text>

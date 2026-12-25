@@ -1,7 +1,8 @@
 import { BanWarning } from "../ui/BanWarning";
 import { OperatorPicker } from "../ui/PayApp";
 import { openOperatorApp } from "../operator-link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { EXTRAS } from "../extras";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { cleaningReminderTimes, formatMinutes, getOperator, zoneLabel } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote, whenText } from "../answer";
@@ -24,8 +25,15 @@ export function Zone({ ctl }: { ctl: Ctl }) {
   const street = pc?.check.streetName ?? "";
   const back = () => ctl.go(null);
 
+  // Slim flow: an allowed, clear answer needs no extra step. Parking starts at once and the spot card shows.
+  const auto = !EXTRAS && !!a && a.allowedNow && !pc?.check.unclear && !pc?.check.problem;
+  const started = useRef(false);
+  useEffect(() => {
+    if (auto && !started.current) { started.current = true; void ctl.confirm(undefined); }
+  }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // 1) Finding the position, 2) fetching the rules: show where we think the car is meanwhile.
-  if (ctl.seek?.for === "park" || !pc) return <Seeking ctl={ctl} />;
+  if (ctl.seek?.for === "park" || !pc || auto) return <Seeking ctl={ctl} />;
   const problem = pc.check.problem;
   if (problem && !a) {
     const acc = Math.round(pc.fix.accuracy);
@@ -73,7 +81,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
   const payAndWatch = async () => { await ctl.confirm(mins ?? undefined); if (op) await openOperatorApp(op, a.zoneCode); };
   return (
     <Screen top={<TopBar title={street} onBack={back} />}>
-      {isPaid && (
+      {EXTRAS && isPaid && (
         <Card>
           {op ? (
             <>
@@ -96,7 +104,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
         </View>
         <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
         {a.allowedNow && !pc.check.unclear && <BanWarning />}
-        {a.allowedNow && a.minutesUntilDeadline !== null && (() => {
+        {EXTRAS && a.allowedNow && a.minutesUntilDeadline !== null && (() => {
           const nowMs = Date.now();
           const cleaning = /^(Servicedag|Städning)/.test(a.deadlineReason ?? "") ? cleaningReminderTimes(nowMs + a.minutesUntilDeadline * 60_000, nowMs, { eveningMin: ctl.st.notif.cleanEveMin, beforeMin: ctl.st.notif.cleanBeforeMin }) : [];
           const times = cleaning.length
@@ -104,7 +112,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
             : whenText(lang, t, nowMs + Math.max(0, a.minutesUntilDeadline - ctl.st.notif.soonMinutes) * 60_000, nowMs);
           return <Text style={[T.small, { marginTop: 8 }]}>{t("active.remindAt", { time: times })}</Text>;
         })()}
-        {a.allowedNow && (
+        {EXTRAS && a.allowedNow && (
           <View style={{ marginTop: 14 }}>
             <Text style={[T.b, { marginBottom: 8 }]}>{t("zone.howLong")}</Text>
             {(() => {

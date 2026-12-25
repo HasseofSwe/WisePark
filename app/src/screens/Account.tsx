@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { EXTRAS } from "../extras";
 import { Text, TextInput, View } from "react-native";
 import { BACKEND, TEST_TOOLS } from "../api";
 import { appVersion } from "../about";
@@ -223,7 +224,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
     return (
       <Screen top={topFor(t("notif.title"))}>
       <NotifOffCard />
-      <LastNotifCard />
+      {EXTRAS && <LastNotifCard />}
       <Text style={[T.mut, { marginHorizontal: 4 }]}>{t("notif.intro")}</Text>
       <DriveCard ctl={ctl} dev={devMode} />
       <SectionLabel>{t("notif.grpExit")}</SectionLabel>

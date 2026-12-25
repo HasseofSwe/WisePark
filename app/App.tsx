@@ -21,6 +21,7 @@ import { clearState, initialState, loadState, newId, recentExit, saveState, user
 import type { Ctl, Fix, Overlay } from "./src/ctl";
 import { C, applyTheme, themed, type Tab } from "./src/ui/kit";
 import { TabBar, groupOf } from "./src/ui/TabBar";
+import { ExitScreen } from "./src/ui/ExitScreen";
 import { Intro } from "./src/ui/Intro";
 import { Home } from "./src/screens/Home";
 import { Nearby } from "./src/screens/Nearby";
@@ -133,6 +134,7 @@ export default function App() {
   const dark = themePref === "dark" || (themePref === "system" && system === "dark");
   applyTheme(dark ? "dark" : "light");
   const [tab, setTab] = useState<Tab>("home");
+  useEffect(() => { if (typeof location !== "undefined" && location.hash === "#notis") setTimeout(() => setTab("active"), 1500); }, []);
   /** Tapping the tab you are already on goes back to its first page (the key remounts it). */
   const tabNow = useRef(tab);
   tabNow.current = tab;
@@ -757,6 +759,8 @@ export default function App() {
   const screen = overlay === "car" ? <CarGate ctl={ctl} onCancel={() => { afterCar.current = null; setOverlay(null); }} onDone={() => { setOverlay(null); const f = afterCar.current; afterCar.current = null; if (f) setTimeout(f, 0); }} />
     : overlay === "zone" ? <Zone ctl={ctl} />
     : overlay === "nearby" ? <Nearby ctl={ctl} />
+    : (tab === "home" || tab === "active") && ctl.st.active ? <ExitScreen ctl={ctl} />
+    : tab === "active" && !ctl.st.active && recentExit(ctl.st) ? <ExitScreen ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
     : tab === "sign" ? <Sign key={tabKey} ctl={ctl} />
     : tab === "places" ? <Places key={tabKey} ctl={ctl} />
