@@ -258,7 +258,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
       )}
 
       <View style={s.sheet} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
-        <View {...pan.panHandlers} style={{ flexDirection: "row", alignItems: "flex-start" }}>
+        <View {...pan.panHandlers} style={{ flexDirection: "row", alignItems: "flex-start", zIndex: 20, elevation: 20 }}>
           <Pressable onPress={() => { unfoldedOnce = true; setFolded(!folded); }} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} style={winH >= 500 ? { flex: 1, paddingTop: 8, paddingBottom: 10, alignItems: "center", minHeight: 48 } : { flex: 1, paddingVertical: 4 }} hitSlop={winH >= 500 ? 0 : 12}>
             {winH >= 500 && <Animated.View style={{ transform: [{ translateY: bounce }] }}><Icon name={folded ? "chevronUp" : "chevronDown"} color={C.blue} size={22} /></Animated.View>}
             <View style={s.grab} />

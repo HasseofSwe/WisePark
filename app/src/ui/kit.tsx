@@ -282,7 +282,7 @@ export function ColorKey({ style }: { style?: StyleProp<ViewStyle> }) {
     { k: "no" as const, bg: C.red, fg: "#ffffff", d: "M5 5l14 14M19 5L5 19", name: "Röd" },
   ];
   return (
-    <View style={[{ position: "relative", zIndex: 30 }, style]}>
+    <View style={[{ position: "relative", zIndex: 30, elevation: 30 }, style]}>
       <View style={{ flexDirection: "row" }}>
         {dots.map((x) => (
           <Pressable key={x.k} onPress={() => setOpen(open === x.k ? null : x.k)} accessibilityRole="button" accessibilityLabel={`${x.name}: ${t(`key.${x.k}`)}`} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
@@ -293,7 +293,7 @@ export function ColorKey({ style }: { style?: StyleProp<ViewStyle> }) {
         ))}
       </View>
       {open && (
-        <Pressable onPress={() => setOpen(null)} style={{ position: "absolute", top: 46, right: 0, zIndex: 40, width: 240, backgroundColor: "#0b1726", borderRadius: 12, padding: 10 }}>
+        <Pressable onPress={() => setOpen(null)} style={{ position: "absolute", top: 46, right: 0, zIndex: 40, elevation: 24, width: 240, backgroundColor: isDark() ? "#27406a" : "#0b1726", borderRadius: 12, padding: 12 }} testID="color-key-text">
           <Text style={{ color: "#fff", fontSize: 13, lineHeight: 18 }}>{t(`key.${open}`)}</Text>
         </Pressable>
       )}
