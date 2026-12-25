@@ -1,8 +1,9 @@
 import { BanWarning } from "../ui/BanWarning";
-import { PayApp } from "../ui/PayApp";
+import { OperatorPicker } from "../ui/PayApp";
+import { openOperatorApp } from "../operator-link";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
-import { cleaningReminderTimes, formatMinutes } from "../../../packages/core/src/index.ts";
+import { cleaningReminderTimes, formatMinutes, getOperator, zoneLabel } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote, whenText } from "../answer";
 import { userProfile } from "../store";
 import { useT } from "../i18n";
@@ -63,8 +64,31 @@ export function Zone({ ctl }: { ctl: Ctl }) {
       </Screen>
     );
 
+  const op = getOperator(ctl.st.operatorId);
+  const isPaid = a.allowedNow && a.paidNow && !!a.zoneCode;
+  const priceTxt = a.pricePerHourSek ? t("zc.price", { price: a.pricePerHourSek }) : "";
+  const full0 = a.minutesUntilDeadline !== null && a.minutesUntilDeadline <= 720 ? Math.max(10, a.minutesUntilDeadline) : 360;
+  const m0 = Math.min(mins ?? Math.min(60, full0), full0);
+  const endTxt = mins === null ? null : new Date(Date.now() + m0 * 60_000).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+  const payAndWatch = async () => { await ctl.confirm(mins ?? undefined); if (op) await openOperatorApp(op, a.zoneCode); };
   return (
     <Screen top={<TopBar title={street} onBack={back} />}>
+      {isPaid && (
+        <Card>
+          {op ? (
+            <>
+              <Text style={T.h3}>{t("pay2.how")}</Text>
+              <Text style={[T.body, { marginTop: 4 }]}>{t(endTxt ? "pay2.steps" : "pay2.stepsNoEnd", { app: op.name, zone: zoneLabel(a.zoneCode!), price: priceTxt, time: endTxt ?? "" })}</Text>
+            </>
+          ) : (
+            <>
+              <Text style={T.h3}>{t("pay2.pickTitle")}</Text>
+              <Text style={[T.mut, { marginTop: 2 }]}>{t("pay2.pickSub")}</Text>
+              <OperatorPicker ctl={ctl} />
+            </>
+          )}
+        </Card>
+      )}
       <Card>
         <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
           {a.zoneCode && <Chip label={a.zoneCode} />}
@@ -100,11 +124,11 @@ export function Zone({ ctl }: { ctl: Ctl }) {
             })()}
           </View>
         )}
-        {a.allowedNow
-          ? <Btn label={t("zone.watch")} variant="yellow" onPress={() => ctl.confirm(mins ?? undefined)} disabled={ctl.busy} />
-          : <LinkBtn label={t("active.toMap")} onPress={back} />}
+        {isPaid && op && <Btn label={t("pay2.go", { app: op.name })} variant="yellow" onPress={payAndWatch} disabled={ctl.busy} />}
+        {isPaid && op && <LinkBtn label={t("pay2.only")} onPress={() => ctl.confirm(mins ?? undefined)} />}
+        {a.allowedNow && !(isPaid && op) && <Btn label={t("zone.watch")} variant="yellow" onPress={() => ctl.confirm(mins ?? undefined)} disabled={ctl.busy} />}
+        {!a.allowedNow && <LinkBtn label={t("active.toMap")} onPress={back} />}
         <LinkBtn label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
-        {a.allowedNow && <PayApp ctl={ctl} zoneCode={a.zoneCode} />}
       </Card>
       <Text style={[T.small, { textAlign: "center" }]}>{pc.check.source === "ltf" ? `${t("zone.sourceLtf")} ` : ""}{t("common.checkSigns")}</Text>
     </Screen>

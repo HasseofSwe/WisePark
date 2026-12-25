@@ -17,6 +17,7 @@ import { ChangeEmail } from "../ui/ChangeEmail";
 import { PasswordAuth, SetPassword } from "../ui/PasswordAuth";
 import { ConfirmDialog, NavRow, SectionLabel } from "../ui/ProfileKit";
 import { DriveCard } from "../ui/DriveCard";
+import { OperatorPicker } from "../ui/PayApp";
 import { LegalView } from "./About";
 import { ClockChoice, TimeChoice, ValueRow } from "../ui/TimePick";
 import { formatClock, formatMinutes } from "../../../packages/core/src/index.ts";
@@ -356,6 +357,11 @@ export function Account({ ctl }: { ctl: Ctl }) {
       <SectionLabel>{t("prof.vehicles")}</SectionLabel>
       <Card>
         <NavRow first icon="car" title={t("account.cars")} sub={st.cars.length ? st.cars.map((c) => c.plate).join(", ") : t("prof.carsSub")} onPress={() => setView("cars")} />
+      </Card>
+
+      <SectionLabel>{t("pay2.chosen")}</SectionLabel>
+      <Card>
+        <OperatorPicker ctl={ctl} />
       </Card>
 
       <SectionLabel>{t("account.settings")}</SectionLabel>

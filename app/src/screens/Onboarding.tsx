@@ -9,6 +9,7 @@ import { ensureNotificationPermission } from "../reminders";
 import { Logo } from "../ui/Logo";
 import { Badge, Btn, C, Card, Screen, Segmented, T } from "../ui/kit";
 import { Swipe, SwipeCard } from "../ui/Swipe";
+import { OperatorPicker } from "../ui/PayApp";
 import { VehicleForm } from "../ui/VehicleForm";
 import type { VehicleInfo } from "../store";
 import { PLACEHOLDER, s as inputStyle } from "./styles";
@@ -17,7 +18,7 @@ import { PLACEHOLDER, s as inputStyle } from "./styles";
 const W = { color: "#ffffff" };
 const W2 = { color: "rgba(255,255,255,0.8)" };
 const G = { backgroundColor: "rgba(255,255,255,0.08)", shadowOpacity: 0 };
-const STEPS = 5;
+const STEPS = 6;
 
 /** Five short steps: welcome, the exit notification, permissions, car, done. */
 export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
@@ -142,6 +143,17 @@ export function Onboarding({ ctl, onDone }: { ctl: Ctl; onDone: () => void }) {
           {dots}
           <Btn label={t("onb2.saveCar")} variant="yellow" onPress={saveCar} />
           <Btn label={t("onb2.later")} variant="outline" onPress={() => setStep(4)} />
+        </Screen>
+      );
+    if (step === 4)
+      return (
+        <Screen>
+          <Text style={[T.big, W, { marginTop: 40, fontSize: 32, lineHeight: 36, letterSpacing: -1 }]}>{t("onb2.appTitle")}</Text>
+          <Text style={[T.mut, W2, { marginTop: 8, marginBottom: 8, fontSize: 16 }]}>{t("onb2.appBody")}</Text>
+          <OperatorPicker ctl={ctl} onPick={() => setStep(5)} />
+          <View style={{ height: 14 }} />
+          {dots}
+          <Btn label={t("onb2.appNone")} variant="outline" onPress={() => setStep(5)} />
         </Screen>
       );
     return (
