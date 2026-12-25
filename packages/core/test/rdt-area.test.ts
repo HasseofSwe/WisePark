@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickRdtSegment, rdtRules, rdtRulesFor, rdtUnclearText, type RdtSegment } from "../src/rdt-area.ts";
+import { pickRdtSegment, sameStreet, rdtRules, rdtRulesFor, rdtUnclearText, type RdtSegment } from "../src/rdt-area.ts";
 import { assess } from "../src/rules.ts";
 
 // A straight street segment along 59.36N, east-west, 100 m long.
@@ -80,5 +80,69 @@ describe("Solnas riktiga data", () => {
     const [lat, lng] = s.l[0]!;
     const p = pickRdtSegment(data, lat, lng)!;
     expect(p.distanceM).toBeLessThan(1);
+  });
+});
+
+// Hassan, Solna 2026-12-25: "Prostvägen 7" gav rött "Flytta bilen" (förbud hela tiden) trots att man får stå där.
+// Orsak: positionen låg närmast Johan Olof Wallins väg, vars förbud då gällde en annan gata än den som valdes.
+describe("gatans namn styr vilka regler som gäller", () => {
+  const BAN: RdtSegment = { s: "Johan Olof Wallins väg", t: null, f: 0, m: null, b: 1, x: [], l: line(59.36), k: "left_and_right" };
+  const PROST: RdtSegment = { s: "Prostvägen", t: "A", f: 1, m: null, b: 0, x: [], l: line(59.36012), k: "right" }; // ~13 m bort
+  it("sameStreet jämför hela gatunamnet, med eller utan husnummer", () => {
+    expect(sameStreet("Prostvägen", "Prostvägen 7")).toBe(true);
+    expect(sameStreet("Prostvägen", "prostvägen")).toBe(true);
+    expect(sameStreet("Prostvägen", "Prostvägen Norra 7")).toBe(false);
+    expect(sameStreet("Johan Olof Wallins väg", "Prostvägen 7")).toBe(false);
+    expect(sameStreet("Skogsvägen och Verkstadsvägen", "Verkstadsvägen 3")).toBe(true); // en text, två gator
+    expect(sameStreet("Telegrafgatan/Frösunda torg", "Telegrafgatan 2")).toBe(true);
+  });
+  it("förbudet på en annan gata gäller inte den valda gatan: gult (osäkert), inte rött", () => {
+    const p = pickRdtSegment([BAN], 59.36002, 18.0008, 18, "Prostvägen 7")!;
+    expect(p.otherStreet).toBe(true);
+    expect(rdtUnclearText(p)).toMatch(/läs skylten/);
+  });
+  it("hittar den valda gatans egna regler även om en annan väg ligger närmare", () => {
+    const p = pickRdtSegment([BAN, PROST], 59.36001, 18.0008, 18, "Prostvägen 7")!;
+    expect(p.otherStreet).toBeUndefined();
+    expect(p.segments[0]!.s).toBe("Prostvägen");
+    expect(rdtRulesFor(p, { y: 2026, m: 12, d: 25 }).some((r) => r.kind === "no_parking")).toBe(false);
+  });
+  it("samma gata som förbudet: förbudet gäller fortfarande (rött)", () => {
+    const p = pickRdtSegment([BAN, PROST], 59.36001, 18.0008, 18, "Johan Olof Wallins väg 13")!;
+    expect(p.segments[0]!.s).toBe("Johan Olof Wallins väg");
+    expect(rdtRulesFor(p, { y: 2026, m: 12, d: 25 }).some((r) => r.kind === "no_parking")).toBe(true);
+  });
+  it("utan gatunamn (okänd gata) som förut", () => {
+    expect(pickRdtSegment([BAN], 59.36002, 18.0008)!.otherStreet).toBeUndefined();
+  });
+  it("riktig Solna-data: pekar man på Johan Olof Wallins väg men gatan är Prostvägen blir det osäkert", () => {
+    const p = pickRdtSegment(solna as unknown as RdtSegment[], 59.352979, 18.020131, 18, "Prostvägen 7")!;
+    expect(p.otherStreet).toBe(true);
+  });
+});
+
+// Testbatteri på hela Solna-datan (Hassan 2026-12-25: "inga onödiga fel"). Varje vägavsnitt får en punkt på sig själv
+// och en 20 m vid sidan om (som en adress inne i en gård). Med gatans namn får förbud från en ANNAN gata aldrig gälla.
+describe("Solna-batteri: aldrig rött från en annan gata", () => {
+  const all = solna as unknown as RdtSegment[];
+  const pts: { s: string; lat: number; lng: number }[] = [];
+  for (const seg of all) for (let i = 1; i < seg.l.length; i += 1) pts.push({ s: seg.s, lat: (seg.l[i - 1]![0] + seg.l[i]![0]) / 2, lng: (seg.l[i - 1]![1] + seg.l[i]![1]) / 2 });
+  const sample = pts.filter((p, i) => i % 4 === 0 && !/[\/,]| och |\(/.test(p.s)); // riktiga adresser har ett enkelt gatunamn
+  it("punkt på gatan själv: alltid rätt gata, aldrig 'annan gata'", () => {
+    for (const p of sample) {
+      const pk = pickRdtSegment(all, p.lat, p.lng, 18, p.s)!;
+      expect(pk.otherStreet, p.s).toBeUndefined();
+      expect(pk.segments.some((x) => sameStreet(x.s, p.s)), p.s).toBe(true);
+    }
+  });
+  it("20 m vid sidan: förbud från annan gata ger aldrig rött, bara osäkert", () => {
+    const dLat = 20 / 111_320;
+    for (const p of sample) {
+      const pk = pickRdtSegment(all, p.lat + dLat, p.lng, 18, p.s);
+      if (!pk) continue;
+      const wrong = pk.segments.some((x) => !sameStreet(x.s, p.s));
+      if (wrong && pk.otherStreet) expect(rdtUnclearText(pk)).toMatch(/läs skylten/);
+      if (!pk.otherStreet) expect(pk.segments.every((x) => sameStreet(x.s, p.s)), p.s).toBe(true);
+    }
   });
 });
