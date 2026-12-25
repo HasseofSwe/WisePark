@@ -266,20 +266,26 @@ export default function App() {
   // ---- where am I (start screen) ----
   const [manual, setManual] = useState(false);
   const manualFix = useRef<Fix | null>(null);
+  /** Newest look-up wins: a slow GPS answer or an older rules answer never replaces a place the user has chosen since. */
+  const hereSeq = useRef(0);
   const setManualPlace = useCallback(async (lat: number, lng: number) => {
     const fix = { lat, lng, accuracy: 5 };
+    const my = ++hereSeq.current;
     manualFix.current = fix;
     setManual(true);
     setHereStatus("locating");
     try {
-      setHere({ fix, check: await checkLocation(lat, lng, 5) });
+      const check = await checkLocation(lat, lng, 5);
+      if (my !== hereSeq.current) return;
+      setHere({ fix, check });
       setHereStatus("ok");
     } catch {
-      setHereStatus("error");
+      if (my === hereSeq.current) setHereStatus("error");
     }
   }, []);
 
   const locateHere = useCallback(async (ask: boolean) => {
+    const my = ++hereSeq.current;
     manualFix.current = null;
     setManual(false);
     setHereStatus("locating");
@@ -287,18 +293,22 @@ export default function App() {
       // Show the map where the phone last was at once, and start fetching the city data there,
       // while the GPS gets a precise fix.
       const quick = await quickFix();
+      if (my !== hereSeq.current) return;
       if (quick) {
         setMapPos({ lat: quick.lat, lng: quick.lng });
         if (quick.accuracy <= 60) checkLocation(quick.lat, quick.lng, quick.accuracy).catch(() => {});
       }
       const f = await waitFix(ask, (fx) => setSeek((cur) => (cur && cur.for === "park" ? cur : { for: "here", stage: "gps", fix: fx })), 10000);
+      if (my !== hereSeq.current) return;
       if (f === "denied") return setHereStatus("denied");
       setMapPos({ lat: f.lat, lng: f.lng });
       setSeek((cur) => (cur && cur.for === "park" ? cur : { for: "here", stage: "rules", fix: f }));
-      setHere({ fix: f, check: await checkLocation(f.lat, f.lng, f.accuracy) });
+      const check = await checkLocation(f.lat, f.lng, f.accuracy);
+      if (my !== hereSeq.current) return;
+      setHere({ fix: f, check });
       setHereStatus("ok");
     } catch {
-      setHereStatus("error");
+      if (my === hereSeq.current) setHereStatus("error");
     } finally {
       setSeek((cur) => (cur?.for === "here" ? null : cur));
     }
