@@ -9,7 +9,8 @@ import "./polyfill";
 import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
-import { assess, weakFix, boendeApplies, reservedText, signUserFor, withBoende, type SignVehicle, type VehicleProfile, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, placeRulesFromService, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type PlaceRule, type Rule } from "../../packages/core/src/index.ts";
+import SOLNA_RDT from "./data/solna-rdt.json";
+import { pickRdtSegment, rdtRulesFor, rdtUnclearText, type RdtSegment, assess, weakFix, boendeApplies, reservedText, signUserFor, withBoende, type SignVehicle, type VehicleProfile, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, placeRulesFromService, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type PlaceRule, type Rule } from "../../packages/core/src/index.ts";
 import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -52,6 +53,8 @@ export interface CheckResult {
   /** No answer yet, and not because the city lacks rules: "network" = the city's data could
    *  not be fetched (try again), "gps" = the position is too rough to tell the street. */
   problem?: "network" | "gps";
+  /** An ordinary named street in a town we have data for, but no rule or sign allows parking here: shown red ("Stå inte här än"), not yellow. */
+  noPermission?: boolean;
 }
 
 /** The car the user drives now: vehicle type and permits. Set by the app when it changes. */
@@ -156,6 +159,22 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     };
   }
   if (!seg) {
+    // Outside Stockholm city: Solna's own rules from Transportstyrelsen (RDT), where we fully understand them.
+    const rdt = pickRdtSegment(SOLNA_RDT as RdtSegment[], lat, lng);
+    if (rdt && !weakFix(accuracy)) {
+      const rules = rdtRulesFor(rdt, stockholmDate(now));
+      const what = rdtUnclearText(rdt);
+      const street = rdt.segments[0].s || geo;
+      return {
+        match: { confidence: "high", match: { segmentId: street, zoneCode: rdt.segments[0].t, distanceM: rdt.distanceM } },
+        streetName: geo !== UNKNOWN && geo.toLowerCase().startsWith(street.toLowerCase()) ? geo : street || geo,
+        zoneCode: rdt.segments[0].t,
+        assessment: assess(rules, stockholmLocalTime(now), 7 * 24 * 60),
+        rules,
+        source: "ltf",
+        unclear: what ? { what } : false,
+      };
+    }
     if (pick.match.confidence === "low") return { match: pick.match, streetName: geo, zoneCode: null, assessment: null, source: "ltf" };
     // No "parkering tillåten" street here. If the city has service days (städning) for the street,
     // it is an ordinary street and the general rules apply: free, max 24 h in a row.
@@ -177,12 +196,9 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     const other = nothing ? outsideStockholm(place.city, place.subregion) : null;
     const nearest = (fc.features ?? []).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((x, y) => x.d - y.d)[0];
     const name = geo !== UNKNOWN ? geo : nearest && nearest.d < 60 ? String(nearest.f.properties.STREET_NAME ?? "") || geo : geo;
-    const reason = other
-      ? `Vi har inte stadens regler för ${other} än`
-      : nothing
-        ? "Stockholms data har inga parkeringsregler just här"
-        : "Stockholms data har bara särskilda platser här (t.ex. lastplats eller taxi)";
-    return { match: { confidence: "none", reason }, streetName: name, zoneCode: null, assessment: null, source: "ltf" };
+    // No data: the app's own wording (sv/en, "Osäker plats") is used: empty reason.
+    const reason = other || nothing ? "" : "Vi har bara särskilda platser här (t.ex. lastplats eller taxi)";
+    return { match: { confidence: "none", reason }, streetName: name, zoneCode: null, assessment: null, source: "ltf", noPermission: !other && geo !== UNKNOWN };
   }
   let rules = ltfRules(seg, stockholmDate(now));
   const boende = boendeApplies(seg.features, seg.rateText, profile);
