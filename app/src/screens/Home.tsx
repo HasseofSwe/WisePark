@@ -48,6 +48,8 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const [picking, setPicking] = useState(false);
   /** Height of the bottom panel: the map and its centre pin live only in the part above it. */
   const [sheetH, setSheetH] = useState(0);
+  /** The colour-key text opens over the map corner, so the "nearest parking" button steps aside while it is open. */
+  const [keyOpen, setKeyOpen] = useState(false);
   const zoomRef = useRef<MapZoom>(null);
   /** Search field focused or suggestions open: the keyboard and list cover the map, so the zoom buttons step aside. */
   const [searching, setSearching] = useState(false);
@@ -244,7 +246,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <View style={s.fabs} pointerEvents="box-none">
           <View style={winW >= 400 ? { flexDirection: "row", alignItems: "center", gap: 10 } : { gap: 10, alignItems: "flex-start" }}>
           <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
-          {!act && (
+          {!act && !keyOpen && (
             <Pressable onPress={() => ctl.go("nearby")} accessibilityRole="button" accessibilityLabel={t("near.btn")} style={({ pressed }) => [s.nearBtn, pressed && { opacity: 0.8 }]}>
               <Icon name="pin" color={C.ink} size={20} />
               <Text style={{ fontSize: 15, fontWeight: "800", color: C.ink }}>{t("near.btn")}</Text>
@@ -272,7 +274,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
             <View style={s.grab} />
             {folded && winH >= 500 && <Text style={{ fontSize: 13, fontWeight: "800", color: C.blue }}>{t("home.pullHint")}</Text>}
           </Pressable>
-          {!act && !picking && ctl.here && winH >= 500 && <ColorKey />}
+          {!act && !picking && ctl.here && winH >= 500 && <ColorKey onOpen={setKeyOpen} />}
         </View>
         {folded ? (
           picking

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useT } from "../i18n";
@@ -273,9 +273,10 @@ export function AnswerBox({ tone, label, big, sub, style }: { tone: "ok" | "warn
 }
 
 /** Three small dots in the corner (green check, yellow question mark, red cross): tap one to read what that colour means. */
-export function ColorKey({ style }: { style?: StyleProp<ViewStyle> }) {
+export function ColorKey({ style, onOpen }: { style?: StyleProp<ViewStyle>; onOpen?: (open: boolean) => void }) {
   const { t } = useT();
   const [open, setOpen] = useState<"ok" | "warn" | "no" | null>(null);
+  useEffect(() => { onOpen?.(open !== null); }, [open]);
   const winW = useWindowDimensions().width;
   const dots = [
     { k: "ok" as const, bg: C.green, fg: "#ffffff", d: "M4 12.5l5 5L20 6.5", name: "Grön" },
