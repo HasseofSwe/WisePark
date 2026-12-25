@@ -48,11 +48,13 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const [picking, setPicking] = useState(false);
   /** Height of the bottom panel: the map and its centre pin live only in the part above it. */
   const [sheetH, setSheetH] = useState(0);
+  /** The colour-key text opens over the map corner, so the "nearest parking" button steps aside while it is open. */
+  const [keyOpen, setKeyOpen] = useState(false);
   const zoomRef = useRef<MapZoom>(null);
   /** Search field focused or suggestions open: the keyboard and list cover the map, so the zoom buttons step aside. */
   const [searching, setSearching] = useState(false);
   /** The bottom panel can be folded down so the map is visible; only "Jag har parkerat" stays. */
-  const { height: winH } = useWindowDimensions();
+  const { height: winH, width: winW } = useWindowDimensions();
   const [foldedPref, setFolded] = useState<boolean | null>(null);
   /** The panel starts folded on every screen so as much map as possible shows; the answer stays as one line above the button. */
   const folded = foldedPref ?? true;
@@ -242,7 +244,15 @@ export function Home({ ctl }: { ctl: Ctl }) {
       <View style={{ flex: 1 }} pointerEvents="none" />
       {!picking && !crowded && (
         <View style={s.fabs} pointerEvents="box-none">
+          <View style={winW >= 400 ? { flexDirection: "row", alignItems: "center", gap: 10 } : { gap: 10, alignItems: "flex-start" }}>
           <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
+          {!act && !keyOpen && (
+            <Pressable onPress={() => ctl.go("nearby")} accessibilityRole="button" accessibilityLabel={t("near.btn")} style={({ pressed }) => [s.nearBtn, pressed && { opacity: 0.8 }]}>
+              <Icon name="pin" color={C.ink} size={20} />
+              <Text style={{ fontSize: 15, fontWeight: "800", color: C.ink }}>{t("near.btn")}</Text>
+            </Pressable>
+          )}
+          </View>
         </View>
       )}
 
@@ -264,7 +274,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
             <View style={s.grab} />
             {folded && winH >= 500 && <Text style={{ fontSize: 13, fontWeight: "800", color: C.blue }}>{t("home.pullHint")}</Text>}
           </Pressable>
-          {!act && !picking && ctl.here && winH >= 500 && <ColorKey />}
+          {!act && !picking && ctl.here && winH >= 500 && <ColorKey onOpen={setKeyOpen} />}
         </View>
         {folded ? (
           picking
@@ -368,6 +378,7 @@ const s = themed(() => StyleSheet.create({
   zoomTop: { borderTopLeftRadius: 14, borderTopRightRadius: 14, borderBottomWidth: 1, borderBottomColor: C.soft },
   zoomBottom: { borderBottomLeftRadius: 14, borderBottomRightRadius: 14 },
   zoomTxt: { fontSize: 28, lineHeight: 32, fontWeight: "700", color: C.navy },
+  nearBtn: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: 24, backgroundColor: C.yellow, ...shadow },
   carTag: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 6, marginTop: 2 },
   fabs: { alignItems: "flex-start", gap: 10, paddingHorizontal: 14, paddingBottom: 12 },
   sheet: { backgroundColor: C.card, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 10, shadowColor: C.ink, shadowOpacity: 0.12, shadowRadius: 24, shadowOffset: { width: 0, height: -8 }, elevation: 8 },

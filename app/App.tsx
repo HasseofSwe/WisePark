@@ -23,6 +23,7 @@ import { C, applyTheme, themed, type Tab } from "./src/ui/kit";
 import { TabBar, groupOf } from "./src/ui/TabBar";
 import { Intro } from "./src/ui/Intro";
 import { Home } from "./src/screens/Home";
+import { Nearby } from "./src/screens/Nearby";
 import { Zone } from "./src/screens/Zone";
 import { Active } from "./src/screens/Active";
 import { Account } from "./src/screens/Account";
@@ -755,6 +756,7 @@ export default function App() {
 
   const screen = overlay === "car" ? <CarGate ctl={ctl} onCancel={() => { afterCar.current = null; setOverlay(null); }} onDone={() => { setOverlay(null); const f = afterCar.current; afterCar.current = null; if (f) setTimeout(f, 0); }} />
     : overlay === "zone" ? <Zone ctl={ctl} />
+    : overlay === "nearby" ? <Nearby ctl={ctl} />
     : tab === "home" ? <Home ctl={ctl} />
     : tab === "sign" ? <Sign key={tabKey} ctl={ctl} />
     : tab === "places" ? <Places key={tabKey} ctl={ctl} />

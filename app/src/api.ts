@@ -62,6 +62,10 @@ let profile: VehicleProfile = { vehicle: "personbil" };
 export function setVehicleProfile(p: VehicleProfile) {
   profile = p;
 }
+/** The car the rules are checked for right now. */
+export function getVehicleProfile(): VehicleProfile {
+  return profile;
+}
 
 const LTF = "https://openparking.stockholm.se/LTF-Tolken/v1";
 /** Made-up rules only if explicitly asked for (screenshots, offline demos). */
@@ -106,7 +110,7 @@ const metres = (aLat: number, aLng: number, bLat: number, bLng: number) => {
   return Math.hypot(x, y) * 6_371_000;
 };
 
-async function ltfWithin(kind: string, lat: number, lng: number, radius: number): Promise<LtfCollection> {
+export async function ltfWithin(kind: string, lat: number, lng: number, radius: number): Promise<LtfCollection> {
   const now = Date.now();
   for (let i = ltfCache.length - 1; i >= 0; i--) if (now - ltfCache[i].at > LTF_TTL_MS) ltfCache.splice(i, 1);
   let hit = ltfCache.find((c) => c.kind === kind && c.radius >= radius + metres(c.lat, c.lng, lat, lng));

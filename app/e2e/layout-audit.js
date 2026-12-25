@@ -86,7 +86,8 @@ async function audit(pg) {
     const W = innerWidth, H = innerHeight;
     // Innehåll som bara ligger under de fasta flikarna för att sidan är scrollad är inget fel (kontrolleras i andra passet efter scroll till botten).
     const bar = document.querySelector('[role="tablist"]');
-    const scrolledUnder = (el, other) => !!bar && !window.__bottom && (bar.contains(other) && !bar.contains(el));
+    const underTop = (el, other) => { const o = other.getBoundingClientRect(), e = el.getBoundingClientRect(); return o.top <= 24 && o.bottom < H * 0.3 && e.top < o.bottom; }; // innehåll som scrollats upp bakom skärmens övre fält
+    const scrolledUnder = (el, other) => (!!bar && !window.__bottom && (bar.contains(other) && !bar.contains(el))) || underTop(el, other);
     if (document.documentElement.scrollWidth > W + 1) res.push(`sidan scrollar i sidled (${document.documentElement.scrollWidth} > ${W})`);
     const ctrls = [...document.querySelectorAll(SEL)].filter((e) => vis(e) && !e.closest("iframe"));
     // 1. Tryckytor
@@ -123,7 +124,7 @@ async function audit(pg) {
       const cx = Math.min(Math.max(r.left + r.width / 2, 1), W - 1), cy = Math.min(Math.max(r.top + r.height / 2, 1), H - 1);
       if (r.top > H || r.bottom < 0) continue;
       const t = document.elementFromPoint(cx, cy);
-      if (t && !scrolledUnder(el, t) && !el.contains(t) && !t.contains(el) && !(t.closest && t.closest("iframe") === null && false)) res.push(`skyms: "${nm(el)}" av "${nm(t)}"`);
+      if (t && !scrolledUnder(el, t) && !el.contains(t) && !t.contains(el) && !(t.closest && t.closest("iframe") === null && false)) { const q = (e) => { const b = e.getBoundingClientRect(); return `${Math.round(b.left)},${Math.round(b.top)},${Math.round(b.right)},${Math.round(b.bottom)}`; }; res.push(`skyms: "${nm(el)}" [${q(el)}] av "${nm(t)}" [${q(t)}]`); }
     }
     for (let i = 0; i < ctrls.length; i++) for (let j = i + 1; j < ctrls.length; j++) {
       const a = ctrls[i], b = ctrls[j];

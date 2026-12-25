@@ -13,7 +13,7 @@ const TABS: { id: TabGroup; icon: IconName; label: Key; tab: Tab }[] = [
 
 /** Which bottom tab a page belongs to; null = a profile page (no tab lit). */
 export function groupOf(tab: Tab, overlay: Overlay): TabGroup | null {
-  if (overlay === "zone") return "map";
+  if (overlay === "zone" || overlay === "nearby") return "map";
   if (tab === "home") return "map";
   if (tab === "active") return "parking";
   if (tab === "sign") return "sign";
