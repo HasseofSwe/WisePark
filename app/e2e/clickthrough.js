@@ -45,6 +45,7 @@ async function open(browser, state) {
     const u = r.request().url();
     if (u.includes("ptillaten")) return r.fulfill({ path: FX + "/ltf-ptillaten-sodermalm.json", contentType: "application/json" });
     if (u.includes("openparking")) return r.fulfill({ body: '{"type":"FeatureCollection","features":[]}', contentType: "application/json" });
+    if (u.includes("stockholmparkering")) return r.fulfill({ body: JSON.stringify([{ Namn: "Testgaraget", Adress: "Torkel Knutssonsgatan 1", AdressLatitud: 59.3183, AdressLongitud: 18.0575, AntalBesokPlatser: 40, Besokstaxa: "20 kr/tim", Zonkod: "1234", Typ: "Garage" }]), contentType: "application/json" });
     if (u.includes("overpass")) return r.fulfill({ path: FX + "/osm-kungsholmsgatan.json", contentType: "application/json" });
     if (/\.(png|jpg)$/.test(u)) return r.fulfill({ status: 404, body: "" });
     return r.fulfill({ body: "{}", contentType: "application/json" });

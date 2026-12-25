@@ -16,12 +16,14 @@ export const TILE_ATTRIBUTION = process.env.EXPO_PUBLIC_MAP_ATTRIBUTION || "© O
 export interface MapPoint {
   lat: number;
   lng: number;
-  kind: "me" | "car" | "place" | "zone";
+  kind: "me" | "car" | "place" | "zone" | "spot" | "ring";
   label?: string;
   /** For kind "zone": colour of the area and price label. */
   tone?: "free" | "paid" | "no";
-  /** For kind "me": how sure the GPS is (m), drawn as a light circle. */
+  /** For kind "me": how sure the GPS is (m), drawn as a light circle. For kind "ring": the radius in metres (the map zooms to show it). */
   accuracy?: number;
+  /** For kind "spot": the answer for that place (colour); label is its number. */
+  spot?: "ok" | "warn" | "no";
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -43,16 +45,20 @@ export function mapHtml(points: MapPoint[], center: { lat: number; lng: number }
 .leaflet-tile-pane{filter:saturate(.55) contrast(.92) brightness(1.04)}.pin{width:34px;height:44px}.me{width:18px;height:18px;border-radius:50%;background:#0a4ea2;border:3px solid #fff;box-shadow:0 0 0 6px rgba(10,78,162,.25)}
 .pl{background:#0a4ea2;color:#fff;font:800 12px system-ui;border-radius:10px;padding:3px 7px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .zl{color:#fff;font:800 12px system-ui;border-radius:11px;padding:4px 9px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25);display:inline-block;transform:translate(-50%,calc(-100% - 42px))}
+.sp{width:28px;height:28px;border-radius:50%;font:900 13px/22px system-ui;text-align:center;border:3px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.35)}
 .leaflet-control-attribution{font-size:9px}</style></head><body><div id="m"></div>
 <script>${LEAFLET_JS.split("</script").join("<\\/script")}</script>
 <script>
 var m=L.map('m',{zoomControl:false,attributionControl:true,dragging:true,touchZoom:true,tap:true});
 L.tileLayer(${JSON.stringify(TILE_URL)},{maxZoom:19,attribution:${JSON.stringify(TILE_ATTRIBUTION)}}).addTo(m);
 var pin='<svg class="pin" viewBox="116 74 280 400"><path d="M256 462 C226 400 126 330 126 214 A130 130 0 0 1 386 214 C386 330 286 400 256 462Z" fill="#ffd21f" stroke="#0b1726" stroke-width="10"/><path d="M160 214 Q256 128 352 214 Q256 300 160 214Z" fill="#0b1726"/><circle cx="256" cy="214" r="44" fill="#ffd21f"/><circle cx="256" cy="214" r="19" fill="#0b1726"/><circle cx="272" cy="198" r="9" fill="#fff"/></svg>';
-var Z={free:'#16804a',paid:'#0a4ea2',no:'#d8262f'};var layer=L.layerGroup().addTo(m);var at=null;var pad=${Math.round(padBottom / 2)};
+var Z={free:'#16804a',paid:'#0a4ea2',no:'#d8262f'};var SP={ok:['#16804a','#fff'],warn:['#ffd21f','#0b1726'],no:['#d8262f','#fff']};var lastRing='';var layer=L.layerGroup().addTo(m);var at=null;var pad=${Math.round(padBottom / 2)};
 function wpSet(pts,c){
   layer.clearLayers();
+  var ringNow='';
   pts.forEach(function(p){
+    if(p.kind==='ring'){var rc=L.circle([p.lat,p.lng],{radius:p.accuracy,color:'#0a4ea2',weight:2,dashArray:'6 6',opacity:.8,fillColor:'#0a4ea2',fillOpacity:.06,interactive:false}).addTo(layer);ringNow=p.lat+','+p.lng+','+p.accuracy;if(ringNow!==lastRing){lastRing=ringNow;var rz=15;try{m.setView([p.lat,p.lng],15,{animate:false});rz=m.getBoundsZoom(rc.getBounds(),false,[16,16]);}catch(_){}m.setView([p.lat,p.lng],rz,{animate:false});at={lat:p.lat,lng:p.lng};}return;}
+    if(p.kind==='spot'){var sp=SP[p.spot]||SP.warn;L.marker([p.lat,p.lng],{icon:L.divIcon({html:'<div class="sp" style="background:'+sp[0]+';color:'+sp[1]+'">'+p.label+'</div>',className:'',iconSize:[28,28],iconAnchor:[14,14]}),keyboard:false}).addTo(layer);return;}
     if(p.kind==='zone'){var z=Z[p.tone]||Z.paid;L.circle([p.lat,p.lng],{radius:45,color:z,weight:3,opacity:.8,fillColor:z,fillOpacity:.18}).addTo(layer);
       L.marker([p.lat,p.lng],{icon:L.divIcon({html:'<div class="zl" style="background:'+z+'">'+p.label+'</div>',className:'',iconSize:[0,0]})}).addTo(layer);return;}
     if(p.kind==='me'&&p.accuracy>8)L.circle([p.lat,p.lng],{radius:p.accuracy,color:'#0a4ea2',weight:1,opacity:.5,fillColor:'#0a4ea2',fillOpacity:.1}).addTo(layer);
@@ -61,6 +67,7 @@ function wpSet(pts,c){
       : L.divIcon({html:'<div class="pl">'+p.label+'</div>',className:'',iconSize:null,iconAnchor:[0,10]});
     L.marker([p.lat,p.lng],{icon:icon}).addTo(layer);
   });
+  if(!ringNow)lastRing='';
   // Move only when the centre itself changed (not when the user has dragged and only the answer changed).
   if(c&&(!at||Math.abs(at.lat-c.lat)>1e-6||Math.abs(at.lng-c.lng)>1e-6)){
     var first=!at;at=c;m.setView([c.lat,c.lng],first?16:m.getZoom(),{animate:false});if(pad>0)m.panBy([0,pad],{animate:false});

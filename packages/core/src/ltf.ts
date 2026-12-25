@@ -175,7 +175,7 @@ export function ltfInSeason(f: LtfFeature, today: CalDate): boolean {
 }
 
 /** A spot this user may park in. Without a user: ordinary spots only (as before). */
-function usable(f: LtfFeature, user?: SignUser): boolean {
+export function usable(f: LtfFeature, user?: SignUser): boolean {
   const kinds = spotKinds(f);
   if (kinds === null) return /fordon/i.test(str(f.properties.VEHICLE)) && !NOT_FOR_CARS.test(str(f.properties.VF_PLATS_TYP));
   return !!user && kinds.length > 0 && fitsUser(kinds, user);
@@ -198,21 +198,21 @@ export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accu
     { gpsAccuracyM: accuracyM, maxDistanceM },
   );
   if (match.confidence !== "high" || !near[0]) return { match, segment: null, near, reservedOnly };
-  const best = near[0];
+  return { match, near, segment: buildLtfSegment(near, near[0]) };
+}
+
+/** The segment (one street side) around `best`: the usable features of the same street within 3 m of it, with the rate text and what could not be read. */
+export function buildLtfSegment(near: { f: LtfFeature; d: number }[], best: { f: LtfFeature; d: number }): LtfSegment {
   const street = str(best.f.properties.STREET_NAME);
   const same = near.filter((x) => str(x.f.properties.STREET_NAME) === street && x.d <= best.d + 3).map((x) => x.f);
   const rateText = str(best.f.properties.PARKING_RATE);
   const rate = parseRate(rateText);
   const known = (f: LtfFeature) => interpret(f.properties).kind !== "unknown";
   return {
-    match,
-    near,
-    segment: {
-      street, zoneCode: rate.zoneCode, rateText, features: same,
-      spotFor: spotKinds(best.f) ?? undefined,
-      unclear: !rate.understood || !same.every(known),
-      unclearWhat: rate.unknown[0] ?? (same.filter((f) => !known(f)).map((f) => interpret(f.properties).what ?? (str(f.properties.OTHER_INFO) || str(f.properties.VF_PLATS_TYP)))[0] || undefined),
-    },
+    street, zoneCode: rate.zoneCode, rateText, features: same,
+    spotFor: spotKinds(best.f) ?? undefined,
+    unclear: !rate.understood || !same.every(known),
+    unclearWhat: rate.unknown[0] ?? (same.filter((f) => !known(f)).map((f) => interpret(f.properties).what ?? (str(f.properties.OTHER_INFO) || str(f.properties.VF_PLATS_TYP)))[0] || undefined),
   };
 }
 
