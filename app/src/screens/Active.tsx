@@ -118,7 +118,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
                 <Text style={{ textAlign: "center", color: C.mut, marginTop: 4 }}>{t("ep.dragHint")}</Text>
                 <Btn label={t("ep.save")} variant="yellow" onPress={async () => { await ctl.setDuration(dialMin === null ? null : m); setChanging(false); }} />
                 <EndPick onChange={async (v) => { await ctl.setDuration(v); setChanging(false); }} maxMinutes={cap} />
-                <LinkBtn label={t("ep.none")} onPress={() => setDialMin(null)} />
+                {dialMin !== null && <LinkBtn label={t("ep.none")} onPress={() => setDialMin(null)} />}
               </>
             );
           })()}

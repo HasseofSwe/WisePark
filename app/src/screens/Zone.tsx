@@ -94,7 +94,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
                   <Text style={{ textAlign: "center", color: C.mut, marginTop: 4 }}>{t("ep.dragHint")}</Text>
                   {byDate && <EndPick onChange={setMins} maxMinutes={cap ?? undefined} />}
                   <LinkBtn label={byDate ? t("ep.useDial") : t("ep.byDate")} onPress={() => setByDate(!byDate)} />
-                  <LinkBtn label={t("ep.none")} onPress={() => setMins(null)} />
+                  {mins !== null && <LinkBtn label={t("ep.none")} onPress={() => setMins(null)} />}
                 </>
               );
             })()}
