@@ -52,13 +52,31 @@ export interface RdtPick {
   distanceM: number;
   /** the candidates carry different rules: the user's side cannot be told */
   ambiguous: boolean;
+  /** the position is on another street than the one named (address/phone): nothing here applies to it */
+  otherStreet?: boolean;
+}
+
+const norm = (x: string) => x.toLowerCase().replace(/\s+/g, " ").trim();
+/** "Prostvägen 7" belongs to the street "Prostvägen"; "Prostvägen" does not belong to "Prostvägen Norra". */
+export function sameStreet(segmentStreet: string, named: string): boolean {
+  const b = norm(named);
+  // some regulations name several streets in one text: "Frögatan/Gustav III:s boulevard", "Skogsvägen och Verkstadsvägen"
+  return segmentStreet.split(/\/|,| och /).map(norm).some((a) => !!a && (b === a || (b.startsWith(a + " ") && /^\d/.test(b.slice(a.length + 1)))));
 }
 
 const sameRules = (a: RdtSegment, b: RdtSegment) =>
   a.t === b.t && a.f === b.f && a.m === b.m && !!a.b === !!b.b && JSON.stringify(a.x) === JSON.stringify(b.x);
 
 /** Closest regulated street segment within maxM metres, or null. */
-export function pickRdtSegment(data: RdtSegment[], lat: number, lng: number, maxM = 18): RdtPick | null {
+export function pickRdtSegment(data: RdtSegment[], lat: number, lng: number, maxM = 18, street?: string | null): RdtPick | null {
+  if (street) {
+    // The address (or the phone) says which street this is. Rules of another street never count,
+    // even if its road is closer to the pin (an entrance set back from the road, a side street).
+    const mine = pickRdtSegment(data.filter((x) => sameStreet(x.s, street)), lat, lng, 50);
+    if (mine) return mine;
+    const other = pickRdtSegment(data, lat, lng, maxM);
+    return other ? { ...other, ambiguous: true, otherStreet: true } : null;
+  }
   const near = data.map((s) => ({ s, d: distToLineM(lat, lng, s.l) })).filter((x) => x.d <= maxM).sort((a, b) => a.d - b.d);
   if (!near.length) return null;
   const first = near[0]!;
@@ -92,6 +110,7 @@ export function rdtRules(seg: RdtSegment, today: CalDate): Rule[] {
 
 /** What we could not say, in plain Swedish, for the "check the sign" text. */
 export function rdtUnclearText(pick: RdtPick): string | null {
+  if (pick.otherStreet) return "Platsen ligger vid en annan gata än vägen som är närmast: läs skylten";
   if (pick.ambiguous) return "Olika regler på vägens två sidor: läs skylten på din sida";
   const s = pick.segments[0];
   if (s?.f) return `Avgift gäller här${s.t ? ` (taxa ${s.t})` : ""}. Avgiftstiderna står på skylten`;
