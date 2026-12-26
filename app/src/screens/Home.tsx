@@ -58,7 +58,8 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const { height: winH, width: winW } = useWindowDimensions();
   const [foldedPref, setFolded] = useState<boolean | null>(null);
   /** The panel starts folded on every screen so as much map as possible shows; the answer stays as one line above the button. */
-  const folded = foldedPref ?? true;
+  // Slim app: the panel is never pulled up (there is nothing more in it).
+  const folded = !EXTRAS || (foldedPref ?? true);
   const bounce = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!folded || unfoldedOnce) { bounce.setValue(0); return; }
@@ -271,6 +272,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
       )}
 
       <View style={s.sheet} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
+        {EXTRAS && (
         <View {...pan.panHandlers} style={{ flexDirection: "row", alignItems: "flex-start", zIndex: 20, elevation: 20 }}>
           <Pressable onPress={() => { unfoldedOnce = true; setFolded(!folded); }} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} style={winH >= 500 ? { flex: 1, paddingTop: 8, paddingBottom: 10, alignItems: "center", minHeight: 48 } : { flex: 1, paddingVertical: 4 }} hitSlop={winH >= 500 ? 0 : 12}>
             {winH >= 500 && <Animated.View style={{ transform: [{ translateY: bounce }] }}><Icon name={folded ? "chevronUp" : "chevronDown"} color={C.blue} size={22} /></Animated.View>}
@@ -279,6 +281,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
           </Pressable>
           {EXTRAS && !act && !picking && ctl.here && winH >= 500 && <ColorKey onOpen={setKeyOpen} />}
         </View>
+        )}
         {folded ? (
           picking
             ? <Btn label={t("pick.choose")} variant="yellow" onPress={() => { const c = pickNow ?? pickCenter; setPicking(false); if (c) ctl.setManualPlace(c.lat, c.lng); }} />
