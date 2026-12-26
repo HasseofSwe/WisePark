@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { EXTRAS } from "../extras";
 import { ActivityIndicator, Animated, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { answerFor, permitNote, whenText } from "../answer";
@@ -128,13 +129,15 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const ownHere = ctl.here ? ctl.st.places.filter((p) => p.rules?.length && distanceMeters({ lat: p.lat, lng: p.lng }, ctl.here!.fix) <= 50)[0] : undefined;
   const ownBan = ownHere?.rules ? nextPlaceBan(ownHere.rules, Date.now()) : null;
   const problem = chk && !a ? chk.problem : undefined;
-  const ans = problem ? {
+  const ansFull = problem ? {
     tone: "warn" as const,
     label: problem === "gps" ? t("seek.gpsLabel", { m: Math.round(ctl.here!.fix.accuracy) }) : t("seek.netLabel"),
     big: problem === "gps" ? t("seek.gpsBig") : t("seek.netBig"),
     sub: problem === "gps" ? t("seek.gpsSub") : t("seek.netSub"),
     map: { tone: "no" as const, label: "?" },
   } : chk ? answerFor(a, lang, t, Date.now(), { noPermission: chk.noPermission, unclear: chk.unclear, reason: chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, prof.boende, t) }) : null;
+  // Slim version: no rule verdict on the map (Hassan 2026-12-26). Only position problems (GPS/net) are shown.
+  const ans = EXTRAS || problem ? ansFull : null;
   const manualFix = ctl.manualPlace ? ctl.here?.fix : null;
   useEffect(() => {
     if (!manualFix) return;
@@ -246,7 +249,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
         <View style={s.fabs} pointerEvents="box-none">
           <View style={winW >= 400 ? { flexDirection: "row", alignItems: "center", gap: 10 } : { gap: 10, alignItems: "flex-start" }}>
           <RoundBtn icon="camera" label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
-          {!act && !keyOpen && (
+          {EXTRAS && !act && !keyOpen && (
             <Pressable onPress={() => ctl.go("nearby")} accessibilityRole="button" accessibilityLabel={t("near.btn")} style={({ pressed }) => [s.nearBtn, pressed && { opacity: 0.8 }]}>
               <Icon name="pin" color={C.ink} size={20} />
               <Text style={{ fontSize: 15, fontWeight: "800", color: C.ink }}>{t("near.btn")}</Text>
@@ -274,7 +277,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
             <View style={s.grab} />
             {folded && winH >= 500 && <Text style={{ fontSize: 13, fontWeight: "800", color: C.blue }}>{t("home.pullHint")}</Text>}
           </Pressable>
-          {!act && !picking && ctl.here && winH >= 500 && <ColorKey onOpen={setKeyOpen} />}
+          {EXTRAS && !act && !picking && ctl.here && winH >= 500 && <ColorKey onOpen={setKeyOpen} />}
         </View>
         {folded ? (
           picking
@@ -327,7 +330,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
                 <LinkBtn label={t("home.allowLocation")} onPress={allowLocation} />
               </>
             )}
-            {ctl.here && ans && (
+            {ctl.here && ansFull && (
               <>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <Text style={[T.mut, { flex: 1 }]} numberOfLines={2}>
@@ -336,8 +339,8 @@ export function Home({ ctl }: { ctl: Ctl }) {
                   {ctl.manualPlace && <Chip label={t("home.manual")} />}
                   {chk?.source === "demo" && <Chip label={t("home.demoRules")} tone="yellow" />}
                 </View>
-                <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />
-                {ownBan && ownHere && (
+                {ans && <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 8 }} />}
+                {EXTRAS && ownBan && ownHere && (
                   <View style={{ marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: C.yellowSoft }}>
                     <Text style={[T.small, { color: C.navy }]}>
                       <Text style={{ fontWeight: "800" }}>{t("rem.ownTitle")}: </Text>
@@ -345,7 +348,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
                     </Text>
                   </View>
                 )}
-                {a?.allowedNow && !chk?.unclear && <BanWarning />}
+                {EXTRAS && a?.allowedNow && !chk?.unclear && <BanWarning />}
               </>
             )}
             {ctl.hereStatus === "error" && !ctl.here && <Text style={T.mut}>{t("home.uncertain")}</Text>}

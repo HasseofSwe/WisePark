@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { EXTRAS } from "../extras";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { nextPlaceBan, type PlaceRule, type Weekday, type WeekParity } from "../../../packages/core/src/index.ts";
 import { checkLocation, placeInfoAt, type CheckResult } from "../api";
@@ -157,7 +158,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
     const ban = allRules.length ? nextPlaceBan(allRules, now) : null;
     body = (
       <>
-        <AnswerBox tone={ans.tone === "ok" && info.check.unclear ? "warn" : ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
+        {EXTRAS && <AnswerBox tone={ans.tone === "ok" && info.check.unclear ? "warn" : ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />}
         <Card>
           <Text style={T.h3}>{t("mp.rulesHere")}</Text>
           <Row first>
@@ -182,7 +183,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
     <Screen top={<TopBar title={title} onBack={onBack} />}>
       {!!place.address && <Text style={[T.mut, { marginBottom: 10 }]}>{place.address}</Text>}
       {body}
-      <OwnTimes ctl={ctl} place={place} />
+      {EXTRAS && <OwnTimes ctl={ctl} place={place} />}
       <Btn label={t("mp.openMap")} variant="primary" onPress={() => { ctl.showTab("home"); ctl.setManualPlace(place.lat, place.lng); }} />
       <Btn label={t("mp.edit")} variant="outline" onPress={onEdit} />
       {confirm ? (

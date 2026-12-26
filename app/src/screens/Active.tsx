@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { whenText } from "../answer";
-import { formatMinutes } from "../../../packages/core/src/index.ts";
+import { formatMinutes, getOperator, zoneLabel } from "../../../packages/core/src/index.ts";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Btn, C, Card, LinkBtn, Screen, T, TopBar } from "../ui/kit";
@@ -9,7 +9,8 @@ import { Map } from "../ui/Map";
 import { EndPick } from "../ui/EndPick";
 import { ClockRing, DurationDial } from "../ui/ClockRing";
 import { NotifOffCard } from "../ui/Permission";
-import { PayApp } from "../ui/PayApp";
+import { OperatorPicker } from "../ui/PayApp";
+import { openOperatorApp } from "../operator-link";
 import { ExitSpotCard } from "../ui/ExitSpotCard";
 import { openDirections } from "../about";
 
@@ -125,6 +126,29 @@ export function Active({ ctl }: { ctl: Ctl }) {
           <LinkBtn label={t("common.cancel")} color={C.mut} onPress={() => setChanging(false)} />
         </Card>
       )}
+      {a.zoneCode && (() => {
+        const op = getOperator(ctl.st.operatorId);
+        const end = until !== null ? new Date(until).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : null;
+        const price = zonePriceSek ? t("zc.price", { price: zonePriceSek }) : "";
+        return (
+          <Card>
+            {op ? (
+              <>
+                <Text style={T.h3}>{t("pay2.how")}</Text>
+                <Text style={[T.body, { marginTop: 4 }]}>{t(end ? "pay2.steps" : "pay2.stepsNoEnd", { app: op.name, zone: zoneLabel(a.zoneCode!), price, time: end ?? "" })}</Text>
+                <Btn label={t("pay2.go", { app: op.name })} variant="yellow" onPress={() => openOperatorApp(op, a.zoneCode)} />
+                <LinkBtn label={t("pay.change")} onPress={() => ctl.update({ operatorId: null })} />
+              </>
+            ) : (
+              <>
+                <Text style={T.h3}>{t("pay2.pickTitle")}</Text>
+                <Text style={[T.mut, { marginTop: 2 }]}>{t("pay2.pickSub")}</Text>
+                <OperatorPicker ctl={ctl} />
+              </>
+            )}
+          </Card>
+        );
+      })()}
       <Btn label={t("active.findCar")} variant="primary" onPress={() => openDirections(a.parkedAt.lat, a.parkedAt.lng)} />
       {a.zoneCode && (
         <Card>
@@ -140,7 +164,6 @@ export function Active({ ctl }: { ctl: Ctl }) {
           )}
         </Card>
       )}
-      <PayApp ctl={ctl} zoneCode={a.zoneCode} />
     </Screen>
   );
 }

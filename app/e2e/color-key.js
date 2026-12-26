@@ -1,4 +1,5 @@
 /**
+ * (Slimmad app: testet kontrollerar att prickarna inte finns, om inte EXPO_PUBLIC_EXTRAS=1.)
  * Test: förklaringsrutan vid färgprickarna (grön/gul/röd) ligger överst och syns hel.
  *   node e2e/color-key.js /tmp/webout
  * Trycker på varje prick, ljust och mörkt läge, och kontrollerar att rutan (a) är det översta
@@ -28,6 +29,8 @@ const srv = http.createServer((req, res) => { let f = path.join(WEB, decodeURICo
     await pg.goto(`http://localhost:${PORT}/app/`); await pg.waitForTimeout(6000);
     for (const name of ["Grön", "Gul", "Röd"]) {
       const dot = pg.locator(`[aria-label^="${name}:"]`).first();
+      // Slimmad version (1.0): inga färgprickar på kartan. Med EXPO_PUBLIC_EXTRAS=1 byggd app testas rutan som förr.
+      if (process.env.EXPO_PUBLIC_EXTRAS !== "1") { if (await dot.count()) problems.push(`${label}: pricken ${name} ska inte visas i slimmad version`); continue; }
       if (!(await dot.count())) { problems.push(`${label}: pricken ${name} finns inte (testet ogiltigt)`); continue; }
       await dot.click(); await pg.waitForTimeout(300);
       const want = (await dot.getAttribute("aria-label")).split(": ").slice(1).join(": ");

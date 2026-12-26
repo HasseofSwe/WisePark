@@ -48,3 +48,23 @@ export function PayApp({ ctl, zoneCode }: { ctl: Ctl; zoneCode?: string | null }
     </View>
   );
 }
+
+/** Pick the parking app once (stored on the account). Used in onboarding, the pay step and the profile. */
+export function OperatorPicker({ ctl, onPick, dark }: { ctl: Ctl; onPick?: () => void; dark?: boolean }) {
+  const cur = ctl.st.operatorId;
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
+      {OPERATORS.map((o) => (
+        <Pressable
+          key={o.id}
+          accessibilityRole="button"
+          accessibilityLabel={o.name}
+          onPress={() => { ctl.update({ operatorId: o.id }); onPick?.(); }}
+          style={{ width: "48%", minHeight: 52, borderRadius: 14, borderWidth: 2, borderColor: o.id === cur ? C.blue : C.border, backgroundColor: o.id === cur ? C.selected : C.field, alignItems: "center", justifyContent: "center" }}
+        >
+          <Text style={{ fontWeight: "800", color: C.navy }}>{o.name}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
