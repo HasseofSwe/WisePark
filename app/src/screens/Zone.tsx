@@ -26,7 +26,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
   const back = () => ctl.go(null);
 
   // Slim flow (no rule verdict in 1.0): a found position starts the parking at once. Parking starts at once and the spot card shows.
-  const auto = !EXTRAS && !!a && !pc?.check.problem;
+  const auto = !EXTRAS && !!pc && (!!a || pc.check.problem === "network") && pc.check.problem !== "gps";
   const started = useRef(false);
   useEffect(() => {
     if (auto && !started.current) { started.current = true; void ctl.confirm(undefined); }
