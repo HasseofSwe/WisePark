@@ -20,11 +20,20 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const hourText = (min: number) => `${pad(Math.floor(min / 60) % 24)}:${pad(min % 60)}`;
 const hh = (min: number) => (min % 60 === 0 ? pad(Math.floor(min / 60) % 24) : hourText(min));
 
-/** "Fre 00–06, jämna veckor" */
+/** "Fre 00–06, jämna veckor" / "Första fre i månaden, apr–okt" / "12 maj 2027 08–16" */
 export function ruleText(lang: Lang, r: PlaceRule): string {
+  const time = `${hh(r.start)}–${hh(r.end === 1440 ? 0 : r.end)}`;
+  if (r.date) return lang === "sv" ? `${r.date.d} ${MONTHS.sv[r.date.m]} ${r.date.y} ${time}` : `${r.date.d} ${MONTHS.en[r.date.m]} ${r.date.y} ${time}`;
   const days = [...r.days].sort().map((d) => DAYS[lang][d]).join(", ");
-  const weeks = translate(lang, r.weeks === "even" ? "pl.weekEven" : r.weeks === "odd" ? "pl.weekOdd" : "pl.weekAll");
-  return `${days} ${hh(r.start)}–${hh(r.end === 1440 ? 0 : r.end)}, ${weeks}`;
+  const parts: string[] = [];
+  if (r.nth?.length) parts.push(translate(lang, r.nth.includes(-1) ? "pl.nthLast" : "pl.nthFirst"));
+  else parts.push(translate(lang, r.weeks === "even" ? "pl.weekEven" : r.weeks === "odd" ? "pl.weekOdd" : "pl.weekAll"));
+  if (r.months?.length) {
+    const m = [...r.months].sort((x, y) => x - y);
+    const run = m.every((v, i) => i === 0 || v === m[i - 1] + 1);
+    parts.push(run && m.length > 2 ? `${MONTHS[lang][m[0]]}–${MONTHS[lang][m[m.length - 1]]}` : m.map((v) => MONTHS[lang][v]).join(", "));
+  }
+  return `${days} ${time}, ${parts.join(", ")}`;
 }
 
 function stockholmHm(at: number): string {

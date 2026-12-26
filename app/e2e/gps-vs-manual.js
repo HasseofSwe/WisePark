@@ -31,6 +31,7 @@ const srv = http.createServer((req, res) => { let f = path.join(WEB, decodeURICo
   });
   const pg = await ctx.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(e.message));
   await pg.goto(`http://localhost:${PORT}/app/`); await pg.waitForTimeout(1500);
+  await pg.getByText("Fel plats? Välj själv").first().click().catch(() => {});
   await pg.getByPlaceholder("Sök adress", { exact: false }).first().fill("Torkel Knutssonsgatan 24");
   await pg.getByText("Torkel Knutssonsgatan 24").first().waitFor({ timeout: 15000 }).catch(() => {});
   await pg.waitForTimeout(2500);

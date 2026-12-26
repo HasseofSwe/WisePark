@@ -18,6 +18,12 @@ export interface PlaceRule {
   start: number;
   /** Minutes after midnight, exclusive; 1440 = midnight at the end of the day. */
   end: number;
+  /** Only the 1st/2nd/3rd/4th (or -1 = last) such weekday of the month, e.g. [1] = "first Friday". */
+  nth?: number[];
+  /** Only these months (1-12), e.g. April-October. Empty/undefined = all year. */
+  months?: number[];
+  /** A single date (one-off cleaning, spring cleaning): `days`, `weeks`, `nth` and `months` are ignored. */
+  date?: { y: number; m: number; d: number };
 }
 
 export interface PlaceBan {
@@ -60,15 +66,32 @@ export function stockholmEpoch(c: CalDate, minute: number): number {
   return guess - stockholmOffsetMin(first) * 60_000;
 }
 
-/** The next time (or the current time) parking is forbidden at a place. Looks 8 weeks ahead. */
+/** 1-4 = the n:th such weekday of its month; the last one is also matched by -1. */
+export function nthMatches(c: CalDate, nth: number[] | undefined): boolean {
+  if (!nth || !nth.length) return true;
+  const n = Math.floor((c.d - 1) / 7) + 1;
+  const isLast = addDays(c, 7).m !== c.m;
+  return nth.includes(n) || (isLast && nth.includes(-1));
+}
+
+/** Does the rule apply on this calendar day? */
+export function ruleAppliesOn(rule: PlaceRule, c: CalDate): boolean {
+  if (rule.date) return rule.date.y === c.y && rule.date.m === c.m && rule.date.d === c.d;
+  if (!rule.days.includes(weekdayOf(c) as Weekday) || !weekMatches(c, rule.weeks)) return false;
+  if (rule.months?.length && !rule.months.includes(c.m)) return false;
+  return nthMatches(c, rule.nth);
+}
+
+/** The next time (or the current time) parking is forbidden at a place. Looks 8 weeks ahead (13 months for month/date rules). */
 export function nextPlaceBan(rules: PlaceRule[], now: number, weeksAhead = 8): PlaceBan | null {
   const today = stockholmDate(new Date(now));
   let best: PlaceBan | null = null;
   for (const rule of rules) {
-    if (!rule.days.length || rule.end <= rule.start) continue;
-    for (let i = -1; i < weeksAhead * 7; i++) {
+    if ((!rule.date && !rule.days.length) || rule.end <= rule.start) continue;
+    const reach = rule.date || rule.months?.length || rule.nth?.length ? 400 : weeksAhead * 7;
+    for (let i = -1; i < reach; i++) {
       const c = addDays(today, i);
-      if (!rule.days.includes(weekdayOf(c) as Weekday) || !weekMatches(c, rule.weeks)) continue;
+      if (!ruleAppliesOn(rule, c)) continue;
       const start = stockholmEpoch(c, rule.start);
       const end = stockholmEpoch(c, rule.end);
       if (end <= now) continue;
