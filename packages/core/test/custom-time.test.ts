@@ -31,9 +31,9 @@ describe("custom time", () => {
   it("cleaning options", () => {
     const deadline = Date.parse("2026-12-23T23:00:00Z");
     const now = Date.parse("2026-12-23T08:00:00Z");
-    expect(cleaningReminderTimes(deadline, now, { eveningMin: 18 * 60, beforeMin: 120 }).map((x) => new Date(x.at).toISOString())).toEqual(["2026-12-23T17:00:00.000Z", "2026-12-23T21:00:00.000Z"]);
-    expect(cleaningReminderTimes(deadline, now, { eveningMin: null, beforeMin: null })).toEqual([]);
-    expect(cleaningReminderTimes(deadline, now, { beforeMin: 0 }).map((x) => x.kind)).toEqual(["evening"]);
+    expect(cleaningReminderTimes(deadline, now, { eveningMin: 18 * 60, beforeMin: 120, aheadMin: null }).map((x) => new Date(x.at).toISOString())).toEqual(["2026-12-23T17:00:00.000Z", "2026-12-23T21:00:00.000Z"]);
+    expect(cleaningReminderTimes(deadline, now, { eveningMin: null, beforeMin: null, aheadMin: null })).toEqual([]);
+    expect(cleaningReminderTimes(deadline, now, { beforeMin: 0, aheadMin: null }).map((x) => x.kind)).toEqual(["evening"]);
   });
 });
 

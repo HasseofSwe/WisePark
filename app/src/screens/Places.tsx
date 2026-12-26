@@ -182,7 +182,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
         </Card>
         {(() => {
           const next = allRules.length ? nextPlaceBan(allRules, now) : null;
-          const times = next && !next.now ? cleaningReminderTimes(next.start, now, { eveningMin: ctl.st.notif.cleanEveMin, beforeMin: ctl.st.notif.cleanBeforeMin }) : [];
+          const times = next && !next.now ? cleaningReminderTimes(next.start, now, { eveningMin: ctl.st.notif.cleanEveMin, beforeMin: ctl.st.notif.cleanBeforeMin, aheadMin: ctl.st.notif.cleanAheadMin }) : [];
           const on = !!place.cleanRemind;
           const toggle = async () => {
             if (!on && !(await ensureNotificationPermission().catch(() => false))) { setDenied(true); return; }

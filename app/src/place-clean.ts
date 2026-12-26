@@ -27,17 +27,17 @@ export async function rulesFor(place: Place): Promise<PlaceRule[]> {
 }
 
 /** Cancels the place's old reminders and schedules new ones (when switched on). Returns the new ids. */
-export async function syncPlaceCleaning(place: Place, notif: Pick<NotifSettings, "cleanEveMin" | "cleanBeforeMin">, t: (k: string, v?: Record<string, string | number>) => string, lang: string, now = Date.now()): Promise<string[]> {
+export async function syncPlaceCleaning(place: Place, notif: Pick<NotifSettings, "cleanEveMin" | "cleanBeforeMin" | "cleanAheadMin">, t: (k: string, v?: Record<string, string | number>) => string, lang: string, now = Date.now()): Promise<string[]> {
   if (place.cleanIds?.length) await cancelReminders(place.cleanIds, "").catch(() => {});
   if (!place.cleanRemind) return [];
   const rules = await rulesFor(place);
   const name = place.name;
   const where = place.address || name;
   const ids: string[] = [];
-  const plan = placeCleaningReminders(rules, now, { eveningMin: notif.cleanEveMin, beforeMin: notif.cleanBeforeMin });
+  const plan = placeCleaningReminders(rules, now, { eveningMin: notif.cleanEveMin, beforeMin: notif.cleanBeforeMin, aheadMin: notif.cleanAheadMin });
   for (const r of plan) {
-    const evening = r.kind === "evening";
-    const id = await scheduleAt(r.at, t(evening ? "pc.evTitle" : "pc.hrTitle", { name }), t(evening ? "pc.evBody" : "pc.hrBody", { place: where, time: hm(r.banStart, lang) }), { kind: "place-clean", placeId: place.id }).catch(() => null);
+    const evening = r.kind !== "hour";
+    const id = await scheduleAt(r.at, t(r.kind === "ahead" ? "pc.ahTitle" : evening ? "pc.evTitle" : "pc.hrTitle", { name }), t(r.kind === "ahead" ? "pc.ahBody" : evening ? "pc.evBody" : "pc.hrBody", { place: where, time: hm(r.banStart, lang) }), { kind: "place-clean", placeId: place.id }).catch(() => null);
     if (id) ids.push(id);
   }
   return ids;
