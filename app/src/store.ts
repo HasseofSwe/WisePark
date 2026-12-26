@@ -76,6 +76,7 @@ export interface NotifSettings {
   /** Street-cleaning reminders: time of day the evening before (minutes after midnight, null = off) and minutes before the cleaning (null/0 = off). */
   cleanEveMin?: number | null;
   cleanBeforeMin?: number | null;
+  cleanAheadMin?: number | null;
   /** Mina platser: remind 24 / 12 / 2 hours before the ban where the car stands. */
   place24: boolean;
   place12: boolean;

@@ -43,6 +43,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
   const gapMin = st.notif.exitGapMin ?? 5;
   const remindMin = st.notif.reminderMin ?? 15;
   const eveMin = st.notif.cleanEveMin === undefined ? 1200 : st.notif.cleanEveMin;
+  const aheadMin = st.notif.cleanAheadMin === undefined ? 720 : st.notif.cleanAheadMin ?? 0;
   const beforeMin = st.notif.cleanBeforeMin === undefined ? 60 : st.notif.cleanBeforeMin ?? 0;
   const fmtSec = (sec: number) => (sec % 60 === 0 ? `${sec / 60} min` : `${sec} s`);
   const [plate, setPlate] = useState("");
@@ -260,6 +261,9 @@ export function Account({ ctl }: { ctl: Ctl }) {
               <>
                 <ValueRow first title={t("notif.cleanEve")} sub={t("notif.cleanEveSub")} valueLabel={eveMin === null ? t("notif.off") : formatClock(eveMin)}>
                   {(close) => <ClockChoice value={eveMin} onChange={(v) => { ctl.update({ notif: { ...st.notif, cleanEveMin: v } }); close(); }} />}
+                </ValueRow>
+                <ValueRow title={t("notif.cleanAhead")} sub={t("notif.cleanAheadSub")} valueLabel={aheadMin === 0 ? t("notif.off") : formatMinutes(aheadMin, lang)}>
+                  {(close) => <TimeChoice options={[0, 360, 720, 1440].map((m) => ({ value: m, label: m === 0 ? t("notif.off") : formatMinutes(m, lang) }))} value={aheadMin} max={1440} onChange={(v) => { ctl.update({ notif: { ...st.notif, cleanAheadMin: v ?? 0 } }); close(); }} />}
                 </ValueRow>
                 <ValueRow title={t("notif.cleanBefore")} sub={t("notif.cleanBeforeSub")} valueLabel={beforeMin === 0 ? t("notif.off") : formatMinutes(beforeMin, lang)}>
                   {(close) => <TimeChoice options={[0, 30, 60, 120].map((m) => ({ value: m, label: m === 0 ? t("notif.off") : formatMinutes(m, lang) }))} value={beforeMin} max={720} onChange={(v) => { ctl.update({ notif: { ...st.notif, cleanBeforeMin: v ?? 0 } }); close(); }} />}
