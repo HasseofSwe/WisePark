@@ -48,6 +48,10 @@ export interface Place {
   rules?: PlaceRule[];
   /** Rules were prefilled from Stockholm's data. */
   fromCity?: boolean;
+  /** Remind before every cleaning day here (evening before + one hour before). */
+  cleanRemind?: boolean;
+  /** Scheduled reminder ids, so they can be replaced. */
+  cleanIds?: string[];
 }
 export interface SignPhoto { id: string; uri: string; at: number; lat?: number; lng?: number; street?: string; sessionId?: string }
 export interface NotifSettings {

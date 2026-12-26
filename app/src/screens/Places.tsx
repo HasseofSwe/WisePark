@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { serviceRulesFromAssessment } from "../place-clean";
+import { cleaningReminderTimes } from "../../../packages/core/src/index.ts";
+import { ensureNotificationPermission } from "../reminders";
 import { EXTRAS } from "../extras";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { nextPlaceBan, type PlaceRule, type Weekday, type WeekParity } from "../../../packages/core/src/index.ts";
@@ -125,6 +128,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
   const [info, setInfo] = useState<{ check: CheckResult; rules: PlaceRule[] } | "error" | null>(null);
   const [tries, setTries] = useState(0);
   const [confirm, setConfirm] = useState(false);
+  const [denied, setDenied] = useState(false);
   const fixed = (FIXED as readonly string[]).includes(place.id);
   useEffect(() => {
     let live = true;
@@ -154,7 +158,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
     const fee = a?.pricePerHourSek ?? (paidRule && "pricePerHourSek" in paidRule ? paidRule.pricePerHourSek : null);
     const cleaningUp = a?.upcoming.find((u) => u.rule.kind === "service_day");
     const own = place.rules ?? [];
-    const allRules = [...info.rules, ...own];
+    const allRules = [...info.rules, ...own, ...(info.rules.length || own.length ? [] : serviceRulesFromAssessment(a))];
     const ban = allRules.length ? nextPlaceBan(allRules, now) : null;
     body = (
       <>
@@ -176,6 +180,25 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
           {own.length > 0 && !info.rules.length && ban && <Row><Text style={[T.small, { flex: 1 }]}>{t("mp.nextBan")}</Text><Text style={[T.b, ban.now ? { color: C.red } : null]}>{ban.now ? t("pl.bannedNow", { time: banTimeText(lang, ban.end, now) }) : `${banTimeText(lang, ban.start, now)} (v ${banWeek(ban.start)})`}</Text></Row>}
           <Text style={[T.small, { marginTop: 8 }]}>{t("mp.source")}</Text>
         </Card>
+        {(() => {
+          const next = allRules.length ? nextPlaceBan(allRules, now) : null;
+          const times = next && !next.now ? cleaningReminderTimes(next.start, now, { eveningMin: ctl.st.notif.cleanEveMin, beforeMin: ctl.st.notif.cleanBeforeMin }) : [];
+          const on = !!place.cleanRemind;
+          const toggle = async () => {
+            if (!on && !(await ensureNotificationPermission().catch(() => false))) { setDenied(true); return; }
+            ctl.update({ places: ctl.st.places.map((p) => (p.id === place.id ? { ...p, cleanRemind: !on } : p)) });
+          };
+          return (
+            <Card>
+              <Text style={T.h3}>{t("pc.title")}</Text>
+              {next ? <Text style={T.mut}>{t("pc.next", { when: next.now ? t("pl.bannedNow", { time: banTimeText(lang, next.end, now) }) : banTimeText(lang, next.start, now) })}</Text> : <Text style={T.mut}>{t("pc.none")}</Text>}
+              {on && times.length > 0 && <Text style={[T.b, { marginTop: 6 }]}>{t("pc.when", { times: times.map((c) => whenText(lang, t, c.at, now)).join(" · ") })}</Text>}
+              {(next || on) && <Btn label={on ? t("pc.on") : t("pc.off")} variant={on ? "outline" : "yellow"} onPress={toggle} />}
+              {denied && <Text style={[T.small, { color: C.red }]}>{t("pc.denied")}</Text>}
+              <Text style={T.small}>{t("pc.where")}</Text>
+            </Card>
+          );
+        })()}
       </>
     );
   }
@@ -191,7 +214,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
       ) : (
         <LinkBtn label={t("mp.remove")} color={C.red} onPress={() => setConfirm(true)} />
       )}
-      <Text style={[T.small, { textAlign: "center", marginTop: 8 }]}>{t("mp.noWatch")}</Text>
+      
     </Screen>
   );
 }

@@ -17,6 +17,7 @@ import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
+import { syncPlaceCleaning } from "./src/place-clean";
 import { clearState, initialState, loadState, newId, recentExit, saveState, userProfile, type AppState } from "./src/store";
 import type { Ctl, Fix, Overlay } from "./src/ctl";
 import { C, applyTheme, themed, type Tab } from "./src/ui/kit";
@@ -188,6 +189,24 @@ export default function App() {
   useEffect(() => {
     if (loaded) saveState(st).catch(() => {});
   }, [st, loaded]);
+
+  // Städpåminnelse för sparade platser: schemalägg om vid start och när platser eller tider ändras.
+  const placeCleanKey = st.places.map((p) => `${p.id}:${p.cleanRemind ? 1 : 0}:${p.lat}:${p.rules?.length ?? 0}`).join("|") + `|${st.notif.cleanEveMin}|${st.notif.cleanBeforeMin}`;
+  useEffect(() => {
+    if (!loaded || Platform.OS === "web") return;
+    const cur = latest.current.st;
+    if (!cur.places.some((p) => p.cleanRemind || p.cleanIds?.length)) return;
+    let dead = false;
+    (async () => {
+      const ids: Record<string, string[]> = {};
+      for (const p of cur.places) {
+        if (!p.cleanRemind && !p.cleanIds?.length) continue;
+        ids[p.id] = await syncPlaceCleaning(p, cur.notif, latest.current.t as never, lang).catch(() => p.cleanIds ?? []);
+      }
+      if (!dead) setSt((c) => ({ ...c, places: c.places.map((p) => (ids[p.id] ? { ...p, cleanIds: ids[p.id] } : p)) }));
+    })();
+    return () => { dead = true; };
+  }, [loaded, placeCleanKey, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- account (Supabase): sign in anonymously, register for push, back up ----
   useEffect(() => {

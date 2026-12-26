@@ -24,4 +24,5 @@ export * from "./ltf-audit.ts";
 export * from "./rdt-area.ts";
 export * from "./stop-point.ts";
 export * from "./nearby.ts";
+export * from "./place-clean.ts";
 export * from "./boende-permit.ts";
