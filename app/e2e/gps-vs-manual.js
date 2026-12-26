@@ -45,7 +45,8 @@ const srv = http.createServer((req, res) => { let f = path.join(WEB, decodeURICo
   const problems = [];
   if (!has(before)) problems.push("testet ogiltigt: vald adress syntes inte före GPS-svaret");
   if (!has(line) && !has(after.split("Dra upp")[0] ?? "")) problems.push("GPS-svaret skrev över den valda adressen: " + line);
-  if (!/Vald plats/.test(after)) problems.push("chippen Vald plats försvann (GPS-svaret tog över): " + after.slice(0, 200));
+  // Slim app: the panel is never pulled up, the chosen place shows as "✓ adress · Ändra" above the button.
+  if (!/Vald plats|✓ Torkel/.test(after)) problems.push("chippen Vald plats försvann (GPS-svaret tog över): " + after.slice(0, 200));
   if (/Hornstull|Hornsgatan/.test(after) && !/Torkel/.test(after)) problems.push("panelen visar GPS-platsen");
   console.log(problems.length ? "PROBLEM:\n" + problems.join("\n") : "OK: vald adress ligger kvar efter sent GPS-svar", errs.length ? errs : "");
   await b.close(); srv.close(); process.exit(problems.length ? 1 : 0);
