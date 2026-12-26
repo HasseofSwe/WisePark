@@ -32,7 +32,7 @@ async function zoomWorks(pg, label) {
   if (!(z1 > z0 && z2 < z1)) problems.push(`${label}: zoomknapparna ändrar inte kartans zoom (${z0} → ${z1} → ${z2})`);
 }
 
-async function check(pg, label, searching) {
+async function check(pg, label, searching, noZoom) {
   const over = await pg.evaluate(() => [...document.querySelectorAll('[role="button"],input')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => (e.getAttribute('aria-label') || e.innerText || e.placeholder || e.tagName).toString().slice(0, 30)));
   over.forEach((n) => problems.push(`${label}: "${n}" sticker utanför skärmens kant`));
   const card = await pg.evaluate(() => { const t = [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && e.textContent.startsWith('Senaste notisen')); if (!t) return null; let c = t; while (c.parentElement && !(getComputedStyle(c).borderTopWidth === '2px')) c = c.parentElement; const z = document.querySelector('[aria-label="Zooma in"]'); const a = c.getBoundingClientRect(); const zr = z && z.getBoundingClientRect(); return { bottom: a.bottom, zoomTop: zr ? zr.top : null, zoomLeft: zr ? zr.left : null, right: a.right }; });
@@ -54,7 +54,7 @@ async function check(pg, label, searching) {
     }
     return out;
   });
-  for (const k of ["+", "−"]) {
+  for (const k of noZoom ? [] : ["+", "−"]) {
     if (searching) { if (r[k] !== "saknas") problems.push(`${label}: knapp ${k} ska vara dold medan sökning pågår men finns (${r[k]})`); }
     else if (r[k] !== "ok") problems.push(`${label}: knapp ${k} ${r[k]}`);
   }
@@ -89,7 +89,9 @@ async function check(pg, label, searching) {
         if (process.env.SHOTS) await pg.screenshot({ path: `${process.env.SHOTS}/${label.replace(/ /g, "_")}.png` });
         if (mode === "notis" && (await pg.getByText("Flytta bilen snart").count())) problems.push(`${label}: "Senaste notisen" ska inte visas på kartan (Hassan 2026-12-24)`);
         if (mode === "start") await zoomWorks(pg, label);
-        await check(pg, label, mode === "sökförslag");
+        // Slimmad app: med pågående parkering visas platskortet i stället för kartan, så inga zoomknappar.
+        if (mode === "pågående" && !(await pg.getByText("Bilen står här").count())) problems.push(`${label}: platskortet "Bilen står här" visades inte`);
+        await check(pg, label, mode === "sökförslag", mode === "pågående");
       } catch (e) { problems.push(`${label}: ${e.message.split("\n")[0]}`); }
       await ctx.close();
     }
