@@ -95,3 +95,32 @@ describe("placeRulesFromService", () => {
     expect(weeksFromText("")).toBe("all");
   });
 });
+
+import { nextPlaceBan as nb2, ruleAppliesOn } from "../src/place-rules.ts";
+describe("flexible cleaning rules", () => {
+  const FRI = 5 as const;
+  const day = (y: number, m: number, d: number) => ({ y, m, d });
+  it("first / last such weekday of the month", () => {
+    const first = { days: [FRI], weeks: "all" as const, start: 0, end: 360, nth: [1] };
+    expect(ruleAppliesOn(first, day(2027, 1, 1))).toBe(true); // fri 1 jan 2027
+    expect(ruleAppliesOn(first, day(2027, 1, 8))).toBe(false);
+    const last = { ...first, nth: [-1] };
+    expect(ruleAppliesOn(last, day(2027, 1, 29))).toBe(true);
+    expect(ruleAppliesOn(last, day(2027, 1, 22))).toBe(false);
+  });
+  it("only some months, looks far ahead", () => {
+    const r = { days: [FRI], weeks: "all" as const, start: 480, end: 720, months: [4, 5, 6, 7, 8, 9, 10] };
+    const ban = nb2([r], Date.UTC(2026, 11, 26, 12));
+    expect(new Date(ban!.start).toISOString().slice(0, 7)).toBe("2027-04");
+  });
+  it("a single date", () => {
+    const r = { days: [], weeks: "all" as const, start: 480, end: 960, date: day(2027, 5, 12) };
+    const ban = nb2([r], Date.UTC(2026, 11, 26, 12));
+    expect(new Date(ban!.start).toISOString().slice(0, 10)).toBe("2027-05-12");
+    expect(nb2([r], Date.UTC(2027, 5, 1))).toBeNull();
+  });
+  it("even weeks still work", () => {
+    const r = { days: [FRI], weeks: "even" as const, start: 0, end: 360 };
+    expect(ruleAppliesOn(r, day(2027, 1, 15))).toBe(true); expect(ruleAppliesOn(r, day(2027, 1, 8))).toBe(false);
+  });
+});

@@ -25,6 +25,7 @@ type Native = {
   setExitGap(sec: number): void;
   setReminderMin(min: number): void;
   cancelReminder(): void;
+  clearAutoParked(): void;
   getLog(): string;
   clearLog(): void;
 };
@@ -110,3 +111,6 @@ export function driveTrail(): { trail: import("../../packages/core/src/index.ts"
 
 /** "Jag har redan parkerat": no reminder for this stop. */
 export function cancelDriveReminder() { try { native()?.cancelReminder(); } catch { /* ignore */ } }
+
+/** The user took over: no automatic "stop the parking" notice for the last time they left the car. */
+export function clearAutoParked() { try { native()?.clearAutoParked(); } catch { /* ignore */ } }

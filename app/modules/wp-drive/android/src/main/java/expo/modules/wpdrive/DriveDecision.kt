@@ -26,6 +26,14 @@ object DriveDecision {
     return if (entered) Transition.NOTIFY_STOP else Transition.SCHEDULE_PARK
   }
 
+  /**
+   * Leaving the car counts as parking by itself: driving off again later (after [MIN_STAY_MS], within [MAX_STAY_MS])
+   * gives "stop the parking" even if the user never tapped "I have parked".
+   */
+  const val MIN_STAY_MS = 10 * 60_000L
+  const val MAX_STAY_MS = 12 * 3600_000L
+  fun autoParkedStop(autoAtMs: Long, nowMs: Long): Boolean = autoAtMs > 0 && nowMs - autoAtMs in MIN_STAY_MS..MAX_STAY_MS
+
   enum class ExitWay { AT_ONCE, VIA_SERVICE, VIA_ALARM }
   fun exitWay(delaySec: Int, trailServiceRunning: Boolean): ExitWay = when {
     delaySec <= 0 -> ExitWay.AT_ONCE

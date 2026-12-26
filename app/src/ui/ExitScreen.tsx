@@ -5,6 +5,8 @@ import { getOperator } from "../../../packages/core/src/index.ts";
 import type { Ctl } from "../ctl";
 import { useT } from "../i18n";
 import { recentExit } from "../store";
+import { clearAutoParked } from "../drive-watch";
+import { openDirections } from "../about";
 import { openOperatorApp } from "../operator-link";
 import { Btn, Card, LinkBtn, Screen, T, TopBar } from "./kit";
 import { Map } from "./Map";
@@ -25,12 +27,13 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
       <Card style={{ marginTop: 12 }}>
         <Text style={T.b}>{a ? t("exit.stands") : t("exit.title")}</Text>
         <Text style={[T.h1, { marginTop: 2 }]}>{e.street || t("exit.here")}</Text>
+        <Btn label={t("active.findCar")} variant="primary" onPress={() => openDirections(e.lat, e.lng)} />
         <Btn label={copied ? t("exit.copied") : t("exit.copy")} variant="outline" onPress={async () => { await Clipboard.setStringAsync(e.street || ""); setCopied(true); }} />
         {op && !changing
           ? <Btn label={t("exit.pay", { app: op.name })} variant="yellow" onPress={() => openOperatorApp(op, null)} />
           : <><Text style={T.b}>{t("exit.pickApp")}</Text><OperatorPicker ctl={ctl} onPick={() => setChanging(false)} /></>}
         {op && !changing && <LinkBtn label={t("exit.changeApp")} onPress={() => setChanging(true)} />}
-        <LinkBtn label={a ? t("exit.stopped") : t("exit.forget")} onPress={() => (a ? ctl.stop() : ctl.update({ lastExit: null }))} />
+        <LinkBtn label={a ? t("exit.stopped") : t("exit.forget")} onPress={() => { if (a) ctl.stop(); else { clearAutoParked(); ctl.update({ lastExit: null }); } }} />
       </Card>
     </Screen>
   );

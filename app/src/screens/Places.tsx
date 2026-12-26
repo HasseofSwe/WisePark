@@ -206,7 +206,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
     <Screen top={<TopBar title={title} onBack={onBack} />}>
       {!!place.address && <Text style={[T.mut, { marginBottom: 10 }]}>{place.address}</Text>}
       {body}
-      {EXTRAS && <OwnTimes ctl={ctl} place={place} />}
+      <OwnTimes ctl={ctl} place={place} />
       <Btn label={t("mp.openMap")} variant="primary" onPress={() => { ctl.showTab("home"); ctl.setManualPlace(place.lat, place.lng); }} />
       <Btn label={t("mp.edit")} variant="outline" onPress={onEdit} />
       {confirm ? (
@@ -219,23 +219,44 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
   );
 }
 
-/** Cleaning times the user read on the sign, saved on the place and shown with the city's times. */
+/** Own cleaning times, one step at a time: kind -> days -> weeks -> months -> time (or a single date -> time). */
+type Kind = "repeat" | "date";
 function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
   const { t, lang } = useT();
-  const [adding, setAdding] = useState(false);
+  const [step, setStep] = useState(0); // 0 = list, 1.. = steps
+  const [kind, setKind] = useState<Kind>("repeat");
   const [days, setDays] = useState<Weekday[]>([]);
   const [weeks, setWeeks] = useState<WeekParity>("all");
+  const [nth, setNth] = useState<number | null>(null); // 1 = first, -1 = last
+  const [months, setMonths] = useState<number[]>([]);
+  const [date, setDate] = useState("");
   const [from, setFrom] = useState("0");
   const [to, setTo] = useState("6");
   const [err, setErr] = useState<string | null>(null);
   const rules = place.rules ?? [];
   const set = (next: PlaceRule[]) => ctl.update({ places: ctl.st.places.map((x) => (x.id === place.id ? { ...x, rules: next } : x)) });
-  const save = () => {
-    const f = Number(from), e = Number(to);
-    if (!days.length) return setErr(t("mp.ownNeedDay"));
+  const reset = () => { setStep(0); setKind("repeat"); setDays([]); setWeeks("all"); setNth(null); setMonths([]); setDate(""); setFrom("0"); setTo("6"); setErr(null); };
+  const last = kind === "repeat" ? 5 : 3; // last step number
+  const parseDate = () => {
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(date.trim());
+    if (!m) return null;
+    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? { y, m: mo, d } : null;
+  };
+  const next = () => {
+    setErr(null);
+    if (kind === "repeat" && step === 2 && !days.length) return setErr(t("mp.ownNeedDay"));
+    if (kind === "date" && step === 2 && !parseDate()) return setErr(t("mp.ownBadDate"));
+    if (step < last) return setStep(step + 1);
+    const f = Number(from.replace(",", ".")), e = Number(to.replace(",", "."));
     if (!Number.isFinite(f) || !Number.isFinite(e) || f < 0 || e > 24 || e <= f) return setErr(t("mp.ownBadTime"));
-    set([...rules, { days: [...days].sort() as Weekday[], weeks, start: Math.round(f * 60), end: Math.round(e * 60) }]);
-    setAdding(false); setDays([]); setWeeks("all"); setErr(null);
+    const times = { start: Math.round(f * 60), end: Math.round(e * 60) };
+    const rule: PlaceRule = kind === "date"
+      ? { days: [], weeks: "all", date: parseDate()!, ...times }
+      : { days: [...days].sort() as Weekday[], weeks, ...times, ...(nth ? { nth: [nth] } : {}), ...(months.length ? { months: [...months].sort((x, y) => x - y) } : {}) };
+    set([...rules, rule]);
+    reset();
   };
   const chip = (on: boolean, label: string, onPress: () => void) => (
     <Pressable key={label} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} aria-selected={on}
@@ -243,36 +264,80 @@ function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
       <Text style={{ fontWeight: "800", color: C.navy }}>{label}</Text>
     </Pressable>
   );
+  const wrap = { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: 8, marginTop: 8 };
+  const monthNames = lang === "sv" ? ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"] : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return (
     <Card>
       <Text style={T.h3}>{t("mp.ownTitle")}</Text>
-      {rules.length === 0 && !adding && <Text style={T.mut}>{t("mp.ownNone")}</Text>}
+      {rules.length === 0 && step === 0 && <Text style={T.mut}>{t("mp.ownNone")}</Text>}
       {rules.map((r, i) => (
         <Row key={i} first={i === 0}>
           <Text style={[T.b, { flex: 1 }]}>{ruleText(lang, r)}</Text>
           <Text style={{ color: C.red, fontWeight: "700" }} accessibilityRole="button" onPress={() => set(rules.filter((_, j) => j !== i))}>{t("mp.ownRemove")}</Text>
         </Row>
       ))}
-      {adding ? (
+      {step > 0 ? (
         <View style={{ marginTop: 10 }}>
-          <Text style={T.small}>{t("mp.ownDays")}</Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
-            {([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((d) => chip(days.includes(d), dayShort(lang, d), () => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]))))}
-          </View>
-          <Text style={[T.small, { marginTop: 10 }]}>{t("mp.ownWeeks")}</Text>
-          <View style={{ flexDirection: "row", gap: 8, marginTop: 6 }}>
-            {([["all", "pl.wAll"], ["even", "pl.wEven"], ["odd", "pl.wOdd"]] as const).map(([w, k]) => chip(weeks === w, t(k), () => setWeeks(w)))}
-          </View>
-          <View style={{ flexDirection: "row", gap: 12, marginTop: 10 }}>
-            <View style={{ flex: 1 }}><Text style={T.small}>{t("mp.ownFrom")}</Text><TextInput accessibilityLabel={t("mp.ownFrom")} keyboardType="number-pad" style={[inputStyle.input, { marginTop: 4 }]} value={from} onChangeText={setFrom} placeholderTextColor={PLACEHOLDER} /></View>
-            <View style={{ flex: 1 }}><Text style={T.small}>{t("mp.ownTo")}</Text><TextInput accessibilityLabel={t("mp.ownTo")} keyboardType="number-pad" style={[inputStyle.input, { marginTop: 4 }]} value={to} onChangeText={setTo} placeholderTextColor={PLACEHOLDER} /></View>
-          </View>
+          <Text style={T.small}>{t("mp.ownStep", { n: step, of: last })}</Text>
+          {step === 1 && (
+            <>
+              <Text style={[T.h3, { marginTop: 4 }]}>{t("mp.ownKind")}</Text>
+              <View style={wrap}>
+                {chip(kind === "repeat", t("mp.ownRepeat"), () => setKind("repeat"))}
+                {chip(kind === "date", t("mp.ownOneDate"), () => setKind("date"))}
+              </View>
+            </>
+          )}
+          {step === 2 && kind === "repeat" && (
+            <>
+              <Text style={[T.h3, { marginTop: 4 }]}>{t("mp.ownDays")}</Text>
+              <View style={wrap}>{([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((d) => chip(days.includes(d), dayShort(lang, d), () => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]))))}</View>
+            </>
+          )}
+          {step === 2 && kind === "date" && (
+            <>
+              <Text style={[T.h3, { marginTop: 4 }]}>{t("mp.ownDate")}</Text>
+              <Text style={T.small}>{t("mp.ownDateHint")}</Text>
+              <TextInput accessibilityLabel={t("mp.ownDate")} placeholder="2027-05-12" style={[inputStyle.input, { marginTop: 6 }]} value={date} onChangeText={setDate} />
+            </>
+          )}
+          {step === 3 && kind === "repeat" && (
+            <>
+              <Text style={[T.h3, { marginTop: 4 }]}>{t("mp.ownWeeks")}</Text>
+              <View style={wrap}>
+                {chip(weeks === "all" && !nth, t("pl.wAll"), () => { setWeeks("all"); setNth(null); })}
+                {chip(weeks === "even", t("mp.ownEven"), () => { setWeeks("even"); setNth(null); })}
+                {chip(weeks === "odd", t("mp.ownOdd"), () => { setWeeks("odd"); setNth(null); })}
+                {chip(nth === 1, t("mp.ownFirst"), () => { setNth(1); setWeeks("all"); })}
+                {chip(nth === -1, t("mp.ownLast"), () => { setNth(-1); setWeeks("all"); })}
+              </View>
+              <Text style={[T.small, { marginTop: 6 }]}>{t("mp.ownWeeksHint")}</Text>
+            </>
+          )}
+          {step === 4 && kind === "repeat" && (
+            <>
+              <Text style={[T.h3, { marginTop: 4 }]}>{t("mp.ownMonths")}</Text>
+              <View style={wrap}>
+                {chip(months.length === 0, t("mp.ownAllYear"), () => setMonths([]))}
+                {monthNames.map((n, i) => chip(months.includes(i + 1), n, () => setMonths((cur) => (cur.includes(i + 1) ? cur.filter((x) => x !== i + 1) : [...cur, i + 1]))))}
+              </View>
+            </>
+          )}
+          {step === last && (
+            <>
+              <Text style={[T.h3, { marginTop: 14 }]}>{t("mp.ownTime")}</Text>
+              <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
+                <View style={{ flex: 1 }}><Text style={T.small}>{t("mp.ownFrom")}</Text><TextInput accessibilityLabel={t("mp.ownFrom")} keyboardType="decimal-pad" style={[inputStyle.input, { marginTop: 4 }]} value={from} onChangeText={setFrom} /></View>
+                <View style={{ flex: 1 }}><Text style={T.small}>{t("mp.ownTo")}</Text><TextInput accessibilityLabel={t("mp.ownTo")} keyboardType="decimal-pad" style={[inputStyle.input, { marginTop: 4 }]} value={to} onChangeText={setTo} /></View>
+              </View>
+            </>
+          )}
           {err && <Text style={{ color: C.red, marginTop: 8 }}>{err}</Text>}
-          <Btn label={t("common.save")} variant="yellow" onPress={save} />
-          <LinkBtn label={t("common.cancel")} color={C.mut} onPress={() => { setAdding(false); setErr(null); }} />
+          <Btn label={step === last ? t("common.save") : t("mp.ownNext")} variant="yellow" onPress={next} />
+          <LinkBtn label={step === 1 ? t("common.cancel") : t("mp.ownBack")} color={C.mut} onPress={() => (step === 1 ? reset() : setStep(step - 1))} />
         </View>
       ) : (
-        <LinkBtn label={t("mp.ownAdd")} onPress={() => setAdding(true)} />
+        <LinkBtn label={t("mp.ownAdd")} onPress={() => setStep(1)} />
       )}
       <Text style={[T.small, { marginTop: 6 }]}>{t("mp.ownNote")}</Text>
     </Card>

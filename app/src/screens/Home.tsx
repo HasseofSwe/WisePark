@@ -56,9 +56,12 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const [searching, setSearching] = useState(false);
   /** The bottom panel can be folded down so the map is visible; only "Jag har parkerat" stays. */
   const { height: winH, width: winW } = useWindowDimensions();
+  /** Slim app: the address search is hidden behind "Fel plats? Välj själv". */
+  const [showSearch, setShowSearch] = useState(false);
   const [foldedPref, setFolded] = useState<boolean | null>(null);
   /** The panel starts folded on every screen so as much map as possible shows; the answer stays as one line above the button. */
-  const folded = foldedPref ?? true;
+  // Slim app: the panel is never pulled up (there is nothing more in it).
+  const folded = !EXTRAS || (foldedPref ?? true);
   const bounce = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!folded || unfoldedOnce) { bounce.setValue(0); return; }
@@ -231,7 +234,12 @@ export function Home({ ctl }: { ctl: Ctl }) {
       </View>
       {!picking && !(crowded && winH < 600) && (
         <View style={s.stack} pointerEvents="box-none">
-          {!act && (
+          {!act && !EXTRAS && !showSearch && ctl.here && !ctl.manualPlace && (
+            <Pressable onPress={() => setShowSearch(true)} accessibilityRole="button" style={[s.search, { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 16, borderRadius: 22 }]}>
+              <Text style={{ fontSize: 14, color: C.blue, fontWeight: "800" }}>{t("home.wrongPlace")}</Text>
+            </Pressable>
+          )}
+          {!act && (EXTRAS || showSearch || !ctl.here || ctl.manualPlace) && (
             <View style={s.search}>
               <AddressSearch fill={ctl.manualPlace ? hereFill : null} near={ctl.here?.fix} onActive={setSearching} onFound={(lat, lng) => { setUnconfirmed(true); ctl.setManualPlace(lat, lng); }} />
               {ctl.here && !searching && !crowded && winH >= 600 && (
@@ -271,6 +279,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
       )}
 
       <View style={s.sheet} onLayout={(e) => setSheetH(Math.round(e.nativeEvent.layout.height))}>
+        {EXTRAS && (
         <View {...pan.panHandlers} style={{ flexDirection: "row", alignItems: "flex-start", zIndex: 20, elevation: 20 }}>
           <Pressable onPress={() => { unfoldedOnce = true; setFolded(!folded); }} accessibilityRole="button" accessibilityLabel={folded ? t("home.unfold") : t("home.fold")} style={winH >= 500 ? { flex: 1, paddingTop: 8, paddingBottom: 10, alignItems: "center", minHeight: 48 } : { flex: 1, paddingVertical: 4 }} hitSlop={winH >= 500 ? 0 : 12}>
             {winH >= 500 && <Animated.View style={{ transform: [{ translateY: bounce }] }}><Icon name={folded ? "chevronUp" : "chevronDown"} color={C.blue} size={22} /></Animated.View>}
@@ -279,6 +288,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
           </Pressable>
           {EXTRAS && !act && !picking && ctl.here && winH >= 500 && <ColorKey onOpen={setKeyOpen} />}
         </View>
+        )}
         {folded ? (
           picking
             ? <Btn label={t("pick.choose")} variant="yellow" onPress={() => { const c = pickNow ?? pickCenter; setPicking(false); if (c) ctl.setManualPlace(c.lat, c.lng); }} />

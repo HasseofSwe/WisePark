@@ -96,6 +96,8 @@ object DriveWatch {
 
   fun setEnabled(c: Context, on: Boolean) { prefs(c).edit().putBoolean("enabled", on).apply() }
   fun isEnabled(c: Context) = prefs(c).getBoolean("enabled", false)
+  /** The user took over (stopped the parking, forgot the spot): no automatic "stop the parking" for the last exit. */
+  fun clearAutoParked(c: Context) { prefs(c).edit().remove("auto_parked").apply() }
   fun setParkingActive(c: Context, on: Boolean) {
     prefs(c).edit().putBoolean("active", on).apply()
     if (on) cancelReminder(c, "parking active")
@@ -156,7 +158,10 @@ object DriveWatch {
     if (entered) { p.edit().remove("last_park").apply(); cancelReminder(c, "driving again") }
     val kind = if (entered) "stop" else "park"
     val now = System.currentTimeMillis()
-    val d = DriveDecision.transition(entered, p.getBoolean("enabled", false), p.getBoolean("active", false), p.getLong("last_$kind", 0L), now, gapMs(c))
+    // Leaving the car counts as parking: driving off later gives "stop the parking" even without "I have parked".
+    val autoParked = entered && DriveDecision.autoParkedStop(p.getLong("auto_parked", 0L), now)
+    if (entered) p.edit().remove("auto_parked").apply()
+    val d = DriveDecision.transition(entered, p.getBoolean("enabled", false), p.getBoolean("active", false) || autoParked, p.getLong("last_$kind", 0L), now, gapMs(c))
     if (d.logLine != null) { log(c, d.logLine); return }
     p.edit().putLong("last_$kind", now).apply()
     if (kind == "park") scheduleExitNotice(c, p.getInt("exit_delay_sec", 60)) else notify(c, kind)
@@ -194,6 +199,7 @@ object DriveWatch {
     val p = prefs(c)
     if (!DriveDecision.shouldFireExitNotice(p.getBoolean("enabled", false), p.getBoolean("active", false))) { log(c, "  notice skipped (off or parking active)"); return }
     notify(c, "park")
+    p.edit().putLong("auto_parked", System.currentTimeMillis()).apply()
     startRichTask(c)
     scheduleReminder(c)
   }

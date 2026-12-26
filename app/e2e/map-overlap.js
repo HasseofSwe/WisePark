@@ -82,6 +82,7 @@ async function check(pg, label, searching, noZoom) {
       const label = `${w}x${h} ${mode}`;
       try {
         if (mode === "sökförslag") {
+          await pg.getByText("Fel plats? Välj själv").first().click({ timeout: 3000 }).catch(() => {});
           const inp = pg.getByPlaceholder(/.+/).first();
           await inp.click(); await inp.fill("Horn"); await pg.waitForTimeout(1500);
           if (!(await pg.getByText("Hornstull").count())) problems.push(`${label}: sökförslag visades inte (testet ogiltigt)`);
