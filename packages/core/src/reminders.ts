@@ -45,10 +45,13 @@ export interface CleaningOpts {
   eveningMin?: number | null;
   /** Minutes before the cleaning for the second reminder; null/0 = none. Default 60. */
   beforeMin?: number | null;
+  /** Minutes before the cleaning for the early-warning reminder; null/0 = none. Default 720 (12 h). */
+  aheadMin?: number | null;
 }
 
-export function cleaningReminderTimes(deadlineAt: number, now: number, opts: CleaningOpts = {}): { at: number; kind: "evening" | "hour" }[] {
-  const out: { at: number; kind: "evening" | "hour" }[] = [];
+export function cleaningReminderTimes(deadlineAt: number, now: number, opts: CleaningOpts = {}): { at: number; kind: "evening" | "hour" | "ahead" }[] {
+  const out: { at: number; kind: "evening" | "hour" | "ahead" }[] = [];
+  const aheadMin = opts.aheadMin === undefined ? 12 * 60 : opts.aheadMin;
   const eveningMin = opts.eveningMin === undefined ? 20 * 60 : opts.eveningMin;
   const beforeMin = opts.beforeMin === undefined ? 60 : opts.beforeMin;
   const gap = Math.max(30, beforeMin ?? 0) + 30;
@@ -60,5 +63,11 @@ export function cleaningReminderTimes(deadlineAt: number, now: number, opts: Cle
     const hour = deadlineAt - beforeMin * 60_000;
     if (hour > now + 60_000) out.push({ at: hour, kind: "hour" });
   }
+  if (aheadMin) {
+    const ahead = deadlineAt - aheadMin * 60_000;
+    const near = (x: number) => out.some((o) => Math.abs(o.at - x) < 45 * 60_000);
+    if (ahead > now + 60_000 && !near(ahead) && ahead < deadlineAt - gap * 60_000) out.push({ at: ahead, kind: "ahead" });
+  }
+  out.sort((a, b) => a.at - b.at);
   return out;
 }

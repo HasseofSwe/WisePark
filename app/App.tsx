@@ -191,7 +191,7 @@ export default function App() {
   }, [st, loaded]);
 
   // Städpåminnelse för sparade platser: schemalägg om vid start och när platser eller tider ändras.
-  const placeCleanKey = st.places.map((p) => `${p.id}:${p.cleanRemind ? 1 : 0}:${p.lat}:${p.rules?.length ?? 0}`).join("|") + `|${st.notif.cleanEveMin}|${st.notif.cleanBeforeMin}`;
+  const placeCleanKey = st.places.map((p) => `${p.id}:${p.cleanRemind ? 1 : 0}:${p.lat}:${p.rules?.length ?? 0}`).join("|") + `|${st.notif.cleanEveMin}|${st.notif.cleanBeforeMin}|${st.notif.cleanAheadMin}`;
   useEffect(() => {
     if (!loaded || Platform.OS === "web") return;
     const cur = latest.current.st;
@@ -486,15 +486,15 @@ export default function App() {
         deadlineReason = "Städning (din sparade tid)";
       }
       // Street cleaning: the evening before (20:00) and one hour before, instead of only 15 minutes before.
-      const cleaning = deadlineAt && ns.move && !ownBan?.now && (ownBan || plan.some((r) => r.kind === "service_day") || /^Städning/.test(a.deadlineReason ?? "")) ? cleaningReminderTimes(deadlineAt, now, { eveningMin: ns.cleanEveMin, beforeMin: ns.cleanBeforeMin }) : [];
+      const cleaning = deadlineAt && ns.move && !ownBan?.now && (ownBan || plan.some((r) => r.kind === "service_day") || /^Städning/.test(a.deadlineReason ?? "")) ? cleaningReminderTimes(deadlineAt, now, { eveningMin: ns.cleanEveMin, beforeMin: ns.cleanBeforeMin, aheadMin: ns.cleanAheadMin }) : [];
       const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan
         .filter((r) => !(cleaning.length && r.kind === "service_day"))
         .map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
       for (const c of cleaning)
         reminders.push({
           at: c.at,
-          title: c.kind === "evening" ? t("rem.cleanEveTitle") : t("rem.cleanHourTitle"),
-          body: c.kind === "evening" ? t("rem.cleanEveBody", { street, when: whenText(lang, t, deadlineAt!, c.at), time: hm(deadlineAt!) }) : t("rem.cleanHourBody", { street, time: hm(deadlineAt!) }),
+          title: c.kind === "hour" ? t("rem.cleanHourTitle") : c.kind === "ahead" ? t("rem.cleanAheadTitle") : t("rem.cleanEveTitle"),
+          body: c.kind === "hour" ? t("rem.cleanHourBody", { street, time: hm(deadlineAt!) }) : t("rem.cleanEveBody", { street, when: whenText(lang, t, deadlineAt!, c.at), time: hm(deadlineAt!) }),
           kind: "move",
         });
       if (ownBan && ns.move) {

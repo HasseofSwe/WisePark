@@ -106,7 +106,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
         {a.allowedNow && !pc.check.unclear && <BanWarning />}
         {EXTRAS && a.allowedNow && a.minutesUntilDeadline !== null && (() => {
           const nowMs = Date.now();
-          const cleaning = /^(Servicedag|Städning)/.test(a.deadlineReason ?? "") ? cleaningReminderTimes(nowMs + a.minutesUntilDeadline * 60_000, nowMs, { eveningMin: ctl.st.notif.cleanEveMin, beforeMin: ctl.st.notif.cleanBeforeMin }) : [];
+          const cleaning = /^(Servicedag|Städning)/.test(a.deadlineReason ?? "") ? cleaningReminderTimes(nowMs + a.minutesUntilDeadline * 60_000, nowMs, { eveningMin: ctl.st.notif.cleanEveMin, beforeMin: ctl.st.notif.cleanBeforeMin, aheadMin: ctl.st.notif.cleanAheadMin }) : [];
           const times = cleaning.length
             ? cleaning.map((c) => whenText(lang, t, c.at, nowMs)).join(" · ")
             : whenText(lang, t, nowMs + Math.max(0, a.minutesUntilDeadline - ctl.st.notif.soonMinutes) * 60_000, nowMs);

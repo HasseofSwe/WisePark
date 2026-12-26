@@ -7,7 +7,7 @@ import { nextPlaceBan, type PlaceRule } from "./place-rules.ts";
 
 export interface PlaceCleanReminder {
   at: number;
-  kind: "evening" | "hour";
+  kind: "evening" | "hour" | "ahead";
   /** Start of the ban the reminder is about. */
   banStart: number;
 }
@@ -19,7 +19,7 @@ export interface PlaceCleanReminder {
 export function placeCleaningReminders(
   rules: PlaceRule[],
   now: number,
-  opts: { eveningMin?: number | null; beforeMin?: number | null } = {},
+  opts: { eveningMin?: number | null; beforeMin?: number | null; aheadMin?: number | null } = {},
   count = 4,
 ): PlaceCleanReminder[] {
   const out: PlaceCleanReminder[] = [];
