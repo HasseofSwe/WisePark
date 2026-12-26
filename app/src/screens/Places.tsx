@@ -158,7 +158,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
     const ban = allRules.length ? nextPlaceBan(allRules, now) : null;
     body = (
       <>
-        <AnswerBox tone={ans.tone === "ok" && info.check.unclear ? "warn" : ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
+        {EXTRAS && <AnswerBox tone={ans.tone === "ok" && info.check.unclear ? "warn" : ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />}
         <Card>
           <Text style={T.h3}>{t("mp.rulesHere")}</Text>
           <Row first>
