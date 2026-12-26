@@ -235,7 +235,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
       {!picking && !(crowded && winH < 600) && (
         <View style={s.stack} pointerEvents="box-none">
           {!act && !EXTRAS && !showSearch && ctl.here && !ctl.manualPlace && (
-            <Pressable onPress={() => setShowSearch(true)} accessibilityRole="button" style={[s.search, { alignSelf: "flex-start", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20 }]}>
+            <Pressable onPress={() => setShowSearch(true)} accessibilityRole="button" style={[s.search, { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 16, borderRadius: 22 }]}>
               <Text style={{ fontSize: 14, color: C.blue, fontWeight: "800" }}>{t("home.wrongPlace")}</Text>
             </Pressable>
           )}
