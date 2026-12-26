@@ -33,7 +33,7 @@ const srv = http.createServer((req, res) => {
   await step("5-klar", () => tap("Gör det senare"));
   await step("5b-oppna-kartan", () => tap("Öppna kartan"));
   await step("6-karta", async () => {});
-  await step("6b-sok", async () => { await pg.getByPlaceholder("Sök adress", { exact: false }).first().fill("Kungsholmsgatan"); });
+  await step("6b-sok", async () => { await pg.getByText("Fel plats? Välj själv").first().click().catch(() => {}); await pg.getByPlaceholder("Sök adress", { exact: false }).first().fill("Kungsholmsgatan"); });
   await step("7-jag-har-parkerat", () => tap("Jag har parkerat"));
   await step("7b-bil-fragas-forst", async () => { await pg.getByRole("textbox").first().fill("ABC123"); await tap("Spara och fortsätt"); });
   await pg.getByText("Bevaka och påminn mig").or(pg.getByText("Till kartan")).first().waitFor({ timeout: 30000 }).catch(() => {}); await pg.screenshot({ path: `${OUT}/8-svar.png` }); console.log("svar:", (await pg.innerText("body")).replace(/\s+/g, " ").slice(0, 200));

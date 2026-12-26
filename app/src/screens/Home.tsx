@@ -56,6 +56,8 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const [searching, setSearching] = useState(false);
   /** The bottom panel can be folded down so the map is visible; only "Jag har parkerat" stays. */
   const { height: winH, width: winW } = useWindowDimensions();
+  /** Slim app: the address search is hidden behind "Fel plats? Välj själv". */
+  const [showSearch, setShowSearch] = useState(false);
   const [foldedPref, setFolded] = useState<boolean | null>(null);
   /** The panel starts folded on every screen so as much map as possible shows; the answer stays as one line above the button. */
   // Slim app: the panel is never pulled up (there is nothing more in it).
@@ -232,7 +234,12 @@ export function Home({ ctl }: { ctl: Ctl }) {
       </View>
       {!picking && !(crowded && winH < 600) && (
         <View style={s.stack} pointerEvents="box-none">
-          {!act && (
+          {!act && !EXTRAS && !showSearch && ctl.here && !ctl.manualPlace && (
+            <Pressable onPress={() => setShowSearch(true)} accessibilityRole="button" style={[s.search, { alignSelf: "flex-start", paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20 }]}>
+              <Text style={{ fontSize: 14, color: C.blue, fontWeight: "800" }}>{t("home.wrongPlace")}</Text>
+            </Pressable>
+          )}
+          {!act && (EXTRAS || showSearch || !ctl.here || ctl.manualPlace) && (
             <View style={s.search}>
               <AddressSearch fill={ctl.manualPlace ? hereFill : null} near={ctl.here?.fix} onActive={setSearching} onFound={(lat, lng) => { setUnconfirmed(true); ctl.setManualPlace(lat, lng); }} />
               {ctl.here && !searching && !crowded && winH >= 600 && (
