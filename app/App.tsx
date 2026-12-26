@@ -12,7 +12,7 @@ import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedCh
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
-import { cancelDriveReminder, syncDriveWatch } from "./src/drive-watch";
+import { cancelDriveReminder, clearAutoParked, syncDriveWatch } from "./src/drive-watch";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
@@ -454,7 +454,8 @@ export default function App() {
   const confirm = useCallback(async (minutes?: number, override?: { fix: Fix; check: CheckResult }) => {
     const pc = override ?? parkCheck;
     const plate = latest.current.st.selectedPlate;
-    if (!pc?.check.assessment || !plate) return;
+    if (!pc || !plate) return;
+    // No city data here (or no network): the parking still starts, just without rule-based reminders.
     const a = pc.check.assessment;
     const street = pc.check.streetName ?? "gatan";
     setBusy(true);
@@ -469,13 +470,13 @@ export default function App() {
       const hm = (ms: number) => new Date(ms).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
       const ns = latest.current.st.notif;
       const warn = ns.soonMinutes;
-      const plan = reminderPlan(a, street, warn).filter((r) => (r.kind === "paid_starts" || r.kind === "max_duration" ? ns.soon : ns.move));
+      const plan = (a ? reminderPlan(a, street, warn) : []).filter((r) => (r.kind === "paid_starts" || r.kind === "max_duration" ? ns.soon : ns.move));
       const text = (r: (typeof plan)[number]) =>
         r.kind === "paid_starts"
           ? { title: t("rem.paidTitle"), body: t("rem.paidBody", { street, in: duration(lang, warn) }) }
-          : { title: t("rem.moveTitle"), body: t("rem.moveBody", { reason: reasonText(lang, a.deadlineReason ?? ""), time: hm(now + (a.minutesUntilDeadline ?? 0) * 60_000), street }) };
-      let deadlineAt = a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
-      let deadlineReason = a.deadlineReason;
+          : { title: t("rem.moveTitle"), body: t("rem.moveBody", { reason: reasonText(lang, a?.deadlineReason ?? ""), time: hm(now + (a?.minutesUntilDeadline ?? 0) * 60_000), street }) };
+      let deadlineAt = a && a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
+      let deadlineReason = a?.deadlineReason ?? null;
       // A saved place with own cleaning times: warn right away and use the time as deadline when it comes first.
       const ownPlace = latest.current.st.places
         .filter((p) => p.rules?.length && distanceMeters({ lat: p.lat, lng: p.lng }, pc.fix) <= 50)
@@ -486,7 +487,7 @@ export default function App() {
         deadlineReason = "Städning (din sparade tid)";
       }
       // Street cleaning: the evening before (20:00) and one hour before, instead of only 15 minutes before.
-      const cleaning = deadlineAt && ns.move && !ownBan?.now && (ownBan || plan.some((r) => r.kind === "service_day") || /^Städning/.test(a.deadlineReason ?? "")) ? cleaningReminderTimes(deadlineAt, now, { eveningMin: ns.cleanEveMin, beforeMin: ns.cleanBeforeMin, aheadMin: ns.cleanAheadMin }) : [];
+      const cleaning = deadlineAt && ns.move && !ownBan?.now && (ownBan || plan.some((r) => r.kind === "service_day") || /^Städning/.test(a?.deadlineReason ?? "")) ? cleaningReminderTimes(deadlineAt, now, { eveningMin: ns.cleanEveMin, beforeMin: ns.cleanBeforeMin, aheadMin: ns.cleanAheadMin }) : [];
       const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan
         .filter((r) => !(cleaning.length && r.kind === "service_day"))
         .map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
@@ -524,7 +525,7 @@ export default function App() {
           deadlineAt, endAt,
           deadlineReason, reminderIds,
           reminders,
-          street, zoneCode: a.zoneCode, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
+          street, zoneCode: a?.zoneCode ?? null, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
         },
       });
       setParkCheck(null);
@@ -580,6 +581,7 @@ export default function App() {
     try {
       const r = await stopParking(a.sessionId, a.partnerSessionId);
       await cancelReminders(a.departureNoticeId ? [...a.reminderIds, a.departureNoticeId] : a.reminderIds, a.sessionId);
+      clearAutoParked();
       setSt((cur) => ({ ...cur, active: null }));
       // Ingen "Parkeringen avslutad"-remsa: det som hände syns i Historik, inte som kvarglömd rad på skärmen.
       void r;
