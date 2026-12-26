@@ -37,7 +37,7 @@ const STATES = {
 /** Buttons whose job is to leave the app or need the phone (camera, other apps): an attempt counts as working. */
 const SKIP = [/^Ta bort|Radera|Logga ut|Ta bort allt/i];
 /** Buttons that may legitimately show the same screen again with test data (map already centred, same answer on re-check). */
-const SAME_OK = [/^Zooma (in|ut)$/, /^Visa var jag är$/, /^Kolla igen$/, /^Sök$/, /^Spara$/, /^Skicka testnotis$/, /^Spara och fortsätt$/]; // sista två: andra trycket ger samma meddelande (testnotis skickad, "fyll i regnummer")
+const SAME_OK = [/^(Kopiera adress|Adressen är kopierad)$/, /^Zooma (in|ut)$/, /^Visa var jag är$/, /^Kolla igen$/, /^Sök$/, /^Spara$/, /^Skicka testnotis$/, /^Spara och fortsätt$/]; // sista två: andra trycket ger samma meddelande (testnotis skickad, "fyll i regnummer")
 
 async function open(browser, state) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 59.31779, longitude: 18.05723, accuracy: 8 }, permissions: ["geolocation"], locale: "sv-SE", timezoneId: "Europe/Stockholm" });
