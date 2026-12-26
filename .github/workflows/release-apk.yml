@@ -1,0 +1,34 @@
+name: APK till release
+# Lägger en färdig APK (från en körning av "Android APK") som en vanlig nedladdningsfil under Releases,
+# så den går att hämta direkt på en telefon. Starta: Actions -> "APK till release" -> run_id från APK-körningen.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Körnings-id för Android APK (siffran sist i körningens adress)"
+        required: true
+  push:
+    branches: [claude/project-thread-1zlv86-rel]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hämta APK
+        run: |
+          RUN="${{ github.event.inputs.run_id }}"
+          [ -n "$RUN" ] || RUN="$(cat .github/release-run-id)"
+          echo "RUN=$RUN" >> "$GITHUB_ENV"
+          gh run download "$RUN" -n wisepark-apk -D /tmp/apk
+          ls -la /tmp/apk
+          SHA="$(gh run view "$RUN" --json headSha --jq .headSha | cut -c1-7)"
+          echo "SHA=$SHA" >> "$GITHUB_ENV"
+          cp /tmp/apk/*.apk "/tmp/wisepark-$SHA.apk"
+      - name: Skapa release
+        run: |
+          gh release create "apk-$SHA" "/tmp/wisepark-$SHA.apk" --title "WisePark APK $SHA" --notes "Android-APK byggd från $SHA (körning $RUN). Öppna den här sidan på telefonen och tryck på .apk-filen." --prerelease || gh release upload "apk-$SHA" "/tmp/wisepark-$SHA.apk" --clobber
