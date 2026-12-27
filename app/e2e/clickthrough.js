@@ -32,12 +32,13 @@ const STATES = {
   "utan parkering": { ...BASE },
   "pågående parkering": { ...BASE, active: ACTIVE },
   "vald parkeringstid": { ...BASE, active: { ...ACTIVE, endAt: now + 60 * 60000, deadlineAt: now + 180 * 60000, reminders: [{ at: now + 45 * 60000, title: "x", body: "x", kind: "end" }] } },
+  "bil lämnad (notis)": { ...BASE, lastExit: { lat: 59.31779, lng: 18.05723, at: now - 120000, street: "Krukmakargatan 12", zoneCode: null } },
   "ingen bil": { ...BASE, cars: [], selectedPlate: null },
 };
 /** Buttons whose job is to leave the app or need the phone (camera, other apps): an attempt counts as working. */
 const SKIP = [/^Ta bort|Radera|Logga ut|Ta bort allt/i];
 /** Buttons that may legitimately show the same screen again with test data (map already centred, same answer on re-check). */
-const SAME_OK = [/^(Kopiera adress|Adressen är kopierad)$/, /^Zooma (in|ut)$/, /^Visa var jag är$/, /^Kolla igen$/, /^Sök$/, /^Spara$/, /^Skicka testnotis$/, /^Spara och fortsätt$/]; // sista två: andra trycket ger samma meddelande (testnotis skickad, "fyll i regnummer")
+const SAME_OK = [/^(Kopiera adress|Adressen är kopierad|Öppna parkeringsapp)$/, /^Zooma (in|ut)$/, /^Visa var jag är$/, /^Kolla igen$/, /^Sök$/, /^Spara$/, /^Skicka testnotis$/, /^Spara och fortsätt$/]; // sista två: andra trycket ger samma meddelande (testnotis skickad, "fyll i regnummer")
 
 async function open(browser, state) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, geolocation: { latitude: 59.31779, longitude: 18.05723, accuracy: 8 }, permissions: ["geolocation"], locale: "sv-SE", timezoneId: "Europe/Stockholm" });
@@ -60,7 +61,7 @@ async function open(browser, state) {
   const errs = [];
   pg.on("pageerror", (e) => errs.push(e.message));
   pg.on("filechooser", () => pg.evaluate(() => window.__left++));
-  await pg.goto(`http://localhost:${PORT}/app/`);
+  await pg.goto(`http://localhost:${PORT}/app/` + (/notis/.test(process.env.STATE || "") ? "#notis" : ""));
   await pg.waitForTimeout(2500);
   return { ctx, pg, errs };
 }

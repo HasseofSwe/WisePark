@@ -582,7 +582,7 @@ export default function App() {
       const r = await stopParking(a.sessionId, a.partnerSessionId);
       await cancelReminders(a.departureNoticeId ? [...a.reminderIds, a.departureNoticeId] : a.reminderIds, a.sessionId);
       clearAutoParked();
-      setSt((cur) => ({ ...cur, active: null }));
+      setSt((cur) => ({ ...cur, active: null, lastExit: null }));
       // Ingen "Parkeringen avslutad"-remsa: det som hände syns i Historik, inte som kvarglömd rad på skärmen.
       void r;
     } catch (e) {
@@ -653,6 +653,10 @@ export default function App() {
       } else if (r.notification.request.content.data?.kind === "ongoing") {
         setOverlay(null);
         setTab(latest.current.st.active ? "active" : "home");
+      } else if (!latest.current.st.active && recentExit(latest.current.st)) {
+        // "Har du stängt av parkeringen?" after an automatic parking: the place card with "Öppna parkeringsapp".
+        setOverlay(null);
+        setTab("home");
       } else if (latest.current.st.active) {
         // Any other reminder ("Glöm inte stänga av parkeringen", "Snart slut") opens the parking page with its big button.
         setOverlay(null);
