@@ -172,7 +172,7 @@ const sv = {
   "zone.demoPay": "Testa låtsasbetalning",
   "zone.reminders": "Påminnelser",
   "zone.retry": "Försök igen",
-  "zone.uncertainBody": "Vi startar ingen betalning när vi saknar regler. Fota skylten så får du svaret direkt.",
+  "zone.uncertainBody": "Vi saknar regler här. Du kan ändå parkera – dubbelkolla skylten.",
 
   "active.title": "Pågående parkering",
   "active.none": "Ingen pågående parkering",
@@ -1180,7 +1180,7 @@ const en: Dict = {
   "zone.demoPay": "Try a pretend payment",
   "zone.reminders": "Reminders",
   "zone.retry": "Try again",
-  "zone.uncertainBody": "We never start a payment without rules. Photograph the sign to get the answer right away.",
+  "zone.uncertainBody": "We have no rules here. You can still park – double-check the sign.",
 
   "active.title": "Active parking",
   "active.none": "No active parking",
