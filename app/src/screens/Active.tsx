@@ -57,8 +57,6 @@ export function Active({ ctl }: { ctl: Ctl }) {
   // Extending makes sense when a time was chosen and the rules allow more.
   const room = a.endAt != null ? (a.deadlineAt ? Math.floor((a.deadlineAt - a.endAt) / 60_000) : Infinity) : 0;
   const canExtend = a.endAt != null && room >= 1;
-  const zonePrice = a.paidRules?.find((r) => r.kind === "paid" && r.zoneCode === a.zoneCode && r.pricePerHourSek > 0);
-  const zonePriceSek = zonePrice && zonePrice.kind === "paid" ? zonePrice.pricePerHourSek : 0;
   const end = async () => { await ctl.stop(); ctl.showTab("home"); };
   return (
     <Screen top={top}>
@@ -129,13 +127,12 @@ export function Active({ ctl }: { ctl: Ctl }) {
       {a.zoneCode && (() => {
         const op = getOperator(ctl.st.operatorId);
         const end = until !== null ? new Date(until).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : null;
-        const price = zonePriceSek ? t("zc.price", { price: zonePriceSek }) : "";
         return (
           <Card>
             {op ? (
               <>
                 <Text style={T.h3}>{t("pay2.how")}</Text>
-                <Text style={[T.body, { marginTop: 4 }]}>{t(end ? "pay2.steps" : "pay2.stepsNoEnd", { app: op.name, zone: zoneLabel(a.zoneCode!), price, time: end ?? "" })}</Text>
+                <Text style={[T.body, { marginTop: 4 }]}>{t(end ? "pay2.steps" : "pay2.stepsNoEnd", { app: op.name, zone: zoneLabel(a.zoneCode!), time: end ?? "" })}</Text>
                 <Btn label={t("pay2.go", { app: op.name })} variant="yellow" onPress={() => openOperatorApp(op, a.zoneCode)} />
                 <LinkBtn label={t("pay.change")} onPress={() => ctl.update({ operatorId: null })} />
               </>
@@ -157,7 +154,7 @@ export function Active({ ctl }: { ctl: Ctl }) {
           ) : (
             <>
               <Text style={T.h3}>{t("zc.title")}</Text>
-              <Text style={[T.mut, { marginTop: 4 }]}>{t("zc.body", { zone: a.zoneCode, price: zonePriceSek ? t("zc.price", { price: zonePriceSek }) : "" })}</Text>
+              <Text style={[T.mut, { marginTop: 4 }]}>{t("zc.body", { zone: a.zoneCode })}</Text>
               <Btn label={t("zc.yes")} variant="outline" onPress={() => setZoneOk(true)} />
               <Btn label={t("zc.no")} variant="outline" onPress={() => ctl.showTab("sign")} />
             </>

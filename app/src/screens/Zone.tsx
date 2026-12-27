@@ -74,7 +74,6 @@ export function Zone({ ctl }: { ctl: Ctl }) {
 
   const op = getOperator(ctl.st.operatorId);
   const isPaid = a.allowedNow && a.paidNow && !!a.zoneCode;
-  const priceTxt = a.pricePerHourSek ? t("zc.price", { price: a.pricePerHourSek }) : "";
   const full0 = a.minutesUntilDeadline !== null && a.minutesUntilDeadline <= 720 ? Math.max(10, a.minutesUntilDeadline) : 360;
   const m0 = Math.min(mins ?? Math.min(60, full0), full0);
   const endTxt = mins === null ? null : new Date(Date.now() + m0 * 60_000).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -86,7 +85,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
           {op ? (
             <>
               <Text style={T.h3}>{t("pay2.how")}</Text>
-              <Text style={[T.body, { marginTop: 4 }]}>{t(endTxt ? "pay2.steps" : "pay2.stepsNoEnd", { app: op.name, zone: zoneLabel(a.zoneCode!), price: priceTxt, time: endTxt ?? "" })}</Text>
+              <Text style={[T.body, { marginTop: 4 }]}>{t(endTxt ? "pay2.steps" : "pay2.stepsNoEnd", { app: op.name, zone: zoneLabel(a.zoneCode!), time: endTxt ?? "" })}</Text>
             </>
           ) : (
             <>

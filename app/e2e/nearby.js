@@ -72,7 +72,7 @@ async function session(browser, opts, fn) {
     ok(seen.garage >= 1, "garagedata hämtades");
     ok(/Testgaraget/.test(body), "garaget visas i listan");
     await p.getByText("Testgaraget").first().click();
-    await p.getByText("Besökstaxa: 20 kr/tim").first().waitFor({ timeout: 5000 });
+    await p.getByText("Avgift kan gälla").first().waitFor({ timeout: 5000 });
     const gd = await p.innerText("body");
     await shot(p, "4-garage");
     ok(/Zonkod: 1234/.test(gd) && /40 besöksplatser/.test(gd), "garagedetalj med zonkod och platser");

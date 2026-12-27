@@ -155,7 +155,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
     const a = info.check.assessment;
     const ans = answerFor(a, lang, t, now, { noPermission: info.check.noPermission, unclear: info.check.unclear, reason: info.check.match.confidence !== "high" ? info.check.match.reason : undefined });
     const paidRule = a?.upcoming.find((u) => u.rule.kind === "paid")?.rule;
-    const fee = a?.pricePerHourSek ?? (paidRule && "pricePerHourSek" in paidRule ? paidRule.pricePerHourSek : null);
+    const fee = !!a?.paidNow || !!paidRule;
     const cleaningUp = a?.upcoming.find((u) => u.rule.kind === "service_day");
     const own = place.rules ?? [];
     const allRules = [...info.rules, ...own, ...(info.rules.length || own.length ? [] : serviceRulesFromAssessment(a))];
@@ -167,7 +167,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
           <Text style={T.h3}>{t("mp.rulesHere")}</Text>
           <Row first>
             <Text style={[T.small, { flex: 1 }]}>{t("mp.fee")}</Text>
-            <Text style={T.b}>{fee ? `${fee} kr/tim${a?.zoneCode ? ` · ${a.zoneCode}` : ""}` : a ? t("mp.noFeeNow") : t("mp.unknown")}</Text>
+            <Text style={T.b}>{fee ? `${t("ans.fee")}${a?.zoneCode ? ` · ${a.zoneCode}` : ""}` : a ? t("mp.noFeeNow") : t("mp.unknown")}</Text>
           </Row>
           {info.rules.length > 0 ? (
             <>
