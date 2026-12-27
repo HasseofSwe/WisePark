@@ -2,6 +2,7 @@ import { BanWarning } from "../ui/BanWarning";
 import { OperatorPicker } from "../ui/PayApp";
 import { openOperatorApp } from "../operator-link";
 import { useEffect, useRef, useState } from "react";
+import * as Clipboard from "expo-clipboard";
 import { EXTRAS } from "../extras";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { cleaningReminderTimes, formatMinutes, getOperator, zoneLabel } from "../../../packages/core/src/index.ts";
@@ -61,16 +62,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
   const ans = answerFor(a, lang, t, Date.now(), { noPermission: pc.check.noPermission, unclear: pc.check.unclear, reason: pc.check.match.confidence !== "high" ? pc.check.match.reason : undefined, extra: permitNote(pc.check, userProfile(ctl.st).boende, t) });
   const demoRules = pc.check.source === "demo";
   if (!a)
-    return (
-      <Screen top={<TopBar title={street || t("ans.unsure")} onBack={back} />}>
-        <Card>
-          <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
-          <Text style={[T.mut, { marginTop: 10 }]}>{t("zone.uncertainBody")}</Text>
-          <Btn label={t("home.camera")} variant="yellow" onPress={() => ctl.showTab("sign")} />
-          <LinkBtn label={t("zone.retry")} onPress={ctl.iParked} />
-        </Card>
-      </Screen>
-    );
+    return <NoRules ctl={ctl} street={street} tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />;
 
   const op = getOperator(ctl.st.operatorId);
   const isPaid = a.allowedNow && a.paidNow && !!a.zoneCode;
@@ -171,3 +163,24 @@ function Seeking({ ctl }: { ctl: Ctl }) {
   );
 }
 
+
+/** No rules for this spot: a short yellow warning, but the user can always park, open their parking app and copy the address. */
+function NoRules({ ctl, street, tone, label, big, sub }: { ctl: Ctl; street: string; tone: "ok" | "warn" | "no" | "info"; label: string; big: string; sub?: string }) {
+  const { t } = useT();
+  const [copied, setCopied] = useState(false);
+  const op = getOperator(ctl.st.operatorId);
+  return (
+    <Screen top={<TopBar title={street || t("ans.unsure")} onBack={() => ctl.go(null)} />}>
+      <Card>
+        <AnswerBox tone={tone} label={label} big={big} sub={sub} />
+        <Btn label={t("exit.park")} variant="yellow" onPress={() => ctl.confirm(undefined)} disabled={ctl.busy} />
+        {op
+          ? <Btn label={t("exit.openApp")} variant="outline" onPress={() => openOperatorApp(op, null)} />
+          : <><Text style={[T.b, { marginTop: 10 }]}>{t("exit.pickApp")}</Text><OperatorPicker ctl={ctl} /></>}
+        <Btn label={copied ? t("exit.copied") : t("exit.copy")} variant="outline" onPress={async () => { await Clipboard.setStringAsync(street || "").catch(() => {}); setCopied(true); }} />
+        <LinkBtn label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
+        <LinkBtn label={t("zone.retry")} onPress={ctl.iParked} />
+      </Card>
+    </Screen>
+  );
+}
