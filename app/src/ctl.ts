@@ -38,7 +38,7 @@ export interface Ctl {
   locateHere: (ask: boolean) => Promise<void>;
   iParked: () => Promise<void>;
   /** Start the parking (after the answer is shown). */
-  confirm: (minutes?: number) => Promise<void>;
+  confirm: (minutes?: number, override?: { fix: Fix; check: CheckResult }) => Promise<void>;
   /** Lengthen the chosen parking time by this many minutes (capped at the rules' deadline). */
   extend: (minutes: number) => Promise<void>;
   /** Set the parking time to this many minutes from now (null = until the rules say move), capped at the rules' deadline, and re-plan the reminder. */

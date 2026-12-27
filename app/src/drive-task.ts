@@ -7,7 +7,7 @@
  */
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
-import { FixWait, getOperator, pickStopPoint } from "../../packages/core/src/index.ts";
+import { FixWait, pickStopPoint } from "../../packages/core/src/index.ts";
 import { checkLocation, setVehicleProfile, streetNameAt } from "./api";
 import { CHANNEL_REMINDERS, ensureChannels } from "./channels";
 import { dismissParkNotice, driveTrail } from "./drive-watch";
@@ -56,17 +56,9 @@ export async function runDriveExit(): Promise<void> {
   const check = await checkLocation(fix.lat, fix.lng, fix.accuracy);
   const street = check.streetName ?? (await streetNameAt(fix.lat, fix.lng).catch(() => ""));
   await saveState({ ...(await loadState()), lastExit: { lat: fix.lat, lng: fix.lng, at, street, zoneCode: check.zoneCode } });
-  const op = getOperator(st.operatorId);
-  const haveRules = !!check.assessment && check.match.confidence === "high" && !check.problem && !check.unclear;
-  // The notice itself is just the clear call to action; street, rules and pay button wait behind the tap.
+  // The notice has no buttons: tapping it opens WisePark on the place card ("Har du parkerat?").
   const body = t("drive.parkBody");
-  const actions = [
-    { identifier: "done", buttonTitle: t("drive.doneBtn"), options: { opensAppToForeground: false } },
-    ...(haveRules && op ? [{ identifier: "pay", buttonTitle: t("pay.open", { app: op.name }), options: { opensAppToForeground: true } }] : []),
-    ...(!haveRules ? [{ identifier: "sign", buttonTitle: t("drive.signBtn"), options: { opensAppToForeground: true } }] : []),
-    { identifier: "open", buttonTitle: t("drive.openBtn"), options: { opensAppToForeground: true } },
-  ];
-  await Notifications.setNotificationCategoryAsync(DRIVE_CATEGORY, actions);
+  await Notifications.setNotificationCategoryAsync(DRIVE_CATEGORY, []);
   await ensureChannels(lang);
   await Notifications.scheduleNotificationAsync({
     identifier: "wp-drive-exit",
@@ -74,6 +66,8 @@ export async function runDriveExit(): Promise<void> {
       title: t("drive.parkTitle"),
       body,
       categoryIdentifier: DRIVE_CATEGORY,
+      autoDismiss: false, // stays until the user removes it
+      sticky: false,
       data: { kind: "driveExit", zone: check.zoneCode ?? "" },
       ...({ channelId: CHANNEL_REMINDERS } as object),
     },

@@ -107,7 +107,8 @@ object DriveWatch {
   fun setReminderMin(c: Context, min: Int) { prefs(c).edit().putInt("reminder_min", DriveDecision.clampReminderMin(min)).apply() }
   private fun reminderAlarm(c: Context): PendingIntent =
     PendingIntent.getBroadcast(c, 4714, Intent(c, ReminderReceiver::class.java).setPackage(c.packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-  private fun scheduleReminder(c: Context) {
+  private fun scheduleReminder(c: Context, kind: String = "park") {
+    prefs(c).edit().putString("reminder_kind", kind).apply()
     val min = prefs(c).getInt("reminder_min", 15)
     val delay = DriveDecision.reminderDelayMs(min) ?: return
     val am = c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
@@ -117,7 +118,9 @@ object DriveWatch {
   /** Cancels a coming reminder and removes one already shown. */
   fun cancelReminder(c: Context, why: String = "done") {
     try { (c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).cancel(reminderAlarm(c)) } catch (_: Exception) {}
-    try { NotificationManagerCompat.from(c).cancel(7104) } catch (_: Exception) {}
+    try { NotificationManagerCompat.from(c).cancel(7104); NotificationManagerCompat.from(c).cancel(7105) } catch (_: Exception) {}
+    // The user says the parking is ended (in the app): the "stop the parking" notice goes too.
+    if (why == "app") try { NotificationManagerCompat.from(c).cancel(7102) } catch (_: Exception) {}
     log(c, "  reminder off ($why)")
   }
   /** Is the first notice still waiting in the shade? A swipe, a tap or a button press removes it. */
@@ -125,8 +128,27 @@ object DriveWatch {
     val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     nm.activeNotifications.any { it.id == 7101 || it.tag == "wp-drive-exit" }
   } catch (_: Exception) { true }
+  private fun stopNoticeStillShown(c: Context): Boolean = try {
+    (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications.any { it.id == 7102 }
+  } catch (_: Exception) { true }
+  /** "Har du stängt av parkeringen?" once more, if the first one is still in the shade and the user has not answered. */
+  private fun fireStopReminder(c: Context) {
+    val p = prefs(c)
+    val nm = NotificationManagerCompat.from(c)
+    if (!p.getBoolean("enabled", false) || !nm.areNotificationsEnabled() || !stopNoticeStillShown(c)) { log(c, "stop reminder skipped"); return }
+    val t = texts(c, "stop")
+    val launch = c.packageManager.getLaunchIntentForPackage(c.packageName)?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP) }
+    val tap = PendingIntent.getActivity(c, 3, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val n = NotificationCompat.Builder(c, CHANNEL)
+      .setSmallIcon(c.applicationInfo.icon)
+      .setContentTitle(t.first).setContentText(t.second)
+      .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
+      .setAutoCancel(false).setContentIntent(tap).build()
+    try { nm.notify(7105, n); log(c, "  notified: stop reminder") } catch (e: SecurityException) { log(c, "  notify denied") }
+  }
   fun fireReminder(c: Context) {
     val p = prefs(c)
+    if (p.getString("reminder_kind", "park") == "stop") { fireStopReminder(c); return }
     val nm = NotificationManagerCompat.from(c)
     val d = DriveDecision.reminder(p.getBoolean("enabled", false), p.getBoolean("active", false), noticeStillShown(c), nm.areNotificationsEnabled())
     if (d != DriveDecision.Reminder.FIRE) { log(c, d.logLine ?: "reminder skipped"); return }
@@ -139,7 +161,7 @@ object DriveWatch {
     val done = PendingIntent.getBroadcast(c, 4715, Intent(c, ReminderDoneReceiver::class.java).setPackage(c.packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val n = NotificationCompat.Builder(c, CHANNEL)
       .setSmallIcon(c.applicationInfo.icon)
-      .setContentTitle(o.optString("reminderTitle", "Glöm inte starta parkeringen"))
+      .setContentTitle(o.optString("reminderTitle", "Glöm inte att parkera"))
       .setContentText(o.optString("reminderBody", "Du klev ur bilen för en stund sedan. Tryck för att se vad som gäller."))
       .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
       .setAutoCancel(true).setContentIntent(tap).setDeleteIntent(done)
@@ -164,7 +186,7 @@ object DriveWatch {
     val d = DriveDecision.transition(entered, p.getBoolean("enabled", false), p.getBoolean("active", false) || autoParked, p.getLong("last_$kind", 0L), now, gapMs(c))
     if (d.logLine != null) { log(c, d.logLine); return }
     p.edit().putLong("last_$kind", now).apply()
-    if (kind == "park") scheduleExitNotice(c, p.getInt("exit_delay_sec", 60)) else notify(c, kind)
+    if (kind == "park") scheduleExitNotice(c, p.getInt("exit_delay_sec", 60)) else { notify(c, kind); scheduleReminder(c, "stop") }
   }
 
   /** Shortest time between two notices of the same kind (user setting, default 5 min). */
@@ -229,13 +251,13 @@ object DriveWatch {
       .setSmallIcon(c.applicationInfo.icon)
       .setContentTitle(t.first).setContentText(t.second)
       .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
-      .setAutoCancel(true).setContentIntent(tap).build()
+      .setAutoCancel(false).setContentIntent(tap).build()
     try { nm.notify(if (kind == "park") 7101 else 7102, n); log(c, "  notified: $kind") } catch (e: SecurityException) { log(c, "  notify denied") }
   }
 
   private fun texts(c: Context, kind: String): Pair<String, String> {
-    val sv = Pair(if (kind == "park") "Glöm inte starta parkeringen" else "Glöm inte att stänga av parkeringen",
-      if (kind == "park") "Tryck för att se gatan och vad som gäller här." else "Du verkar börja åka. Stoppa parkeringen i din parkeringsapp.")
+    val sv = Pair(if (kind == "park") "Glöm inte att parkera" else "Har du stängt av parkeringen?",
+      if (kind == "park") "Tryck här för att öppna WisePark." else "Tryck här för att öppna din parkeringsapp.")
     val raw = prefs(c).getString("texts", null) ?: return sv
     return try {
       val o = org.json.JSONObject(raw)
