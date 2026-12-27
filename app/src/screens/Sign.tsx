@@ -77,8 +77,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
     const time = allDay ? t("sign.allDay") : `${hhmm(r.start)}–${hhmm(r.end)}`;
     if (r.kind === "reserved") return [allDay ? t("sign.days.all") : `${days} ${time}`, lang === "sv" ? reservedText(r.only_for) : t("sign.kind.reserved")];
     const what = r.kind === "max_duration" ? t("sign.kind.max_duration", { dur: formatDuration(r.max_minutes ?? 0) }) : t(`sign.kind.${r.kind}` as Key);
-    const price = r.kind === "paid" && r.price_per_hour ? ` ${r.price_per_hour} kr/tim` : "";
-    return [days, `${time} ${what}${price}`];
+    return [days, `${time} ${what}`];
   };
 
   const shown = shot ? photos[0] : null;

@@ -29,9 +29,9 @@ export function whenText(lang: Lang, t: TFn, ms: number, now = Date.now()): stri
   return `${d.toLocaleDateString(loc, { weekday: "long" })} ${hm}`;
 }
 
-/** "Avgift 26 kr/tim", or just "Avgift" when the amount is unknown (read from a sign). */
-function feeText(t: TFn, price: number | null): string {
-  return price && price > 0 ? t("ans.feeAmount", { price }) : t("ans.fee");
+/** "Avgift kan gälla": we never show prices, since payment happens in the user's own parking app. */
+function feeText(t: TFn): string {
+  return t("ans.fee");
 }
 
 export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.now(), opts: { unclear?: boolean | { what?: string; general?: boolean }; reason?: string; extra?: string | null; noPermission?: boolean } = {}): Answer {
@@ -53,14 +53,13 @@ export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.n
   // Older results (server) lack the new fields: fall back to the upcoming list.
   const nextPaid = a.nextPaidStart !== undefined ? a.nextPaidStart : a.paidNow ? null : paidRule?.minutesUntil ?? null;
   const paidUntil = a.paidUntil ?? null;
-  const upcomingPrice = paidRule?.rule.kind === "paid" ? paidRule.rule.pricePerHourSek : null;
   let price: string;
   if (a.paidNow) {
-    const fee = feeText(t, a.pricePerHourSek);
+    const fee = feeText(t);
     price = paidUntil != null ? t("ans.paidUntil", { fee, time: at(paidUntil) }) : t("ans.paidAlways", { fee });
     if (paidUntil != null) price += " " + (nextPaid != null ? t("ans.thenFreeUntil", { time: at(nextPaid) }) : t("ans.thenFree"));
   } else {
-    price = nextPaid != null ? t("ans.freeThenFee", { fee: feeText(t, upcomingPrice ?? a.pricePerHourSek), time: at(nextPaid) }) : t("ans.freeNoFee");
+    price = nextPaid != null ? t("ans.freeThenFee", { fee: feeText(t), time: at(nextPaid) }) : t("ans.freeNoFee");
   }
   const u = opts.unclear;
   const caveat = !u ? ""
@@ -82,7 +81,7 @@ export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.n
     big,
     sub,
     map: a.paidNow
-      ? { tone: "paid", label: a.pricePerHourSek ? t("map.price", { price: a.pricePerHourSek }) : t("ans.fee") }
+      ? { tone: "paid", label: t("ans.fee") }
       : { tone: "free", label: t("ans.free") },
   };
 }
@@ -100,10 +99,9 @@ export function permitNote(chk: { boende?: boolean; boendeExpired?: boolean; boe
 
 /** Price line for the confirmation sheet. */
 export function priceText(a: Assessment, lang: Lang, t: TFn, now = Date.now()): string {
-  if (a.paidNow && a.pricePerHourSek) return t("map.price", { price: a.pricePerHourSek });
   if (a.paidNow) return t("ans.fee");
   const paid = a.upcoming.find((u) => u.rule.kind === "paid");
   if (paid && paid.rule.kind === "paid")
-    return t("conf.priceLater", { price: paid.rule.pricePerHourSek, time: whenText(lang, t, now + paid.minutesUntil * 60_000, now) });
+    return t("conf.priceLater", { time: whenText(lang, t, now + paid.minutesUntil * 60_000, now) });
   return t("conf.priceFree");
 }
