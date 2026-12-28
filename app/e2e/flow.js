@@ -1,4 +1,4 @@
-/** Flödestest: öppna → Jag har parkerat → Bevaka och påminn mig → Min parkering → Hitta bilen/Avsluta, plus Fota skylt-fliken. */
+/** Flödestest: öppna → Starta parkering → Bevaka och påminn mig → Min parkering → Hitta bilen/Avsluta, plus Fota skylt-fliken. */
 const { chromium } = require("playwright");
 const http = require("http"), fs = require("fs"), path = require("path");
 const WEB = path.resolve(process.argv[2] || "/tmp/webout"), OUT = process.argv[3] || "/tmp/flow";
@@ -30,11 +30,12 @@ const srv = http.createServer((req, res) => {
   await step("2-avstigning", () => tap("Kom igång"));
   await step("3-behorighet", () => tap("Fortsätt"));
   await step("4-bil", () => tap("Inte nu"));
-  await step("5-klar", () => tap("Gör det senare"));
+  await step("5-appval", () => tap("Gör det senare"));
+  await step("5a-klar", () => pg.getByRole("button", { name: "EasyPark" }).click());
   await step("5b-oppna-kartan", () => tap("Öppna kartan"));
   await step("6-karta", async () => {});
   await step("6b-sok", async () => { await pg.getByText("Fel plats? Välj själv").first().click().catch(() => {}); await pg.getByPlaceholder("Sök adress", { exact: false }).first().fill("Kungsholmsgatan"); });
-  await step("7-jag-har-parkerat", () => tap("Jag har parkerat"));
+  await step("7-starta-parkering", () => tap("Starta parkering"));
   await step("7b-bil-fragas-forst", async () => { await pg.getByRole("textbox").first().fill("ABC123"); await tap("Spara och fortsätt"); });
   await pg.getByText("Bevaka och påminn mig").or(pg.getByText("Till kartan")).first().waitFor({ timeout: 30000 }).catch(() => {}); await pg.screenshot({ path: `${OUT}/8-svar.png` }); console.log("svar:", (await pg.innerText("body")).replace(/\s+/g, " ").slice(0, 200));
   console.log((await pg.getByText("Kolla även förbudsskyltar").count()) ? "förbudsvarning syns" : "FEL: ingen förbudsvarning i svaret");

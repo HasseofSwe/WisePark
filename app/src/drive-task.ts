@@ -8,7 +8,8 @@
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import { FixWait, pickStopPoint } from "../../packages/core/src/index.ts";
-import { checkLocation, setVehicleProfile, streetNameAt } from "./api";
+import { checkLocation, setVehicleProfile, stopParking, streetNameAt } from "./api";
+import { cancelReminders } from "./reminders";
 import { CHANNEL_REMINDERS, ensureChannels } from "./channels";
 import { dismissParkNotice, driveTrail } from "./drive-watch";
 import { deviceLang, translate, type Key } from "./i18n";
@@ -38,7 +39,21 @@ async function goodFix(maxMs = 25_000): Promise<Fix | null> {
   return b ? { lat: b.lat, lng: b.lng, accuracy: b.accuracy } : null;
 }
 
-export async function runDriveExit(): Promise<void> {
+/**
+ * You drove off: the native side has sent the one "Har du stängt av parkeringen?" notice. WisePark's own parking
+ * ends here, so no more time reminders come and nothing has to be confirmed. The parking app itself is the user's.
+ */
+export async function endParkingAfterDrive(): Promise<void> {
+  const st = await loadState();
+  const a = st.active;
+  if (!a) return;
+  await stopParking(a.sessionId, a.partnerSessionId).catch(() => {});
+  await cancelReminders(a.departureNoticeId ? [...a.reminderIds, a.departureNoticeId] : a.reminderIds, a.sessionId).catch(() => {});
+  await saveState({ ...(await loadState()), active: null, lastExit: null });
+}
+
+export async function runDriveExit(mode: string = "exit"): Promise<void> {
+  if (mode === "stop") return endParkingAfterDrive();
   const st = await loadState();
   if (!st.detectParking || (st.active && !st.active.departed)) return;
   const lang = st.lang ?? deviceLang();

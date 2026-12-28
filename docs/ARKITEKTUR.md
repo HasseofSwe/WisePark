@@ -82,3 +82,8 @@ Läget, roadmap, beslutsloggen, risker och länkar finns i Claude-dokumentet.
 
 ## Beslut 2026-12-11: radikalt förenklad v1
 Bara 1) var bilen står (Jag har parkerat, karta, hitta bilen) och 2) skyltfoto med svar. Allt annat borttaget ur UI och död kod (PR #42, v0.10.0); återbyggs först när användare ber om det. Kvar: en enkel "flytta bilen"-påminnelse efter "Bevaka och påminn mig". Ingen bakgrundsplats/"Always"-behörighet och ingen AR i v1.
+
+## Beslut 2026-12-28: Starta parkering + en enda avkörningsnotis
+- Startsidans knapp heter "Starta parkering" (förut "Jag har parkerat"). Från notis-/bilplats går den till Min parkering: adressen kopieras automatiskt, "Öppna <vald app>" och "Hitta till bilen" ligger där. Parkeringsappen väljs i förväg (onboarding/Profil).
+- Digital P-skiva: vid tidsbegränsad gratisparkering ("Max X") visar Min parkering ankomsttid, max tid och när påminnelsen kommer (15 min före, ändras i Notiser).
+- "Har du stängt av parkeringen?" skickas EN gång när man kör iväg (ingen andra påminnelse, ingen knapp, ingen bekräftelse). WiseParks egen parkering avslutas då av sig själv (headless-task `WpDriveExit` med mode=stop; app i förgrunden kollar `lastStopNotice()`), så inga fler tidspåminnelser kommer. Kod: `DriveWatch.kt`, `DriveTaskService.kt`, `src/drive-task.ts`, `ExitScreen.tsx`. Oprovat på riktig telefon.
