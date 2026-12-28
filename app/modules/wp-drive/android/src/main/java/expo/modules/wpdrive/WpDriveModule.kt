@@ -31,6 +31,7 @@ class WpDriveModule : Module() {
     Function("setExitGap") { sec: Int -> DriveWatch.setExitGap(ctx, sec) }
     Function("setReminderMin") { min: Int -> DriveWatch.setReminderMin(ctx, min) }
     Function("cancelReminder") { DriveWatch.cancelReminder(ctx, "app") }
+    Function("getStopAt") { DriveWatch.stopAt(ctx).toDouble() }
     Function("getLog") { DriveWatch.getLog(ctx) }
     Function("clearLog") { DriveWatch.clearLog(ctx) }
   }

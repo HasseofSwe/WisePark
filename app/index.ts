@@ -10,7 +10,7 @@ import { runDriveExit } from "./src/drive-task";
 
 installCrashHandler();
 // Started by the native WpDrive module when you leave the car with the app closed.
-if (Platform.OS === "android") AppRegistry.registerHeadlessTask("WpDriveExit", () => async () => { try { await runDriveExit(); } catch { /* the plain notice stays */ } });
+if (Platform.OS === "android") AppRegistry.registerHeadlessTask("WpDriveExit", () => async (data: { mode?: string }) => { try { await runDriveExit(data?.mode); } catch { /* the plain notice stays */ } });
 flushCrashes();
 
 registerRootComponent(() => createElement(ErrorBoundary, null, createElement(App)));

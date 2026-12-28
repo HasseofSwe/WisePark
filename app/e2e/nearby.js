@@ -103,7 +103,7 @@ async function session(browser, opts, fn) {
     ok(seen.wide >= 1, "1 km-sökning gjordes");
     await p.getByRole("button", { name: "Tillbaka" }).first().click();
     await p.waitForTimeout(500);
-    ok(await p.getByRole("button", { name: "Jag har parkerat" }).first().isVisible(), "tillbaka till kartan");
+    ok(await p.getByRole("button", { name: "Starta parkering" }).first().isVisible(), "tillbaka till kartan");
   });
 
   await session(b, { noService: true, noGarage: true }, async (p) => {

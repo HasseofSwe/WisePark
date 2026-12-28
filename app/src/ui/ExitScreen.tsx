@@ -9,8 +9,9 @@ import { clearAutoParked } from "../drive-watch";
 import type { Ctl } from "../ctl";
 import { useT } from "../i18n";
 import { recentExit } from "../store";
+import { openDirections } from "../about";
 import { openOperatorApp } from "../operator-link";
-import { AnswerBox, Btn, Card, LinkBtn, Screen, T, TopBar } from "./kit";
+import { AnswerBox, Btn, C, Card, LinkBtn, Screen, T, TopBar } from "./kit";
 import { Map } from "./Map";
 import { OperatorPicker } from "./PayApp";
 
@@ -40,8 +41,14 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
     : !full ? { tone: "warn" as const, label: t("exit.noData"), big: t("exit.checkSign"), sub: undefined }
     : full.tone === "no" ? { tone: "no" as const, label: t("exit.maybeBanned"), big: t("exit.checkSign"), sub: full.sub }
     : full;
+  const hm = (ms: number) => new Date(ms).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+  // Time-limited free parking ("Max 2 tim"): the digital parking disc card with the arrival time and when we remind.
+  const maxM = a?.deadlineReason?.match(/^Max (.+)$/);
+  const pskiva = a && maxM ? { max: maxM[1], remindAt: a.reminders.find((r) => r.at > Date.now())?.at ?? null } : null;
   const park = async () => {
     setPressed(true);
+    await Clipboard.setStringAsync(e.street || "").catch(() => {});
+    setCopied(true);
     if (a || !ctl.st.selectedPlate) return;
     try {
       const c = check ?? (await checkLocation(e.lat, e.lng, 15));
@@ -59,9 +66,18 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
           <Btn label={t("exit.park")} variant="yellow" onPress={park} />
         ) : (
           <>
+            <Text style={[T.mut, { marginBottom: 4 }]}>{t("exit.pasteHint")}</Text>
+            {a && pskiva && (
+              <Card style={{ backgroundColor: C.selected, marginBottom: 8 }}>
+                <Text style={T.h3}>{t("pskiva.title")}</Text>
+                <Text style={T.b}>{t("pskiva.arrived", { time: hm(a.startedAt), max: pskiva.max })}</Text>
+                {pskiva.remindAt && <Text style={T.mut}>{t("pskiva.remind", { time: hm(pskiva.remindAt) })}</Text>}
+              </Card>
+            )}
             {op && !changing
-              ? <Btn label={t("exit.openApp")} variant="yellow" onPress={() => openOperatorApp(op, null)} />
+              ? <Btn label={t("exit.openNamed", { app: op.name })} variant="yellow" onPress={() => openOperatorApp(op, null)} />
               : <><Text style={T.b}>{t("exit.pickApp")}</Text><OperatorPicker ctl={ctl} onPick={() => setChanging(false)} /></>}
+            <LinkBtn label={t("active.findCar")} onPress={() => openDirections(e.lat, e.lng)} />
             <Btn label={copied ? t("exit.copied") : t("exit.copy")} variant="outline" onPress={async () => { await Clipboard.setStringAsync(e.street || ""); setCopied(true); }} />
             {op && !changing && <LinkBtn label={t("exit.changeApp")} onPress={() => setChanging(true)} />}
           </>

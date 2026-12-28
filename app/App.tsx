@@ -12,7 +12,7 @@ import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedCh
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
-import { cancelDriveReminder, clearAutoParked, syncDriveWatch } from "./src/drive-watch";
+import { cancelDriveReminder, clearAutoParked, lastStopNotice, syncDriveWatch } from "./src/drive-watch";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
@@ -591,6 +591,18 @@ export default function App() {
       setBusy(false);
     }
   }, [t]);
+
+  // You drove off and the one "Har du stängt av parkeringen?" notice went out: WisePark's own parking ends by itself.
+  useEffect(() => {
+    if (!loaded || Platform.OS !== "android") return;
+    const check = () => {
+      const a = latest.current.st.active;
+      if (a && lastStopNotice() > a.startedAt + 60_000) void stop();
+    };
+    check();
+    const sub = RNAppState.addEventListener("change", (x) => { if (x === "active") check(); });
+    return () => sub.remove();
+  }, [loaded, stop]);
 
   // The parking in the notification bar (Android): street and until when.
   const ongoing = useMemo(() => {

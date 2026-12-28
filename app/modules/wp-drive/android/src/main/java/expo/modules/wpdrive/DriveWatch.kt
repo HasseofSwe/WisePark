@@ -62,6 +62,16 @@ object DriveWatch {
   fun dismissPark(c: Context) { NotificationManagerCompat.from(c).cancel(7101) }
 
   /** Starts the JS task that looks up street and rules and replaces the plain notice. */
+  /** When the user drives off with a parking active: ends WisePark's own parking (JS task, app closed or not). */
+  private fun startStopTask(c: Context) {
+    try {
+      c.startService(Intent(c, DriveTaskService::class.java).putExtra("mode", "stop"))
+      com.facebook.react.HeadlessJsTaskService.acquireWakeLockNow(c)
+      log(c, "  stop task started")
+    } catch (e: Exception) { log(c, "  stop task failed: ${e.message}") }
+  }
+  fun stopAt(c: Context): Long = prefs(c).getLong("stop_at", 0L)
+
   private fun startRichTask(c: Context) {
     if (!hasBgLocation(c)) { log(c, "  rich notice: no background location"); return }
     try {
@@ -128,27 +138,10 @@ object DriveWatch {
     val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     nm.activeNotifications.any { it.id == 7101 || it.tag == "wp-drive-exit" }
   } catch (_: Exception) { true }
-  private fun stopNoticeStillShown(c: Context): Boolean = try {
-    (c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).activeNotifications.any { it.id == 7102 }
-  } catch (_: Exception) { true }
-  /** "Har du stängt av parkeringen?" once more, if the first one is still in the shade and the user has not answered. */
-  private fun fireStopReminder(c: Context) {
-    val p = prefs(c)
-    val nm = NotificationManagerCompat.from(c)
-    if (!p.getBoolean("enabled", false) || !nm.areNotificationsEnabled() || !stopNoticeStillShown(c)) { log(c, "stop reminder skipped"); return }
-    val t = texts(c, "stop")
-    val launch = c.packageManager.getLaunchIntentForPackage(c.packageName)?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP) }
-    val tap = PendingIntent.getActivity(c, 3, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    val n = NotificationCompat.Builder(c, CHANNEL)
-      .setSmallIcon(c.applicationInfo.icon)
-      .setContentTitle(t.first).setContentText(t.second)
-      .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
-      .setAutoCancel(false).setContentIntent(tap).build()
-    try { nm.notify(7105, n); log(c, "  notified: stop reminder") } catch (e: SecurityException) { log(c, "  notify denied") }
-  }
   fun fireReminder(c: Context) {
     val p = prefs(c)
-    if (p.getString("reminder_kind", "park") == "stop") { fireStopReminder(c); return }
+    // The "stop the parking" notice is sent once: an old alarm of that kind does nothing.
+    if (p.getString("reminder_kind", "park") == "stop") { log(c, "stop reminder skipped (sent once)"); return }
     val nm = NotificationManagerCompat.from(c)
     val d = DriveDecision.reminder(p.getBoolean("enabled", false), p.getBoolean("active", false), noticeStillShown(c), nm.areNotificationsEnabled())
     if (d != DriveDecision.Reminder.FIRE) { log(c, d.logLine ?: "reminder skipped"); return }
@@ -186,7 +179,7 @@ object DriveWatch {
     val d = DriveDecision.transition(entered, p.getBoolean("enabled", false), p.getBoolean("active", false) || autoParked, p.getLong("last_$kind", 0L), now, gapMs(c))
     if (d.logLine != null) { log(c, d.logLine); return }
     p.edit().putLong("last_$kind", now).apply()
-    if (kind == "park") scheduleExitNotice(c, p.getInt("exit_delay_sec", 60)) else { notify(c, kind); scheduleReminder(c, "stop") }
+    if (kind == "park") scheduleExitNotice(c, p.getInt("exit_delay_sec", 60)) else { notify(c, kind); p.edit().putLong("stop_at", now).apply(); startStopTask(c) }
   }
 
   /** Shortest time between two notices of the same kind (user setting, default 5 min). */
@@ -251,7 +244,7 @@ object DriveWatch {
       .setSmallIcon(c.applicationInfo.icon)
       .setContentTitle(t.first).setContentText(t.second)
       .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
-      .setAutoCancel(false).setContentIntent(tap).build()
+      .setAutoCancel(kind == "stop").setContentIntent(tap).build()
     try { nm.notify(if (kind == "park") 7101 else 7102, n); log(c, "  notified: $kind") } catch (e: SecurityException) { log(c, "  notify denied") }
   }
 
