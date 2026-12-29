@@ -16,7 +16,7 @@ export interface PlaceRule {
   weeks: WeekParity;
   /** Minutes after midnight, Stockholm time. */
   start: number;
-  /** Minutes after midnight, exclusive; 1440 = midnight at the end of the day. */
+  /** Minutes after midnight, exclusive; 1440 = midnight at the end of the day. Smaller than `start` = overnight, ends the next morning. */
   end: number;
   /** Only the 1st/2nd/3rd/4th (or -1 = last) such weekday of the month, e.g. [1] = "first Friday". */
   nth?: number[];
@@ -87,13 +87,15 @@ export function nextPlaceBan(rules: PlaceRule[], now: number, weeksAhead = 8): P
   const today = stockholmDate(new Date(now));
   let best: PlaceBan | null = null;
   for (const rule of rules) {
-    if ((!rule.date && !rule.days.length) || rule.end <= rule.start) continue;
+    // end < start = overnight (e.g. 22:00-06:00): it ends the next morning.
+    if ((!rule.date && !rule.days.length) || rule.end === rule.start) continue;
+    const overnight = rule.end < rule.start;
     const reach = rule.date || rule.months?.length || rule.nth?.length ? 400 : weeksAhead * 7;
     for (let i = -1; i < reach; i++) {
       const c = addDays(today, i);
       if (!ruleAppliesOn(rule, c)) continue;
       const start = stockholmEpoch(c, rule.start);
-      const end = stockholmEpoch(c, rule.end);
+      const end = overnight ? stockholmEpoch(addDays(c, 1), rule.end) : stockholmEpoch(c, rule.end);
       if (end <= now) continue;
       if (!best || start < best.start) best = { start, end, rule, now: start <= now };
       break;

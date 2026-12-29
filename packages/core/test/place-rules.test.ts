@@ -124,3 +124,27 @@ describe("flexible cleaning rules", () => {
     expect(ruleAppliesOn(r, day(2027, 1, 15))).toBe(true); expect(ruleAppliesOn(r, day(2027, 1, 8))).toBe(false);
   });
 });
+
+describe("nextPlaceBan: overnight (22:00-06:00)", () => {
+  const night: PlaceRule = { days: [3], weeks: "all", start: 22 * 60, end: 6 * 60 }; // onsdag natt
+  it("starts in the evening and ends the next morning", () => {
+    const b = nextPlaceBan([night], at("2026-12-30T11:00:00Z"))!; // onsdag 12:00
+    expect(b.now).toBe(false);
+    expect(b.start).toBe(at("2026-12-30T21:00:00Z"));
+    expect(b.end).toBe(at("2026-12-31T05:00:00Z"));
+  });
+  it("is active after midnight, on the morning after", () => {
+    const b = nextPlaceBan([night], at("2026-12-31T02:00:00Z"))!; // torsdag 03:00
+    expect(b.now).toBe(true);
+    expect(b.start).toBe(at("2026-12-30T21:00:00Z"));
+    expect(b.end).toBe(at("2026-12-31T05:00:00Z"));
+  });
+  it("moves to next week once the morning is over", () => {
+    const b = nextPlaceBan([night], at("2026-12-31T06:00:00Z"))!; // torsdag 07:00
+    expect(b.now).toBe(false);
+    expect(b.start).toBe(at("2027-01-06T21:00:00Z"));
+  });
+  it("ignores a rule whose start and end are the same", () => {
+    expect(nextPlaceBan([{ ...night, end: night.start }], at("2026-12-30T11:00:00Z"))).toBeNull();
+  });
+});

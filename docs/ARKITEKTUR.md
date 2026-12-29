@@ -112,3 +112,7 @@ Bara 1) var bilen står (Jag har parkerat, karta, hitta bilen) och 2) skyltfoto 
 - Profil visar en röd rad med knapp till inställningar när notiser är avstängda.
 - Notiser-sidan har nytt upplägg: tre grupper (När du går ur bilen, Medan bilen står parkerad, Städning), kortare texter, ingen lång förklaring.
 - Ej beslutat än: pris/taxa bort ur appen (väg 1), Profil och Mina platser utloggad, Mina bilar utloggad. Inget av det är byggt.
+
+## Beslut 2026-12-29 (natt): tidsval, regler och varningar på Min parkering
+- Städdagar: tid väljs med telefonens klocka (Från/Till), inga textfält. Regelmotorn stödjer nattregler (slut före start, t.ex. 22:00–06:00, slutar nästa morgon) med tester.
+- Min parkering visar efter start: svarsruta, "Regler här" (högst tre korta rader, aldrig pris, `packages/core/src/rule-lines.ts`, sparas på parkeringen som `ruleLines`) och "Varningar" (gul rad: förbudsskyltar finns inte i stadens data, eller "inga regler här") med Fota skylt. Ersätter en separat notis för saknade förbud.
