@@ -10,7 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
 import SOLNA_RDT from "./data/solna-rdt.json";
-import { pickRdtSegment, rdtRulesFor, rdtUnclearText, type RdtSegment, assess, weakFix, boendeApplies, reservedText, signUserFor, withBoende, type SignVehicle, type VehicleProfile, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, outsideStockholm, pickLtfSegment, placeRulesFromService, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type PlaceRule, type Rule } from "../../packages/core/src/index.ts";
+import { pickRdtSegment, rdtRulesFor, rdtUnclearText, type RdtSegment, assess, weakFix, boendeApplies, reservedText, signUserFor, withBoende, type SignVehicle, type VehicleProfile, decideMatch, distanceToFeatureM, generalRules, ltfRules, ltfServiceRules, nearestServiceStreet, otherSide, buildLtfSegment, serviceSides, sideSignature, outsideStockholm, pickLtfSegment, placeRulesFromService, stockholmDate, stockholmLocalTime, type Assessment, type LtfCollection, type MatchResult, type PlaceRule, type Rule } from "../../packages/core/src/index.ts";
 import { MockPartner, startPaidSession, type StartOutcome } from "../../packages/payment-adapter/src/index.ts";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -55,7 +55,12 @@ export interface CheckResult {
   problem?: "network" | "gps";
   /** An ordinary named street in a town we have data for, but no rule or sign allows parking here: shown red ("Stå inte här än"), not yellow. */
   noPermission?: boolean;
+  /** The two sides of the street have different rules here: ask "På vilken gatusida?". [0] = the side nearest the position. */
+  sides?: [SideInfo, SideInfo];
 }
+
+/** What differs on one street side: its cleaning times and its rate text. */
+export interface SideInfo { rules: PlaceRule[]; rate: string }
 
 /** The car the user drives now: vehicle type and permits. Set by the app when it changes. */
 let profile: VehicleProfile = { vehicle: "personbil" };
@@ -127,7 +132,7 @@ export async function ltfWithin(kind: string, lat: number, lng: number, radius: 
 }
 
 /** Rules straight from Stockholm's open traffic regulations (no key needed). */
-async function checkLtf(lat: number, lng: number, accuracy: number): Promise<CheckResult> {
+async function checkLtf(lat: number, lng: number, accuracy: number, side?: 0 | 1): Promise<CheckResult> {
   const placing = placeAt(lat, lng);
   const [fc, service] = await Promise.all([
     ltfWithin("ptillaten", lat, lng, 60),
@@ -142,7 +147,23 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
   place ??= { street: UNKNOWN };
   const geo = place.street;
   const pick = pickLtfSegment(fc, lat, lng, accuracy, 30, signUserFor(profile), stockholmDate(new Date()));
-  const seg = pick.segment;
+  let seg = pick.segment;
+  // The two sides of a street can have different rules (cleaning day, rate): detect, and let the user say which side.
+  let sides: [SideInfo, SideInfo] | undefined;
+  let svcSide: ReturnType<typeof serviceSides> = null;
+  if (seg && pick.near[0]) {
+    const alt = otherSide(pick.near, pick.near[0]);
+    const altSeg = alt ? buildLtfSegment(pick.near, alt) : null;
+    svcSide = svcData ? serviceSides(svcData, lat, lng, seg.street) : null;
+    const differ = (altSeg && sideSignature(altSeg.features) !== sideSignature(seg.features)) || (svcSide && sideSignature(svcSide[0]) !== sideSignature(svcSide[1]));
+    if (differ) {
+      sides = [
+        { rules: svcSide ? placeRulesFromService(svcSide[0]) : [], rate: seg.rateText },
+        { rules: svcSide ? placeRulesFromService(svcSide[1]) : [], rate: altSeg?.rateText ?? seg.rateText },
+      ];
+      if (side === 1 && altSeg) seg = altSeg;
+    }
+  }
   const now = new Date();
   // Too rough a position to tell which street (indoors, just started): get a better fix,
   // never conclude "no rules here" from it.
@@ -210,7 +231,8 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
   const boendeExpired = !boende && !!profile?.boendeUnpaid && boendeApplies(seg.features, seg.rateText, { boende: profile.boendeUnpaid });
   const boendeNoPeriod = !boende && !!profile?.boendeNoPeriod && boendeApplies(seg.features, seg.rateText, { boende: profile.boendeNoPeriod });
   if (svcData && !rules.some((r) => r.kind === "service_day")) {
-    const same = (svcData.features ?? []).filter((f) => String(f.properties.STREET_NAME ?? "") === seg.street);
+    // A chosen side uses only that side's cleaning times; otherwise every side of the street counts (the strictest).
+    const same = side !== undefined && sides && svcSide ? svcSide[side] : (svcData.features ?? []).filter((f) => String(f.properties.STREET_NAME ?? "") === seg.street);
     rules = [...rules, ...ltfServiceRules(same)];
   }
   // Keep the house number from the phone if it is the same street.
@@ -227,6 +249,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number): Promise<Che
     boendeExpired,
     boendeNoPeriod,
     spotFor: seg.spotFor,
+    sides: side === undefined ? sides : undefined,
   };
 }
 
@@ -254,10 +277,10 @@ const DEMO_RULES: Rule[] = [
 ];
 const demoPartner = new MockPartner({ zones: { Z3: 26 } });
 
-export async function checkLocation(lat: number, lng: number, accuracy: number): Promise<CheckResult> {
+export async function checkLocation(lat: number, lng: number, accuracy: number, side?: 0 | 1): Promise<CheckResult> {
   if (!SERVER_RULES && !DEMO_RULES_ON) {
     try {
-      return await checkLtf(lat, lng, accuracy);
+      return await checkLtf(lat, lng, accuracy, side);
     } catch {
       return { match: { confidence: "none", reason: "Kunde inte hämta reglerna just nu" }, streetName: await streetNameAt(lat, lng), zoneCode: null, assessment: null, source: "ltf", problem: "network" };
     }

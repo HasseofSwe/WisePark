@@ -240,3 +240,28 @@ export function nearestServiceStreet(fc: LtfCollection | null, lat: number, lng:
   const street = str(near[0].f.properties.STREET_NAME);
   return { street, distanceM: near[0].d, features: near.filter((x) => str(x.f.properties.STREET_NAME) === street).map((x) => x.f) };
 }
+
+/** What makes two street sides different for a driver: the rate, times, weekday and notes of their features. */
+export function sideSignature(features: LtfFeature[]): string {
+  return features
+    .map((f) => [f.properties.PARKING_RATE, f.properties.START_TIME, f.properties.END_TIME, f.properties.START_WEEKDAY, f.properties.START_MONTH, f.properties.END_MONTH, f.properties.OTHER_INFO, f.properties.VF_PLATS_TYP].map((x) => String(x ?? "")).join("|"))
+    .sort()
+    .join(";");
+}
+
+/** The nearest feature of the same street that lies on the other side (further than 3 m from the nearest line, within [extraM] more). */
+export function otherSide(near: { f: LtfFeature; d: number }[], best: { f: LtfFeature; d: number }, extraM = 45): { f: LtfFeature; d: number } | null {
+  const street = str(best.f.properties.STREET_NAME);
+  return near.filter((x) => str(x.f.properties.STREET_NAME) === street && x.d > best.d + 3 && x.d <= best.d + extraM).sort((a, b) => a.d - b.d)[0] ?? null;
+}
+
+/** The service features (street cleaning) of the nearest side and of the other side of [street], if both exist. */
+export function serviceSides(fc: LtfCollection | null, lat: number, lng: number, street: string, extraM = 45): [LtfFeature[], LtfFeature[]] | null {
+  const all = (fc?.features ?? []).filter((f) => str(f.properties.STREET_NAME) === street).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((a, b) => a.d - b.d);
+  if (!all[0]) return null;
+  const a = all.filter((x) => x.d <= all[0].d + 3).map((x) => x.f);
+  const bStart = all.find((x) => x.d > all[0].d + 3 && x.d <= all[0].d + extraM);
+  if (!bStart) return null;
+  const b = all.filter((x) => x.d <= bStart.d + 3 && x.d > all[0].d + 3).map((x) => x.f);
+  return [a, b];
+}

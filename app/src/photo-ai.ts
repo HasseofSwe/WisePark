@@ -22,7 +22,7 @@ export async function prepPhoto(uri: string, width?: number, height?: number): P
 }
 
 /** not_configured | unauthorized | bad_request | quota | ai_failed (server) or offline (no answer). */
-export type PhotoAiError = "not_configured" | "unauthorized" | "bad_request" | "quota" | "ai_failed" | "offline";
+export type PhotoAiError = "not_configured" | "unauthorized" | "bad_request" | "quota" | "ai_failed" | "offline" | "need_account" | "daily_limit" | "paused";
 export type PhotoAiResult<T> = { ok: true; data: T } | { ok: false; error: PhotoAiError; detail?: string };
 
 export async function callPhotoAi<T>(fn: string, body: Record<string, unknown>): Promise<PhotoAiResult<T>> {
@@ -50,6 +50,8 @@ export interface SignReadResponse {
   cached: boolean;
   /** Fresh reads left this month. */
   left: number;
+  /** ... and today. */
+  leftToday?: number;
 }
 
 export async function readSign(photo: { uri: string; width?: number; height?: number }, place?: { lat: number; lng: number }, fresh = false): Promise<PhotoAiResult<SignReadResponse>> {

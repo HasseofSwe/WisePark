@@ -1,14 +1,15 @@
 /** Notis -> EN skärm: "Har du parkerat?" med bilens plats och en kort varning, sedan "Parkera" som byter knapparna på samma skärm mot "Öppna parkeringsapp" och "Kopiera adress". Blockerar aldrig. */
 import { useEffect, useState } from "react";
-import { Text } from "react-native";
+import { Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { getOperator } from "../../../packages/core/src/index.ts";
+import { getOperator, shouldAskRepeat } from "../../../packages/core/src/index.ts";
 import { answerFor } from "../answer";
 import { checkLocation, type CheckResult } from "../api";
 import { clearAutoParked } from "../drive-watch";
 import type { Ctl } from "../ctl";
 import { useT } from "../i18n";
-import { recentExit } from "../store";
+import { ruleText } from "../place-text";
+import { newId, recentExit } from "../store";
 import { EXTRAS } from "../extras";
 import { openDirections } from "../about";
 import { openOperatorApp } from "../operator-link";
@@ -25,6 +26,9 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
   const [copied, setCopied] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [check, setCheck] = useState<CheckResult | null>(null);
+  /** The street-side question: undefined = not asked yet, 0/1 = chosen side, "unknown" = strictest answer kept. */
+  const [side, setSide] = useState<0 | 1 | "unknown" | undefined>(undefined);
+  const [sideBusy, setSideBusy] = useState(false);
   const lat = e?.lat, lng = e?.lng;
   useEffect(() => {
     if (lat === undefined || lng === undefined) return;
@@ -46,6 +50,8 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
   // Time-limited free parking ("Max 2 tim"): the digital parking disc card with the arrival time and when we remind.
   const maxM = a?.deadlineReason?.match(/^Max (.+)$/);
   const pskiva = EXTRAS && a && maxM ? { max: maxM[1], remindAt: a.reminders.find((r) => r.at > Date.now())?.at ?? null } : null;
+  // Parked here many times (5 in 30 days) and not saved or declined: offer to save the spot.
+  const repeatN = a ? shouldAskRepeat(ctl.st.parkLog, e, Date.now(), [...ctl.st.places, ...(ctl.st.repeatDismissed ?? [])]) : 0;
   const park = async () => {
     setPressed(true);
     await Clipboard.setStringAsync(e.street || "").catch(() => {});
@@ -64,10 +70,30 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
         <Text style={T.b}>{parked ? t("exit.stands") : t("exit.areYouParked")}</Text>
         <Text style={[T.h1, { marginTop: 2 }]}>{e.street || t("exit.here")}</Text>
         {!parked && ans && <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 10 }} />}
+        {!parked && check?.sides && side === undefined && (
+          <View style={{ marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: C.selected }}>
+            <Text style={T.h3}>{t("side.title")}</Text>
+            <Text style={[T.mut, { marginTop: 2 }]}>{t("side.why")}</Text>
+            {check.sides.map((sd, i) => {
+              const what = sd.rules.length ? ruleText(lang, sd.rules[0]) : sd.rate;
+              return <Btn key={i} label={t("side.with", { what })} variant="outline" disabled={sideBusy} onPress={async () => { setSideBusy(true); try { setCheck(await checkLocation(e.lat, e.lng, 15, i as 0 | 1)); setSide(i as 0 | 1); } finally { setSideBusy(false); } }} />;
+            })}
+            <LinkBtn label={t("side.unknown")} onPress={() => setSide("unknown")} />
+          </View>
+        )}
+        {!parked && check?.sides && side === "unknown" && <Text style={[T.small, { marginTop: 8, color: C.navy }]}>{t("side.strictWarn")}</Text>}
         {!parked ? (
           <Btn label={op ? t("exit.startApp") : t("exit.park")} variant="yellow" onPress={async () => { await park(); if (op) openOperatorApp(op, null).catch(() => {}); }} />
         ) : (
           <>
+            {repeatN > 0 && (
+              <Card style={{ backgroundColor: C.selected, marginBottom: 8 }}>
+                <Text style={T.h3}>{t("repeat.title", { n: repeatN })}</Text>
+                <Text style={T.mut}>{t("repeat.body", { street: e.street || t("exit.here") })}</Text>
+                <Btn label={t("repeat.save")} variant="yellow" onPress={() => { ctl.update({ places: [...ctl.st.places, { id: newId(), name: e.street || t("exit.here"), lat: e.lat, lng: e.lng, address: e.street, auto: false }] }); ctl.toast(t("repeat.saved")); }} />
+                <LinkBtn label={t("repeat.later")} onPress={() => ctl.update({ repeatDismissed: [...(ctl.st.repeatDismissed ?? []), { lat: e.lat, lng: e.lng }] })} />
+              </Card>
+            )}
             {a && pskiva && (
               <Card style={{ backgroundColor: C.selected, marginBottom: 8 }}>
                 <Text style={T.h3}>{t("pskiva.title")}</Text>

@@ -136,6 +136,12 @@ export interface AppState {
   /** Latest spot saved at "you left the car"; shown as the car until a parking starts. */
   lastExit?: ExitSpot | null;
   /** WisePark ended the parking by itself when you drove off: shown once on Min parkering. */
+  /** Where the car was parked (last 30 days, on the phone only): for "Du har parkerat här flera gånger". */
+  parkLog?: { lat: number; lng: number; at: number }[];
+  /** Spots where the user said "Inte nu" to saving. */
+  repeatDismissed?: { lat: number; lng: number }[];
+  /** Sign reads left (from the last answer from the server). */
+  signLeft?: { month: number; day: number; at: number } | null;
   endedNotice?: { street: string; at: number } | null;
   lang: Lang | null;
   cars: Car[];

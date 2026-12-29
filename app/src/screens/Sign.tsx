@@ -48,6 +48,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
   async function read(s: Omit<Shot, "ai">, fresh = false) {
     setShot({ ...s, ai: null });
     const ai = await readSign(s.photo, s.place, fresh);
+    if (ai.ok) ctl.update({ signLeft: { month: ai.data.left, day: ai.data.leftToday ?? 0, at: Date.now() } });
     setShot((cur) => (cur && cur.photo.uri === s.photo.uri ? { ...cur, ai } : cur));
   }
 
@@ -210,18 +211,20 @@ export function Sign({ ctl }: { ctl: Ctl }) {
       // The photo was taken but could not be read (offline, server error, monthly cap). Never "Fota skylten" here:
       // say why and offer "Försök igen". The city's answer is shown only when it is a real answer.
       const err = ai.ok ? "ai_failed" : ai.error;
-      const why = err === "quota" ? t("sign.failQuota") : err === "offline" ? t("sign.failOffline") : t("sign.failServer");
+      const why = err === "quota" ? t("sign.failQuota") : err === "daily_limit" ? t("sign.failDaily") : err === "paused" ? t("sign.failPaused") : err === "need_account" ? t("sign.needAccountBody") : err === "offline" ? t("sign.failOffline") : t("sign.failServer");
+      const limited = err === "quota" || err === "daily_limit" || err === "paused" || err === "need_account";
       const detail = !ai.ok && ai.detail ? ai.detail : null;
       body = (
         <>
-          <AnswerBox tone="info" label={t("sign.failLabel")} big={err === "quota" ? t("sign.failQuotaBig") : t("sign.failBig")} sub={why} style={{ marginBottom: 12 }} />
-          {err !== "quota" && <Btn label={t("sign.tryAgain")} variant="yellow" onPress={() => read(shot, true)} />}
+          <AnswerBox tone="info" label={t("sign.failLabel")} big={err === "quota" ? t("sign.failQuotaBig") : err === "daily_limit" ? t("sign.failDailyBig") : err === "paused" ? t("sign.failPausedBig") : err === "need_account" ? t("sign.needAccountBig") : t("sign.failBig")} sub={why} style={{ marginBottom: 12 }} />
+          {err === "need_account" && <Btn label={t("sign.needAccountBtn")} variant="yellow" onPress={() => ctl.showTab("account")} />}
+          {!limited && <Btn label={t("sign.tryAgain")} variant="yellow" onPress={() => read(shot, true)} />}
           {detail && <Text style={[T.small, { textAlign: "center", marginTop: 8 }]}>{t("sign.failCode", { code: detail.slice(0, 80) })}</Text>}
           {cityReal && (
             <Card style={{ marginTop: 12 }}>
               <Text style={[T.small, { fontWeight: "700", marginBottom: 6 }]}>{t("sign.cityAnswer")}</Text>
               <AnswerBox tone={city.tone} label={city.label} big={city.big} sub={city.sub} />
-              {!ctl.st.active && chk.assessment.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />}
+              {!ctl.st.active && chk?.assessment?.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />}
             </Card>
           )}
         </>
@@ -250,8 +253,19 @@ export function Sign({ ctl }: { ctl: Ctl }) {
     <Screen top={<TopBar title={t("check.signTitle")} />}>
       <Card style={{ backgroundColor: C.ink }}>
         <Text style={{ color: "#fff", fontSize: 15, lineHeight: 21 }}>{t("check.intro")}</Text>
-        <Btn label={t("check.take")} variant="yellow" onPress={() => take(true)} disabled={busy} />
-        <LinkBtn label={t("sign.pick")} color="#fff" onPress={() => take(false)} />
+        {!ctl.st.email ? (
+          <>
+            <Text style={{ color: "#fff", fontWeight: "800", fontSize: 17, marginTop: 10 }}>{t("sign.needAccountBig")}</Text>
+            <Text style={{ color: "#fff", marginTop: 4, lineHeight: 21 }}>{t("sign.needAccountBody")}</Text>
+            <Btn label={t("sign.needAccountBtn")} variant="yellow" onPress={() => ctl.showTab("account")} />
+          </>
+        ) : (
+          <>
+            <Btn label={t("check.take")} variant="yellow" onPress={() => take(true)} disabled={busy} />
+            <LinkBtn label={t("sign.pick")} color="#fff" onPress={() => take(false)} />
+            {ctl.st.signLeft && <Text style={{ color: "#fff", textAlign: "center", marginTop: 4 }}>{t("sign.left", { n: ctl.st.signLeft.month })}</Text>}
+          </>
+        )}
         {busy && <ActivityIndicator color={C.yellow} style={{ marginTop: 8 }} />}
         {noCam && <Text style={{ color: C.yellow, marginTop: 8 }}>{t("sign.noCamera")}</Text>}
       </Card>

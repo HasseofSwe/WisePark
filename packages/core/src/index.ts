@@ -26,3 +26,4 @@ export * from "./stop-point.ts";
 export * from "./nearby.ts";
 export * from "./place-clean.ts";
 export * from "./boende-permit.ts";
+export * from "./repeat-spot.ts";

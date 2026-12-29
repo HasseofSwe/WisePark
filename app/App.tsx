@@ -5,7 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { FixWait, cleaningReminderTimes, distanceMeters, nextPlaceBan, getOperator, reminderPlan } from "../packages/core/src/index.ts";
+import { FixWait, addParkPoint, cleaningReminderTimes, distanceMeters, nextPlaceBan, getOperator, reminderPlan } from "../packages/core/src/index.ts";
 import { whenText } from "./src/answer";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
@@ -527,6 +527,7 @@ export default function App() {
           reminders,
           street, zoneCode: a?.zoneCode ?? null, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
         },
+        parkLog: addParkPoint(latest.current.st.parkLog, { lat: pc.fix.lat, lng: pc.fix.lng, at: now }),
       });
       setParkCheck(null);
       setOverlay(null);
