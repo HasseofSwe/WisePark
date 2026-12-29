@@ -59,6 +59,8 @@ object DriveWatch {
   fun hasBgLocation(c: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
       ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+  /** Opening the app answers the "have you stopped the parking?" notice: it goes away. */
+  fun dismissStop(c: Context) { NotificationManagerCompat.from(c).cancel(7102) }
   fun dismissPark(c: Context) { NotificationManagerCompat.from(c).cancel(7101) }
 
   /** Starts the JS task that looks up street and rules and replaces the plain notice. */
@@ -244,7 +246,7 @@ object DriveWatch {
       .setSmallIcon(c.applicationInfo.icon)
       .setContentTitle(t.first).setContentText(t.second)
       .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
-      .setAutoCancel(kind == "stop").setContentIntent(tap).build()
+      .setAutoCancel(kind == "stop").setContentIntent(tap).apply { if (kind == "stop") setTimeoutAfter(30 * 60_000L) }.build()
     try { nm.notify(if (kind == "park") 7101 else 7102, n); log(c, "  notified: $kind") } catch (e: SecurityException) { log(c, "  notify denied") }
   }
 

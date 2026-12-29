@@ -12,7 +12,7 @@ import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedCh
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
-import { cancelDriveReminder, clearAutoParked, lastStopNotice, syncDriveWatch } from "./src/drive-watch";
+import { cancelDriveReminder, clearAutoParked, dismissStopNotice, lastStopNotice, syncDriveWatch } from "./src/drive-watch";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
@@ -596,13 +596,14 @@ export default function App() {
   useEffect(() => {
     if (!loaded || Platform.OS !== "android") return;
     const check = () => {
+      dismissStopNotice();
       const a = latest.current.st.active;
-      if (a && lastStopNotice() > a.startedAt + 60_000) void stop();
+      if (a && lastStopNotice() > a.startedAt + 60_000) void stop().then(() => update({ endedNotice: { street: a.street, at: Date.now() } }));
     };
     check();
     const sub = RNAppState.addEventListener("change", (x) => { if (x === "active") check(); });
     return () => sub.remove();
-  }, [loaded, stop]);
+  }, [loaded, stop, update]);
 
   // The parking in the notification bar (Android): street and until when.
   const ongoing = useMemo(() => {
@@ -771,6 +772,7 @@ export default function App() {
     update, go: setOverlay, showTab, back, locateHere, iParked, confirm, extend, setDuration, stop, fixNow,
     deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
+    toast: (text: string) => { setError(null); setMessage(text); },
   };
 
   useEffect(() => { setCrashScreen(overlay ?? tab); }, [overlay, tab]);

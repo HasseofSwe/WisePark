@@ -84,6 +84,8 @@ export function Sign({ ctl }: { ctl: Ctl }) {
   if (shot && shown) {
     const chk = shot.check;
     const city = answerFor(chk?.assessment ?? null, lang, t, Date.now(), { noPermission: chk?.noPermission, unclear: chk?.unclear, reason: chk && chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, userProfile(ctl.st).boende, t) });
+    // After a photo the "we need to check the sign" answer (general rules only) is never shown: it would loop.
+    const cityReal = !!chk?.assessment && !(typeof chk.unclear === "object" && chk.unclear.general);
     const street = shown.street ?? chk?.streetName ?? t("sign.title");
     const ai = shot.ai;
     const reading: SignReading | null = ai?.ok ? ai.data.reading : null;
@@ -102,8 +104,8 @@ export function Sign({ ctl }: { ctl: Ctl }) {
       // The photo is fine, but one fact we need is not on it or a plate is not in the catalogue: say exactly what.
       body = (
         <>
-          <AnswerBox tone="warn" label={t("sign.missingLabel")} big={reading.missing.title} sub={reading.missing.detail} style={{ marginBottom: 12 }} />
-          {chk?.assessment && (
+          <AnswerBox tone="info" label={t("sign.missingLabel")} big={reading.missing.title} sub={reading.missing.detail} style={{ marginBottom: 12 }} />
+          {cityReal && (
             <Card style={{ marginTop: 12 }}>
               <Text style={[T.small, { fontWeight: "700", marginBottom: 6 }]}>{t("sign.cityAnswer")}</Text>
               <AnswerBox tone={city.tone} label={city.label} big={city.big} sub={city.sub} />
@@ -118,7 +120,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
       const signR = signRules(reading, stockholmDate(now), null, user);
       const comb = combineSignAndCity(chk?.boende ? withBoende(signR) : signR, chk?.rules ?? null, stockholmLocalTime(now));
       const ans = answerFor(comb.assessment, lang, t, Date.now(), { extra: comb.assessment.allowedNow ? permitNote({ boende: chk?.boende, spotFor: reading.spot_for?.length ? reading.spot_for : chk?.spotFor }, prof.boende, t) : null });
-      const tone = comb.verdict === "differ" && ans.tone === "ok" ? "warn" : ans.tone;
+      const tone = ans.tone;
       const verdict = comb.signBlocks ? [C.red, "!", t("sign.signWins")]
         : { agree: [C.green, "✓", t("sign.agree")], differ: ["#b78a00", "!", t("sign.differ")], sign_only: [C.blue, "i", t("sign.signOnly")] }[comb.verdict];
       const shownRules = rulesForUser(reading, user);
@@ -129,7 +131,8 @@ export function Sign({ ctl }: { ctl: Ctl }) {
       };
       body = (
         <>
-          <AnswerBox tone={tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginBottom: 12 }} />
+          <AnswerBox tone={tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginBottom: comb.verdict === "differ" ? 6 : 12 }} />
+          {comb.verdict === "differ" && <Text style={[T.small, { marginBottom: 12, color: C.navy }]}>{t("sign.strictWarn")}</Text>}
           <Part title={t("sign.p1")}>
             {shownRules.map((r, i) => {
               const [a, b] = ruleRow(r);
@@ -180,7 +183,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
       ];
       body = (
         <>
-          <AnswerBox tone="warn" label={seen.length ? t("sign.partialLabel") : t("sign.unreadable")} big={seen.length ? t("sign.partialBig") : t("sign.unreadableBig")} sub={seen.length ? t("sign.partialMain") : sub} style={{ marginBottom: 12 }} />
+          <AnswerBox tone="info" label={seen.length ? t("sign.partialLabel") : t("sign.unreadable")} big={seen.length ? t("sign.partialBig") : t("sign.unreadableBig")} sub={seen.length ? t("sign.partialMain") : sub} style={{ marginBottom: 12 }} />
           {seen.length > 0 && (
             <Part title={t("sign.partialSeen")}>
               {seen.map((x, i) => {
@@ -195,7 +198,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
             </Part>
           )}
           <Btn label={t("sign.retake")} variant="yellow" onPress={() => take(true)} />
-          {chk?.assessment && (
+          {cityReal && (
             <Card style={{ marginTop: 12 }}>
               <Text style={[T.small, { fontWeight: "700", marginBottom: 6 }]}>{t("sign.cityAnswer")}</Text>
               <AnswerBox tone={city.tone} label={city.label} big={city.big} sub={city.sub} />
@@ -211,10 +214,10 @@ export function Sign({ ctl }: { ctl: Ctl }) {
       const detail = !ai.ok && ai.detail ? ai.detail : null;
       body = (
         <>
-          <AnswerBox tone="warn" label={t("sign.failLabel")} big={err === "quota" ? t("sign.failQuotaBig") : t("sign.failBig")} sub={why} style={{ marginBottom: 12 }} />
+          <AnswerBox tone="info" label={t("sign.failLabel")} big={err === "quota" ? t("sign.failQuotaBig") : t("sign.failBig")} sub={why} style={{ marginBottom: 12 }} />
           {err !== "quota" && <Btn label={t("sign.tryAgain")} variant="yellow" onPress={() => read(shot, true)} />}
           {detail && <Text style={[T.small, { textAlign: "center", marginTop: 8 }]}>{t("sign.failCode", { code: detail.slice(0, 80) })}</Text>}
-          {chk?.assessment && (
+          {cityReal && (
             <Card style={{ marginTop: 12 }}>
               <Text style={[T.small, { fontWeight: "700", marginBottom: 6 }]}>{t("sign.cityAnswer")}</Text>
               <AnswerBox tone={city.tone} label={city.label} big={city.big} sub={city.sub} />

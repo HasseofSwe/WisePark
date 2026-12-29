@@ -34,6 +34,7 @@ const STATES = {
   "vald parkeringstid": { ...BASE, active: { ...ACTIVE, endAt: now + 60 * 60000, deadlineAt: now + 180 * 60000, reminders: [{ at: now + 45 * 60000, title: "x", body: "x", kind: "end" }] } },
   "bil lämnad (notis)": { ...BASE, lastExit: { lat: 59.31779, lng: 18.05723, at: now - 120000, street: "Krukmakargatan 12", zoneCode: null } },
   "P-skiva (max-tid)": { ...BASE, active: { ...ACTIVE, deadlineReason: "Max 2 tim", deadlineAt: now + 75 * 60000 } },
+  "avslutad vid avkörning": { ...BASE, endedNotice: { street: "Kungsholmsgatan 21", at: now - 60000 } },
   "ingen bil": { ...BASE, cars: [], selectedPlate: null },
 };
 /** Buttons whose job is to leave the app or need the phone (camera, other apps): an attempt counts as working. */

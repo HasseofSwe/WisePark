@@ -54,4 +54,6 @@ export interface Ctl {
   parkWithCheck: (check: CheckResult, place?: { lat: number; lng: number }) => Promise<void>;
   addSignPhoto: (uri: string) => Promise<{ check: CheckResult | null; place?: { lat: number; lng: number } }>;
   clearMessages: () => void;
+  /** A short message at the top that disappears by itself (like a phone toast). */
+  toast: (text: string) => void;
 }

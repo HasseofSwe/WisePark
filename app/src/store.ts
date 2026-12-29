@@ -135,6 +135,8 @@ export function recentExit(st: Pick<AppState, "lastExit" | "active">, now = Date
 export interface AppState {
   /** Latest spot saved at "you left the car"; shown as the car until a parking starts. */
   lastExit?: ExitSpot | null;
+  /** WisePark ended the parking by itself when you drove off: shown once on Min parkering. */
+  endedNotice?: { street: string; at: number } | null;
   lang: Lang | null;
   cars: Car[];
   selectedPlate: string | null;

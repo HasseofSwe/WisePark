@@ -9,6 +9,7 @@ import { clearAutoParked } from "../drive-watch";
 import type { Ctl } from "../ctl";
 import { useT } from "../i18n";
 import { recentExit } from "../store";
+import { EXTRAS } from "../extras";
 import { openDirections } from "../about";
 import { openOperatorApp } from "../operator-link";
 import { AnswerBox, Btn, C, Card, LinkBtn, Screen, T, TopBar } from "./kit";
@@ -44,11 +45,12 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
   const hm = (ms: number) => new Date(ms).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
   // Time-limited free parking ("Max 2 tim"): the digital parking disc card with the arrival time and when we remind.
   const maxM = a?.deadlineReason?.match(/^Max (.+)$/);
-  const pskiva = a && maxM ? { max: maxM[1], remindAt: a.reminders.find((r) => r.at > Date.now())?.at ?? null } : null;
+  const pskiva = EXTRAS && a && maxM ? { max: maxM[1], remindAt: a.reminders.find((r) => r.at > Date.now())?.at ?? null } : null;
   const park = async () => {
     setPressed(true);
     await Clipboard.setStringAsync(e.street || "").catch(() => {});
     setCopied(true);
+    ctl.toast(t("exit.toastCopied"));
     if (a || !ctl.st.selectedPlate) return;
     try {
       const c = check ?? (await checkLocation(e.lat, e.lng, 15));
@@ -63,10 +65,9 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
         <Text style={[T.h1, { marginTop: 2 }]}>{e.street || t("exit.here")}</Text>
         {!parked && ans && <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 10 }} />}
         {!parked ? (
-          <Btn label={t("exit.park")} variant="yellow" onPress={park} />
+          <Btn label={op ? t("exit.startApp") : t("exit.park")} variant="yellow" onPress={async () => { await park(); if (op) openOperatorApp(op, null).catch(() => {}); }} />
         ) : (
           <>
-            <Text style={[T.mut, { marginBottom: 4 }]}>{t("exit.pasteHint")}</Text>
             {a && pskiva && (
               <Card style={{ backgroundColor: C.selected, marginBottom: 8 }}>
                 <Text style={T.h3}>{t("pskiva.title")}</Text>
@@ -78,7 +79,7 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
               ? <Btn label={t("exit.openNamed", { app: op.name })} variant="yellow" onPress={() => openOperatorApp(op, null)} />
               : <><Text style={T.b}>{t("exit.pickApp")}</Text><OperatorPicker ctl={ctl} onPick={() => setChanging(false)} /></>}
             <LinkBtn label={t("active.findCar")} onPress={() => openDirections(e.lat, e.lng)} />
-            <Btn label={copied ? t("exit.copied") : t("exit.copy")} variant="outline" onPress={async () => { await Clipboard.setStringAsync(e.street || ""); setCopied(true); }} />
+            <Btn label={t("exit.copy")} variant="outline" onPress={async () => { await Clipboard.setStringAsync(e.street || ""); setCopied(true); ctl.toast(t("exit.toastCopied")); }} />
             {op && !changing && <LinkBtn label={t("exit.changeApp")} onPress={() => setChanging(true)} />}
           </>
         )}
