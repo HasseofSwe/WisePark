@@ -103,3 +103,12 @@ Bara 1) var bilen står (Jag har parkerat, karta, hitta bilen) och 2) skyltfoto 
 - "Avsluta parkering" öppnar parkeringsappen och avslutar WiseParks egen parkering. Då finns ingen aktiv parkering, så avkörningsnotisen skickas inte. "Redan avslutad", "Byt parkeringsapp" och "Hitta till bilen" är borta från kortet. "Hitta till bilen" är en knapp på kartan. Byt app ligger i Profil.
 - "Annan app": användaren skriver appens namn (`customApp`, operatorId "other"). Vi kan inte starta okända appar direkt, så vi öppnar butikssidan (Google Play/App Store-sök) där användaren trycker Öppna. Ingen lista över installerade appar (kräver QUERY_ALL_PACKAGES).
 - Gatusidefrågan visas även innan en parkering startas från kartan (Zon-flödet) när gatans två sidor har olika regler.
+
+## Beslut 2026-12-29 (kväll, senare): Starta parkering direkt och Notiser
+- Starta parkering kopierar adressen (senast kända plats) och öppnar parkeringsappen direkt. Sparande och regelkoll körs i bakgrunden (`startNow` i App.tsx). Misslyckas GPS, nätverk eller regler öppnas appen ändå och inget stoppar användaren.
+- Notis "Du får inte stå här: [orsak]" skickas bara när det finns belägg för förbud (`warnIfBanned`). Ingen notis vid grönt eller saknade regler.
+- Saknas regler visas blå "Regler saknas / Vi har inga regler här" (inte rött "Stå inte här än"), och Starta parkering finns alltid kvar. Rött bara vid belägg.
+- Gatusidefrågan ställs efter start som kort i Min parkering (`sideAsk`).
+- Profil visar en röd rad med knapp till inställningar när notiser är avstängda.
+- Notiser-sidan har nytt upplägg: tre grupper (När du går ur bilen, Medan bilen står parkerad, Städning), kortare texter, ingen lång förklaring.
+- Ej beslutat än: pris/taxa bort ur appen (väg 1), Profil och Mina platser utloggad, Mina bilar utloggad. Inget av det är byggt.

@@ -43,7 +43,7 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
     ? answerFor(check.assessment, lang, t, Date.now(), { noPermission: check.noPermission, unclear: check.unclear, reason: check.match.confidence !== "high" ? check.match.reason : undefined })
     : null;
   const ans = !check ? null
-    : !full ? { tone: "warn" as const, label: t("exit.noData"), big: t("exit.checkSign"), sub: undefined }
+    : !full ? { tone: "info" as const, label: t("none.label"), big: t("none.big"), sub: t("none.sub") }
     : full.tone === "no" ? { tone: "no" as const, label: t("exit.maybeBanned"), big: t("exit.checkSign"), sub: full.sub }
     : full;
   const hm = (ms: number) => new Date(ms).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -68,7 +68,11 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
     if (a || !ctl.st.selectedPlate) return;
     try {
       const c = check ?? (await checkLocation(e.lat, e.lng, 15));
-      if (c.problem !== "gps") await ctl.confirm(undefined, { fix: { lat: e.lat, lng: e.lng, accuracy: 15 }, check: c });
+      if (c.problem !== "gps") {
+        await ctl.confirm(undefined, { fix: { lat: e.lat, lng: e.lng, accuracy: 15 }, check: c });
+        ctl.warnIfBanned(c);
+        if (c.sides && !c.problem) ctl.update({ sideAsk: { lat: e.lat, lng: e.lng, accuracy: 15, sides: c.sides } });
+      }
     } catch { /* the buttons are shown anyway */ }
   };
   return (
@@ -88,22 +92,22 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
         <Text style={T.b}>{parked ? t("exit.stands") : t("exit.areYouParked")}</Text>
         <Text style={[T.h1, { marginTop: 2 }]}>{e.street || t("exit.here")}</Text>
         {!parked && ans && <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginTop: 10 }} />}
-        {!parked && check?.sides && side === undefined && (
-          <View style={{ marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: C.selected }}>
-            <Text style={T.h3}>{t("side.title")}</Text>
-            <Text style={[T.mut, { marginTop: 2 }]}>{t("side.why")}</Text>
-            {check.sides.map((sd, i) => {
-              const what = sd.rules.length ? ruleText(lang, sd.rules[0]) : sd.rate;
-              return <Btn key={i} label={t("side.with", { what })} variant="outline" disabled={sideBusy} onPress={async () => { setSideBusy(true); try { setCheck(await checkLocation(e.lat, e.lng, 15, i as 0 | 1)); setSide(i as 0 | 1); } finally { setSideBusy(false); } }} />;
-            })}
-            <LinkBtn label={t("side.unknown")} onPress={() => setSide("unknown")} />
-          </View>
-        )}
-        {!parked && check?.sides && side === "unknown" && <Text style={[T.small, { marginTop: 8, color: C.navy }]}>{t("side.strictWarn")}</Text>}
         {!parked ? (
-          <Btn label={t("btn.start")} sub={op ? t("btn.openAppSub") : undefined} variant="yellow" onPress={async () => { await park(); if (op) openOwn(); }} />
+          <Btn label={t("btn.start")} sub={op ? t("btn.openAppSub") : undefined} variant="yellow" onPress={() => { Clipboard.setStringAsync(e.street || "").catch(() => {}); openOwn(); void park(); }} />
         ) : (
           <>
+            {ctl.st.sideAsk && (
+              <Card style={{ backgroundColor: C.selected, marginBottom: 8 }}>
+                <Text style={T.h3}>{t("side.title")}</Text>
+                <Text style={[T.mut, { marginTop: 2 }]}>{t("side.why")}</Text>
+                {ctl.st.sideAsk.sides.map((sd, i) => {
+                  const what = sd.rules.length ? ruleText(lang, sd.rules[0]) : sd.rate;
+                  const q = ctl.st.sideAsk!;
+                  return <Btn key={i} label={t("side.with", { what })} variant="outline" disabled={sideBusy} onPress={async () => { setSideBusy(true); try { const c2 = await checkLocation(q.lat, q.lng, q.accuracy, i as 0 | 1); ctl.warnIfBanned(c2); } catch { /* keep the first answer */ } finally { setSideBusy(false); ctl.update({ sideAsk: null }); } }} />;
+                })}
+                <LinkBtn label={t("side.unknown")} onPress={() => { ctl.update({ sideAsk: null }); ctl.toast(t("side.strictWarn")); }} />
+              </Card>
+            )}
             {repeatN > 0 && (
               <Card style={{ backgroundColor: C.selected, marginBottom: 8 }}>
                 <Text style={T.h3}>{t("repeat.title", { n: repeatN })}</Text>

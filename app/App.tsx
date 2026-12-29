@@ -12,10 +12,11 @@ import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedCh
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
+import * as Clipboard from "expo-clipboard";
 import { operatorOf } from "./src/operator-link";
 import { cancelDriveReminder, clearAutoParked, dismissStopNotice, lastStopNotice, syncDriveWatch } from "./src/drive-watch";
 import { openOperatorApp } from "./src/operator-link";
-import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
+import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt, notifyNow } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
 import { LangContext, deviceLang, duration, reasonText, translate, type Key, type Lang } from "./src/i18n";
 import { syncPlaceCleaning } from "./src/place-clean";
@@ -166,6 +167,11 @@ export default function App() {
   }, [message]);
   const [here, setHere] = useState<Ctl["here"]>(null);
   const [hereStatus, setHereStatus] = useState<Ctl["hereStatus"]>("idle");
+  const hereStatus0 = useRef<Ctl["hereStatus"]>("idle");
+  hereStatus0.current = hereStatus;
+  const hereRef = useRef<Ctl["here"]>(null);
+  hereRef.current = here;
+
   const [seek, setSeek] = useState<Ctl["seek"]>(null);
   /** Where to show the map before the rules are in (last known position). */
   const [mapPos, setMapPos] = useState<Ctl["mapPos"]>(null);
@@ -406,6 +412,42 @@ export default function App() {
       }
     }
   }, [t, lookupRules]);
+  /** Tell the user at once when we have evidence that the car may not stand here. Never when rules are missing. */
+  const warnIfBanned = useCallback((check: CheckResult) => {
+    const a = check.assessment;
+    if (!a || a.allowedNow || !a.blockers.length) return;
+    const tt = latest.current.t;
+    const lang0 = latest.current.st.lang ?? "sv";
+    notifyNow(tt("warn.title"), tt("warn.body", { reason: a.blockers.map((b) => reasonText(lang0 as Lang, b)).join(". "), street: check.streetName ?? "" })).catch(() => {});
+  }, []);
+  /** The parking app opens at once; nothing below waits for GPS, rules or the network, and any failure is silent. */
+  const startNow = useCallback(async () => {
+    const st0 = latest.current.st;
+    const tt = latest.current.t;
+    const op = operatorOf(st0);
+    const addr = hereRef.current?.check.streetName ?? recentExit(st0)?.street ?? "";
+    if (addr) { Clipboard.setStringAsync(addr).catch(() => {}); setError(null); setMessage(tt("exit.toastCopied")); }
+    if (!op) {
+      // First time: no parking app chosen yet. Send the user to pick one (once) instead of doing nothing.
+      setError(null); setMessage(tt("start.pickFirst"));
+      setTab("account");
+      return;
+    }
+    if (op) {
+      openOperatorApp(op, null).catch(() => {});
+      if (op.id === "other") { setError(null); setMessage(tt("other.manual", { app: op.name })); }
+    }
+    if (st0.active || !st0.selectedPlate) return;
+    try {
+      const known = hereRef.current;
+      const f = manualFix.current ?? (known && hereStatus0.current === "ok" ? known.fix : await waitFix(true, undefined, 8000));
+      if (f === "denied") return;
+      const check = known && f === known.fix ? known.check : await checkLocation(f.lat, f.lng, f.accuracy);
+      await confirmRef.current(undefined, { fix: f, check });
+      warnIfBanned(check);
+      if (check.sides && !check.problem) update({ sideAsk: { lat: f.lat, lng: f.lng, accuracy: f.accuracy, sides: check.sides } });
+    } catch { /* the parking app is already open; WisePark just does not save this one */ }
+  }, [update, warnIfBanned]);
   /** The city's data could not be fetched: same position, ask again. */
   const retryRules = useCallback(async () => {
     const f = parkCheckRef.current?.fix;
@@ -771,7 +813,7 @@ export default function App() {
     st, busy, error, message, here, hereStatus, mapPos, parkCheck, signedIn, seek, retryRules, cancelSeek,
     pickReq, requestPick: () => { cancelSeek(); setTab("home"); setPickReq((n) => n + 1); },
     setManualPlace, manualPlace: manual,
-    update, go: setOverlay, showTab, back, locateHere, iParked, confirm, extend, setDuration, stop, fixNow,
+    update, go: setOverlay, showTab, back, locateHere, iParked, startNow, warnIfBanned, confirm, extend, setDuration, stop, fixNow,
     deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
     toast: (text: string) => { setError(null); setMessage(text); },

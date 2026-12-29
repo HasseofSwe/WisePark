@@ -160,7 +160,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
   ) : null;
   const mainBtn = choosing
     ? <Btn label={t("home.choosePlace")} variant="yellow" onPress={() => setUnconfirmed(false)} />
-    : <Btn label={t("home.startParking")} sub={operatorOf(ctl.st) ? t("btn.openAppSub") : undefined} variant="yellow" onPress={() => (recentExit(ctl.st) && !ctl.manualPlace ? ctl.showTab("active") : ctl.iParked())} disabled={ctl.busy} />;
+    : <Btn label={t("home.startParking")} sub={operatorOf(ctl.st) ? t("btn.openAppSub") : undefined} variant="yellow" onPress={() => (recentExit(ctl.st) && !ctl.manualPlace ? ctl.showTab("active") : ctl.startNow())} />;
   const myCar = currentCar(ctl.st);
   const asked = !!(myCar?.vehicle || ctl.st.vehicleDefault?.vehicle);
   // Quick switch: tap the car line to drive another saved car; one car (or none) opens Konto.

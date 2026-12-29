@@ -124,3 +124,11 @@ export async function sendTestNotification(title: string, body: string): Promise
   await Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: CHANNEL_REMINDERS } });
   return true;
 }
+
+/** Right now (1 s): "Du får inte stå här". Only called when we have evidence of a ban. Silent if notifications are off. */
+export async function notifyNow(title: string, body: string): Promise<boolean> {
+  if (!(await ensureNotificationPermission().catch(() => false))) return false;
+  await ensureChannels();
+  await Notifications.scheduleNotificationAsync({ content: { title, body }, trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, channelId: CHANNEL_REMINDERS } });
+  return true;
+}
