@@ -96,25 +96,25 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
           <Btn label={t("btn.start")} sub={op ? t("btn.openAppSub") : undefined} variant="yellow" onPress={() => { Clipboard.setStringAsync(e.street || "").catch(() => {}); openOwn(); void park(); }} />
         ) : (
           <>
-            <AnswerBox tone="ok" label="Du får stå här" big="till fredag 00:00" sub="Städning fredag 00:00" style={{ marginBottom: 8 }} />
-            <Text style={T.h3}>Regler här</Text>
-            {["Avgift mån–fre 07–19, lör 11–15", "Boende: gratis med tillstånd", "Städning: fredagar 00–06"].map((x) => <Text key={x} style={[T.body, { marginTop: 4 }]}>• {x}</Text>)}
-            <Text style={[T.h3, { marginTop: 12 }]}>Varningar</Text>
-            <View style={{ padding: 10, borderRadius: 12, backgroundColor: C.yellowSoft, marginTop: 6 }}><Text style={T.b}>Förbudsskyltar finns inte i stadens data. Kolla skylten på plats.</Text></View>
-            <Btn label="Fota skylt" variant="outline" onPress={() => {}} />
             {a && (
               <>
-                <AnswerBox tone="ok" label={t("rl.may")} big={a.deadlineAt ? whenText(lang, t, a.deadlineAt) : t("ans.noLimit")} sub={a.deadlineReason ? reasonText(lang, a.deadlineReason) : undefined} style={{ marginBottom: 8 }} />
+                {a.ruleWarn === "none" && !a.deadlineAt
+                  ? <AnswerBox tone="info" label={t("none.label")} big={t("none.big")} sub={t("rl.warnNone")} style={{ marginBottom: 8 }} />
+                  : <AnswerBox tone="ok" label={t("rl.may")} big={a.deadlineAt ? whenText(lang, t, a.deadlineAt) : t("ans.noLimit")} sub={a.deadlineReason ? reasonText(lang, a.deadlineReason) : undefined} style={{ marginBottom: 8 }} />}
                 {!!a.ruleLines?.length && (
                   <>
                     <Text style={T.h3}>{t("rl.title")}</Text>
                     {a.ruleLines.map((x) => <Text key={x} style={[T.body, { marginTop: 4 }]}>• {x}</Text>)}
                   </>
                 )}
-                <Text style={[T.h3, { marginTop: 12 }]}>{t("rl.warnTitle")}</Text>
-                <View style={{ padding: 10, borderRadius: 12, backgroundColor: C.yellowSoft, marginTop: 6 }}>
-                  <Text style={T.b}>{t(a.ruleWarn === "none" ? "rl.warnNone" : "rl.warnCity")}</Text>
-                </View>
+                {a.ruleWarn !== "none" && (
+                  <>
+                    <Text style={[T.h3, { marginTop: 12 }]}>{t("rl.warnTitle")}</Text>
+                    <View style={{ padding: 10, borderRadius: 12, backgroundColor: C.yellowSoft, marginTop: 6 }}>
+                      <Text style={T.b}>{t("rl.warnCity")}</Text>
+                    </View>
+                  </>
+                )}
                 <Btn label={t("home.camera")} variant="outline" onPress={() => ctl.showTab("sign")} />
               </>
             )}
