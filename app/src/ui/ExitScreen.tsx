@@ -102,10 +102,9 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
               </Card>
             )}
             {op && !changing
-              ? <Btn label={t("exit.openNamed", { app: op.name })} variant="yellow" onPress={() => openOperatorApp(op, null)} />
+              ? <Btn label={t("exit.openNamed", { app: op.name })} variant="yellow" onPress={async () => { await Clipboard.setStringAsync(e.street || "").catch(() => {}); ctl.toast(t("exit.toastCopied")); openOperatorApp(op, null).catch(() => {}); }} />
               : <><Text style={T.b}>{t("exit.pickApp")}</Text><OperatorPicker ctl={ctl} onPick={() => setChanging(false)} /></>}
             <LinkBtn label={t("active.findCar")} onPress={() => openDirections(e.lat, e.lng)} />
-            <Btn label={t("exit.copy")} variant="outline" onPress={async () => { await Clipboard.setStringAsync(e.street || ""); setCopied(true); ctl.toast(t("exit.toastCopied")); }} />
             {op && !changing && <LinkBtn label={t("exit.changeApp")} onPress={() => setChanging(true)} />}
           </>
         )}
