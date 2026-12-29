@@ -37,6 +37,10 @@ export interface Ctl {
   back: () => void;
   locateHere: (ask: boolean) => Promise<void>;
   iParked: () => Promise<void>;
+  /** "Starta parkering": copies the address, opens the parking app at once, then saves the parking and checks the rules in the background. */
+  startNow: () => Promise<void>;
+  /** Used by the street-side card: tell the user at once when the chosen side is banned. */
+  warnIfBanned: (check: CheckResult) => void;
   /** Start the parking (after the answer is shown). */
   confirm: (minutes?: number, override?: { fix: Fix; check: CheckResult }) => Promise<void>;
   /** Lengthen the chosen parking time by this many minutes (capped at the rules' deadline). */

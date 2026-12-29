@@ -358,6 +358,7 @@ export function Account({ ctl }: { ctl: Ctl }) {
         </Card>
       ) : null}
       {msgs}
+      <NotifOffCard />
 
       <SectionLabel>{t("prof.vehicles")}</SectionLabel>
       <Card>

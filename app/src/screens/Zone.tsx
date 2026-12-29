@@ -92,8 +92,8 @@ export function Zone({ ctl }: { ctl: Ctl }) {
       <Screen top={<TopBar title={street || t("ans.unsure")} onBack={back} />}>
         <Card>
           <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />
-          <Text style={[T.mut, { marginTop: 10 }]}>{t("zone.uncertainBody")}</Text>
-          <Btn label={t("home.camera")} variant="yellow" onPress={() => ctl.showTab("sign")} />
+          <Btn label={t("btn.start")} sub={operatorOf(ctl.st) ? t("btn.openAppSub") : undefined} variant="yellow" onPress={() => { ctl.go(null); void ctl.startNow(); }} />
+          <Btn label={t("home.camera")} variant="outline" onPress={() => ctl.showTab("sign")} />
           <LinkBtn label={t("zone.retry")} onPress={ctl.iParked} />
         </Card>
       </Screen>

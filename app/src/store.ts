@@ -5,6 +5,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { boendePaidOn, boendeState, pruneHistory, stockholmDate, type BoendePeriod, type HistoryDetails, type LatLng, type PlaceRule, type Rule, type SessionStatus, type VehicleKind, type VehicleProfile } from "../../packages/core/src/index.ts";
 import type { Lang } from "./i18n";
+import type { SideInfo } from "./api";
 
 export interface Car {
   plate: string;
@@ -141,6 +142,8 @@ export interface AppState {
   parkLog?: { lat: number; lng: number; at: number }[];
   /** Spots where the user said "Inte nu" to saving. */
   repeatDismissed?: { lat: number; lng: number }[];
+  /** Street sides with different rules, asked after the parking has started (a card in Min parkering). */
+  sideAsk?: { lat: number; lng: number; accuracy: number; sides: [SideInfo, SideInfo] } | null;
   /** Sign reads left (from the last answer from the server). */
   signLeft?: { month: number; day: number; at: number } | null;
   endedNotice?: { street: string; at: number } | null;

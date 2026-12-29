@@ -36,7 +36,7 @@ function feeText(t: TFn): string {
 
 export function answerFor(a: Assessment | null, lang: Lang, t: TFn, now = Date.now(), opts: { unclear?: boolean | { what?: string; general?: boolean }; reason?: string; extra?: string | null; noPermission?: boolean } = {}): Answer {
   if (!a && opts.noPermission)
-    return { tone: "no", label: t("ans.noPermLabel"), big: t("ans.noPermBig"), sub: t("ans.noPermSub"), map: { tone: "no", label: t("map.no") } };
+    return { tone: "info", label: t("none.label"), big: t("none.big"), sub: t("none.sub"), map: { tone: "paid", label: "?" } };
   if (!a)
     return { tone: "warn", label: opts.reason || t("ans.unsure"), big: t("ans.unsureBig"), sub: t("ans.unsureSub"), map: { tone: "no", label: "?" } };
   const at = (min: number) => whenText(lang, t, now + min * 60_000, now);
