@@ -96,6 +96,12 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
           <Btn label={t("btn.start")} sub={op ? t("btn.openAppSub") : undefined} variant="yellow" onPress={() => { Clipboard.setStringAsync(e.street || "").catch(() => {}); openOwn(); void park(); }} />
         ) : (
           <>
+            <AnswerBox tone="ok" label="Du får stå här" big="till fredag 00:00" sub="Städning fredag 00:00" style={{ marginBottom: 8 }} />
+            <Text style={T.h3}>Regler här</Text>
+            {["Avgift mån–fre 07–19, lör 11–15", "Boende: gratis med tillstånd", "Städning: fredagar 00–06"].map((x) => <Text key={x} style={[T.body, { marginTop: 4 }]}>• {x}</Text>)}
+            <Text style={[T.h3, { marginTop: 12 }]}>Varningar</Text>
+            <View style={{ padding: 10, borderRadius: 12, backgroundColor: C.yellowSoft, marginTop: 6 }}><Text style={T.b}>Förbudsskyltar finns inte i stadens data. Kolla skylten på plats.</Text></View>
+            <Btn label="Fota skylt" variant="outline" onPress={() => {}} />
             {ctl.st.sideAsk && (
               <Card style={{ backgroundColor: C.selected, marginBottom: 8 }}>
                 <Text style={T.h3}>{t("side.title")}</Text>
