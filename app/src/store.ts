@@ -123,6 +123,9 @@ export interface ActiveParking {
   customApp?: string | null;
   accuracy?: number;
   paidRules?: Rule[];
+  /** "Regler här" on Min parkering (max 3 short lines, no prices) and what the warning row says. */
+  ruleLines?: string[];
+  ruleWarn?: "city" | "none";
   /** Residents' permit applies: no fee. */
   noFee?: boolean;
 }

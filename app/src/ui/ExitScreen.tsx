@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { shouldAskRepeat } from "../../../packages/core/src/index.ts";
-import { answerFor } from "../answer";
+import { answerFor, whenText } from "../answer";
 import { checkLocation, type CheckResult } from "../api";
 import { clearAutoParked } from "../drive-watch";
 import type { Ctl } from "../ctl";
-import { useT } from "../i18n";
+import { reasonText, useT } from "../i18n";
 import { ruleText } from "../place-text";
 import { newId, recentExit } from "../store";
 import { EXTRAS } from "../extras";
@@ -102,6 +102,22 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
             <Text style={[T.h3, { marginTop: 12 }]}>Varningar</Text>
             <View style={{ padding: 10, borderRadius: 12, backgroundColor: C.yellowSoft, marginTop: 6 }}><Text style={T.b}>Förbudsskyltar finns inte i stadens data. Kolla skylten på plats.</Text></View>
             <Btn label="Fota skylt" variant="outline" onPress={() => {}} />
+            {a && (
+              <>
+                <AnswerBox tone="ok" label={t("rl.may")} big={a.deadlineAt ? whenText(lang, t, a.deadlineAt) : t("ans.noLimit")} sub={a.deadlineReason ? reasonText(lang, a.deadlineReason) : undefined} style={{ marginBottom: 8 }} />
+                {!!a.ruleLines?.length && (
+                  <>
+                    <Text style={T.h3}>{t("rl.title")}</Text>
+                    {a.ruleLines.map((x) => <Text key={x} style={[T.body, { marginTop: 4 }]}>• {x}</Text>)}
+                  </>
+                )}
+                <Text style={[T.h3, { marginTop: 12 }]}>{t("rl.warnTitle")}</Text>
+                <View style={{ padding: 10, borderRadius: 12, backgroundColor: C.yellowSoft, marginTop: 6 }}>
+                  <Text style={T.b}>{t(a.ruleWarn === "none" ? "rl.warnNone" : "rl.warnCity")}</Text>
+                </View>
+                <Btn label={t("home.camera")} variant="outline" onPress={() => ctl.showTab("sign")} />
+              </>
+            )}
             {ctl.st.sideAsk && (
               <Card style={{ backgroundColor: C.selected, marginBottom: 8 }}>
                 <Text style={T.h3}>{t("side.title")}</Text>

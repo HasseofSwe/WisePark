@@ -14,6 +14,7 @@ import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
 import * as Clipboard from "expo-clipboard";
 import { operatorOf } from "./src/operator-link";
+import { ruleLines } from "./src/rule-lines";
 import { cancelDriveReminder, clearAutoParked, dismissStopNotice, lastStopNotice, syncDriveWatch } from "./src/drive-watch";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt, notifyNow } from "./src/reminders";
@@ -569,6 +570,7 @@ export default function App() {
           deadlineReason, reminderIds,
           reminders,
           street, zoneCode: a?.zoneCode ?? null, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
+          ruleLines: ruleLines(a, lang), ruleWarn: a ? "city" : "none",
         },
         parkLog: addParkPoint(latest.current.st.parkLog, { lat: pc.fix.lat, lng: pc.fix.lng, at: now }),
       });
