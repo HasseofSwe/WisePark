@@ -427,6 +427,12 @@ export default function App() {
     const op = operatorOf(st0);
     const addr = hereRef.current?.check.streetName ?? recentExit(st0)?.street ?? "";
     if (addr) { Clipboard.setStringAsync(addr).catch(() => {}); setError(null); setMessage(tt("exit.toastCopied")); }
+    if (!op) {
+      // First time: no parking app chosen yet. Send the user to pick one (once) instead of doing nothing.
+      setError(null); setMessage(tt("start.pickFirst"));
+      setTab("account");
+      return;
+    }
     if (op) {
       openOperatorApp(op, null).catch(() => {});
       if (op.id === "other") { setError(null); setMessage(tt("other.manual", { app: op.name })); }
