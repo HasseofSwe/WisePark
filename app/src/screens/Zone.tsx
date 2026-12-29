@@ -1,6 +1,6 @@
 import { BanWarning } from "../ui/BanWarning";
 import { OperatorPicker } from "../ui/PayApp";
-import { openOperatorApp } from "../operator-link";
+import { openOperatorApp, operatorOf } from "../operator-link";
 import { useEffect, useRef, useState } from "react";
 import { EXTRAS } from "../extras";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -8,6 +8,8 @@ import { cleaningReminderTimes, formatMinutes, getOperator, zoneLabel } from "..
 import { answerFor, permitNote, whenText } from "../answer";
 import { userProfile } from "../store";
 import { useT } from "../i18n";
+import { ruleText } from "../place-text";
+import { checkLocation } from "../api";
 import type { Ctl } from "../ctl";
 import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Screen, T, TopBar } from "../ui/kit";
 import { Map } from "../ui/Map";
@@ -26,7 +28,10 @@ export function Zone({ ctl }: { ctl: Ctl }) {
   const back = () => ctl.go(null);
 
   // Slim flow (no rule verdict in 1.0): a found position starts the parking at once. Parking starts at once and the spot card shows.
-  const auto = !EXTRAS && !!pc && (!!a || pc.check.problem === "network") && pc.check.problem !== "gps";
+  // Different rules on the street's two sides: ask which side the car is on before anything starts.
+  const [sideBusy, setSideBusy] = useState(false);
+  const needSide = !!pc && !!pc.check.sides && !pc.check.problem && !!a;
+  const auto = !EXTRAS && !needSide && !!pc && (!!a || pc.check.problem === "network") && pc.check.problem !== "gps";
   const started = useRef(false);
   useEffect(() => {
     if (auto && !started.current) { started.current = true; void ctl.confirm(undefined); }
@@ -34,6 +39,28 @@ export function Zone({ ctl }: { ctl: Ctl }) {
 
   // 1) Finding the position, 2) fetching the rules: show where we think the car is meanwhile.
   if (ctl.seek?.for === "park" || !pc || auto) return <Seeking ctl={ctl} />;
+  if (needSide && pc && pc.check.sides) {
+    const pick = async (i: 0 | 1 | null) => {
+      setSideBusy(true);
+      try {
+        const c = i === null ? pc.check : await checkLocation(pc.fix.lat, pc.fix.lng, pc.fix.accuracy, i);
+        await ctl.confirm(undefined, { fix: pc.fix, check: { ...c, sides: undefined } });
+      } finally { setSideBusy(false); }
+    };
+    return (
+      <Screen top={<TopBar title={street} onBack={back} />}>
+        <Card style={{ backgroundColor: C.selected }}>
+          <Text style={T.h3}>{t("side.title")}</Text>
+          <Text style={[T.mut, { marginTop: 2 }]}>{t("side.why")}</Text>
+          {pc.check.sides.map((sd, i) => (
+            <Btn key={i} label={t("side.with", { what: sd.rules.length ? ruleText(lang, sd.rules[0]) : sd.rate })} variant="outline" disabled={sideBusy} onPress={() => pick(i as 0 | 1)} />
+          ))}
+          <LinkBtn label={t("side.unknown")} onPress={() => pick(null)} />
+          <Text style={[T.small, { marginTop: 8 }]}>{t("side.strictWarn")}</Text>
+        </Card>
+      </Screen>
+    );
+  }
   const problem = pc.check.problem;
   if (problem && !a) {
     const acc = Math.round(pc.fix.accuracy);
@@ -72,7 +99,7 @@ export function Zone({ ctl }: { ctl: Ctl }) {
       </Screen>
     );
 
-  const op = getOperator(ctl.st.operatorId);
+  const op = operatorOf(ctl.st);
   const isPaid = a.allowedNow && a.paidNow && !!a.zoneCode;
   const full0 = a.minutesUntilDeadline !== null && a.minutesUntilDeadline <= 720 ? Math.max(10, a.minutesUntilDeadline) : 360;
   const m0 = Math.min(mins ?? Math.min(60, full0), full0);

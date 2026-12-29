@@ -12,6 +12,7 @@ import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedCh
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
+import { operatorOf } from "./src/operator-link";
 import { cancelDriveReminder, clearAutoParked, dismissStopNotice, lastStopNotice, syncDriveWatch } from "./src/drive-watch";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
@@ -653,7 +654,7 @@ export default function App() {
         }
         setOverlay(null);
         if (r.actionIdentifier === "pay") {
-          const op = getOperator(latest.current.st.operatorId);
+          const op = operatorOf(latest.current.st);
           if (op) openOperatorApp(op, String(r.notification.request.content.data?.zone || "") || null);
           // Parking is started in the parking app, so start watching here too: otherwise "Glöm inte stoppa parkeringen" would never come.
           const spot = recentExit(latest.current.st);

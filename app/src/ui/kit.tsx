@@ -140,7 +140,7 @@ export function Card({ children, style, onPress }: { children: ReactNode; style?
 }
 
 type Variant = "primary" | "yellow" | "outline" | "grey" | "danger";
-export function Btn({ label, onPress, variant = "primary", disabled }: { label: string; onPress: () => void; variant?: Variant; disabled?: boolean }) {
+export function Btn({ label, sub, onPress, variant = "primary", disabled }: { label: string; sub?: string; onPress: () => void; variant?: Variant; disabled?: boolean }) {
   const bg = { primary: C.blueFill, yellow: C.yellow, outline: C.card, grey: C.grey, danger: C.red }[variant];
   const fg = { primary: "#fff", yellow: C.ink, outline: C.blue, grey: C.navy, danger: "#fff" }[variant];
   return (
@@ -151,6 +151,7 @@ export function Btn({ label, onPress, variant = "primary", disabled }: { label: 
       style={({ pressed }) => [s.btn, { backgroundColor: bg }, variant === "yellow" && { borderBottomWidth: pressed ? 2 : 5, borderBottomColor: "#d9ae00", marginBottom: pressed ? 3 : 0 }, variant === "outline" && { borderWidth: 2, borderColor: C.blue }, (pressed || disabled) && { opacity: 0.6 }]}
     >
       <Text style={[s.btnText, { color: fg }]}>{label}</Text>
+      {sub ? <Text style={{ color: fg, fontSize: 13, fontWeight: "500", marginTop: 1, opacity: 0.85 }}>{sub}</Text> : null}
     </Pressable>
   );
 }

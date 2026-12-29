@@ -8,6 +8,7 @@ import { vehicleSummary } from "../ui/VehicleForm";
 import { reasonText, useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Logo } from "../ui/Logo";
+import { operatorOf } from "../operator-link";
 import { AnswerBox, Btn, C, Chip, LinkBtn, Icon, RoundBtn, T, themed, isDark } from "../ui/kit";
 import { BanWarning } from "../ui/BanWarning";
 import { distanceMeters, nextPlaceBan } from "../../../packages/core/src/index.ts";
@@ -159,7 +160,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
   ) : null;
   const mainBtn = choosing
     ? <Btn label={t("home.choosePlace")} variant="yellow" onPress={() => setUnconfirmed(false)} />
-    : <Btn label={t("home.startParking")} variant="yellow" onPress={() => (recentExit(ctl.st) && !ctl.manualPlace ? ctl.showTab("active") : ctl.iParked())} disabled={ctl.busy} />;
+    : <Btn label={t("home.startParking")} sub={operatorOf(ctl.st) ? t("btn.openAppSub") : undefined} variant="yellow" onPress={() => (recentExit(ctl.st) && !ctl.manualPlace ? ctl.showTab("active") : ctl.iParked())} disabled={ctl.busy} />;
   const myCar = currentCar(ctl.st);
   const asked = !!(myCar?.vehicle || ctl.st.vehicleDefault?.vehicle);
   // Quick switch: tap the car line to drive another saved car; one car (or none) opens Konto.
@@ -230,7 +231,6 @@ export function Home({ ctl }: { ctl: Ctl }) {
 
       <View style={s.top}>
         <View style={{ flex: 1 }}><Logo height={26} dark={isDark()} /></View>
-        <RoundBtn icon="user" label={t("tabs.profile")} onPress={() => ctl.showTab("account")} />
       </View>
       {!picking && !(crowded && winH < 600) && (
         <View style={s.stack} pointerEvents="box-none">

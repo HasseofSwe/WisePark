@@ -1,5 +1,11 @@
 import { Linking, Platform } from "react-native";
-import { buildOpenPlan, type OpenPlatform, type Operator } from "../../packages/core/src/index.ts";
+import { buildOpenPlan, customOperator, getOperator, type OpenPlatform, type Operator } from "../../packages/core/src/index.ts";
+
+/** The user's chosen parking app: one of the known ones, or a typed name ("Annan app"). */
+export function operatorOf(st: { operatorId?: string | null; customApp?: string | null }): Operator | null {
+  if (st.operatorId === "other") return st.customApp ? customOperator(st.customApp) : null;
+  return getOperator(st.operatorId);
+}
 
 function currentPlatform(): OpenPlatform {
   if (Platform.OS === "ios") return "ios";

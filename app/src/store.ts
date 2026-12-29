@@ -119,6 +119,7 @@ export interface ActiveParking {
   answer?: HistoryDetails["answer"];
   plate?: string;
   operatorId?: string | null;
+  customApp?: string | null;
   accuracy?: number;
   paidRules?: Rule[];
   /** Residents' permit applies: no fee. */
@@ -149,6 +150,7 @@ export interface AppState {
   /** "Vad kör du?" answered before any car was saved; new cars start with it. */
   vehicleDefault?: VehicleInfo | null;
   operatorId: string | null;
+  customApp?: string | null;
   studded: boolean;
   /** Speak "Dubbdäck förbjudet på Hornsgatan" while driving (needs studded). */
   studVoice: boolean;

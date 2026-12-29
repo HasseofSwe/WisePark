@@ -96,3 +96,10 @@ Bara 1) var bilen står (Jag har parkerat, karta, hitta bilen) och 2) skyltfoto 
 - **"Du har parkerat här N gånger":** `parkLog` på telefonen, 5 gånger inom 30 dagar och 40 m (`packages/core/src/repeat-spot.ts`), frågas en gång per plats.
 - **Städdagar:** formuläret i Mina platser har dagar, veckor (jämna/ojämna, första/sista) och månader på en sida; knapp "Lägg till städdagar".
 - **Konto + skydd för Fota skylt (server):** `read-sign` kräver konto med bekräftad e-post; gratis 5/månad och 3/dag (2 första dygnet), premium 60/20 (`app_metadata.premium=true`), globalt nödtak 100 kr/dygn (gratis stoppas vid 100 %, betalande vid 150 %), varningsrad i `ai_alerts` vid 70 %, daglig rapport via vyn `ai_cost_daily`. Gränserna kan ändras via secrets `SIGN_*` utan ny app. Ingen e-postvarning än (Resend saknas). Premium-köp finns inte i appen.
+
+## Beslut 2026-12-29 (kväll): nytt flöde i Min parkering
+- Fyra flikar: Min parkering (karta + parkering), Fota skylt, Mina platser, Profil. Runda profilknappen på kartan är borttagen.
+- Gul "Starta parkering" och röd "Avsluta parkering" har förklaringen "(öppna parkeringsapp)" inuti knappen, i mindre text under huvudtexten. Knappen döps aldrig efter vald app (Btn har prop `sub`).
+- "Avsluta parkering" öppnar parkeringsappen och avslutar WiseParks egen parkering. Då finns ingen aktiv parkering, så avkörningsnotisen skickas inte. "Redan avslutad", "Byt parkeringsapp" och "Hitta till bilen" är borta från kortet. "Hitta till bilen" är en knapp på kartan. Byt app ligger i Profil.
+- "Annan app": användaren skriver appens namn (`customApp`, operatorId "other"). Vi kan inte starta okända appar direkt, så vi öppnar butikssidan (Google Play/App Store-sök) där användaren trycker Öppna. Ingen lista över installerade appar (kräver QUERY_ALL_PACKAGES).
+- Gatusidefrågan visas även innan en parkering startas från kartan (Zon-flödet) när gatans två sidor har olika regler.
