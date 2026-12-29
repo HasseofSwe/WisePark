@@ -51,7 +51,7 @@ export function mapHtml(points: MapPoint[], center: { lat: number; lng: number }
 <script>
 var m=L.map('m',{zoomControl:false,attributionControl:true,dragging:true,touchZoom:true,tap:true});
 L.tileLayer(${JSON.stringify(TILE_URL)},{maxZoom:19,attribution:${JSON.stringify(TILE_ATTRIBUTION)}}).addTo(m);
-var pin='<svg class="pin" viewBox="116 74 280 400"><path d="M256 462 C226 400 126 330 126 214 A130 130 0 0 1 386 214 C386 330 286 400 256 462Z" fill="#ffd21f" stroke="#0b1726" stroke-width="10"/><path d="M160 214 Q256 128 352 214 Q256 300 160 214Z" fill="#0b1726"/><circle cx="256" cy="214" r="44" fill="#ffd21f"/><circle cx="256" cy="214" r="19" fill="#0b1726"/><circle cx="272" cy="198" r="9" fill="#fff"/></svg>';
+var pin='<svg class="pin" viewBox="116 74 280 400"><path d="M256 462 C226 400 126 330 126 214 A130 130 0 0 1 386 214 C386 330 286 400 256 462Z" fill="#ffd21f" stroke="#0b1726" stroke-width="10"/><circle cx="256" cy="214" r="84" fill="#0b1726"/><text x="256" y="250" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="112" fill="#ffd21f">P</text></svg>';
 var Z={free:'#16804a',paid:'#0a4ea2',no:'#d8262f'};var SP={ok:['#16804a','#fff'],warn:['#ffd21f','#0b1726'],no:['#d8262f','#fff']};var lastRing='';var layer=L.layerGroup().addTo(m);var at=null;var pad=${Math.round(padBottom / 2)};
 function wpSet(pts,c){
   layer.clearLayers();
