@@ -3,11 +3,12 @@ import { useT, type Key } from "../i18n";
 import type { Ctl, Overlay } from "../ctl";
 import { C, Icon, type IconName, type Tab, themed } from "./kit";
 
-export type TabGroup = "map" | "parking" | "sign" | "places";
+export type TabGroup = "map" | "parking" | "sign" | "places" | "profile";
 const TABS: { id: TabGroup; icon: IconName; label: Key; tab: Tab }[] = [
-  { id: "map", icon: "map", label: "tabs.map", tab: "home" },
+  { id: "map", icon: "map", label: "tabs.parking", tab: "home" },
   { id: "sign", icon: "camera", label: "tabs.sign", tab: "sign" },
   { id: "places", icon: "pin", label: "tabs.places", tab: "places" },
+  { id: "profile", icon: "user", label: "tabs.profile", tab: "account" },
 ];
 
 /** Which bottom tab a page belongs to; null = a profile page (no tab lit). */
@@ -17,6 +18,7 @@ export function groupOf(tab: Tab, overlay: Overlay): TabGroup | null {
   if (tab === "active") return "map";
   if (tab === "sign") return "sign";
   if (tab === "places") return "places";
+  if (tab === "account" || tab === "about") return "profile";
   return null;
 }
 
@@ -36,7 +38,7 @@ export function TabBar({ ctl, current }: { ctl: Ctl; current: TabGroup | null })
               <Icon name={x.icon} color={color} size={24} />
               {x.id === "parking" && on && <View style={s.dot} />}
             </View>
-            <Text style={[s.label, narrow && { fontSize: 10.5 }, { color }, sel && { fontWeight: "800" }]} numberOfLines={1}>{t(x.label)}</Text>
+            <Text style={[s.label, narrow && { fontSize: 10.5 }, { color }, sel && { fontWeight: "800" }]} numberOfLines={1}>{x.id === "profile" ? "Profil" : t(x.label)}</Text>
           </Pressable>
         );
       })}

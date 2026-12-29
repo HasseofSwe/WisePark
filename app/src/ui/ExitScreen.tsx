@@ -1,8 +1,8 @@
 /** Notis -> EN skärm: "Har du parkerat?" med bilens plats och en kort varning, sedan "Parkera" som byter knapparna på samma skärm mot "Öppna parkeringsapp" och "Kopiera adress". Blockerar aldrig. */
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { getOperator, shouldAskRepeat } from "../../../packages/core/src/index.ts";
+import { shouldAskRepeat } from "../../../packages/core/src/index.ts";
 import { answerFor } from "../answer";
 import { checkLocation, type CheckResult } from "../api";
 import { clearAutoParked } from "../drive-watch";
@@ -12,8 +12,8 @@ import { ruleText } from "../place-text";
 import { newId, recentExit } from "../store";
 import { EXTRAS } from "../extras";
 import { openDirections } from "../about";
-import { openOperatorApp } from "../operator-link";
-import { AnswerBox, Btn, C, Card, LinkBtn, Screen, T, TopBar } from "./kit";
+import { openOperatorApp, operatorOf } from "../operator-link";
+import { AnswerBox, Btn, C, Card, Icon, LinkBtn, Screen, T, TopBar } from "./kit";
 import { Map } from "./Map";
 import { OperatorPicker } from "./PayApp";
 
@@ -21,7 +21,7 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const a = ctl.st.active;
   const e = a ? { lat: a.parkedAt.lat, lng: a.parkedAt.lng, street: a.street } : recentExit(ctl.st);
-  const op = getOperator(ctl.st.operatorId);
+  const op = operatorOf(ctl.st);
   const [changing, setChanging] = useState(false);
   const [copied, setCopied] = useState(false);
   const [pressed, setPressed] = useState(false);
@@ -52,6 +52,14 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
   const pskiva = EXTRAS && a && maxM ? { max: maxM[1], remindAt: a.reminders.find((r) => r.at > Date.now())?.at ?? null } : null;
   // Parked here many times (5 in 30 days) and not saved or declined: offer to save the spot.
   const repeatN = a ? shouldAskRepeat(ctl.st.parkLog, e, Date.now(), [...ctl.st.places, ...(ctl.st.repeatDismissed ?? [])]) : 0;
+  // Opens the chosen parking app; an app we cannot launch directly (typed name) gets a toast instead.
+  const openOwn = () => {
+    if (!op) return;
+    openOperatorApp(op, null).catch(() => {});
+    if (op.id === "other") ctl.toast(t("other.manual", { app: op.name }));
+  };
+  // "Avsluta parkering": WisePark's own parking ends (so no drive-off notice follows) and the user is sent to end it in their app.
+  const endParking = () => { if (!op) return; openOwn(); ctl.stop(); };
   const park = async () => {
     setPressed(true);
     await Clipboard.setStringAsync(e.street || "").catch(() => {});
@@ -65,7 +73,17 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
   };
   return (
     <Screen top={<TopBar title={t("tabs.parking")} />}>
-      <Map points={[{ lat: e.lat, lng: e.lng, kind: "car" as const }]} center={{ lat: e.lat, lng: e.lng }} height={260} />
+      <View>
+        <Map points={[{ lat: e.lat, lng: e.lng, kind: "car" as const }]} center={{ lat: e.lat, lng: e.lng }} height={260} />
+        {parked && (
+          <View style={{ position: "absolute", right: 10, top: 10 }}>
+            <Pressable onPress={() => openDirections(e.lat, e.lng)} accessibilityRole="button" accessibilityLabel={t("active.findCar")} style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: 24, backgroundColor: C.card, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, elevation: 4 }}>
+              <Icon name="pin" color={C.blue} size={20} />
+              <Text style={{ fontWeight: "800", color: C.navy }}>{t("active.findCar")}</Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
       <Card style={{ marginTop: 12 }}>
         <Text style={T.b}>{parked ? t("exit.stands") : t("exit.areYouParked")}</Text>
         <Text style={[T.h1, { marginTop: 2 }]}>{e.street || t("exit.here")}</Text>
@@ -83,7 +101,7 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
         )}
         {!parked && check?.sides && side === "unknown" && <Text style={[T.small, { marginTop: 8, color: C.navy }]}>{t("side.strictWarn")}</Text>}
         {!parked ? (
-          <Btn label={op ? t("exit.startApp") : t("exit.park")} variant="yellow" onPress={async () => { await park(); if (op) openOperatorApp(op, null).catch(() => {}); }} />
+          <Btn label={t("btn.start")} sub={op ? t("btn.openAppSub") : undefined} variant="yellow" onPress={async () => { await park(); if (op) openOwn(); }} />
         ) : (
           <>
             {repeatN > 0 && (
@@ -101,14 +119,10 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
                 {pskiva.remindAt && <Text style={T.mut}>{t("pskiva.remind", { time: hm(pskiva.remindAt) })}</Text>}
               </Card>
             )}
-            {op && !changing
-              ? <Btn label={t("exit.openNamed", { app: op.name })} variant="yellow" onPress={async () => { await Clipboard.setStringAsync(e.street || "").catch(() => {}); ctl.toast(t("exit.toastCopied")); openOperatorApp(op, null).catch(() => {}); }} />
-              : <><Text style={T.b}>{t("exit.pickApp")}</Text><OperatorPicker ctl={ctl} onPick={() => setChanging(false)} /></>}
-            <LinkBtn label={t("active.findCar")} onPress={() => openDirections(e.lat, e.lng)} />
-            {op && !changing && <LinkBtn label={t("exit.changeApp")} onPress={() => setChanging(true)} />}
+            {op ? <Btn label={t("btn.end")} sub={t("btn.openAppSub")} variant="danger" onPress={endParking} /> : <><Text style={T.b}>{t("exit.pickApp")}</Text><OperatorPicker ctl={ctl} onPick={() => setChanging(false)} /></>}
           </>
         )}
-        <LinkBtn label={a ? t("exit.stopped") : t("exit.forget")} onPress={() => { if (a) ctl.stop(); else { clearAutoParked(); ctl.update({ lastExit: null }); } }} />
+        {!a && <LinkBtn label={t("exit.forget")} onPress={() => { clearAutoParked(); ctl.update({ lastExit: null }); }} />}
       </Card>
     </Screen>
   );

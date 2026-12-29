@@ -22,7 +22,7 @@
  *   app shows the zone code next to the button instead.
  */
 
-export type OperatorId = "easypark" | "parkster" | "mobill" | "epark";
+export type OperatorId = "easypark" | "parkster" | "mobill" | "epark" | "other";
 
 export type Operator = {
   id: OperatorId;
@@ -86,6 +86,11 @@ export const OPERATORS: readonly Operator[] = [
   },
 ];
 
+/** A parking app the user typed in themselves ("Annan app"): no scheme, we send them to the store search. */
+export function customOperator(name: string): Operator {
+  return { id: "other", name, scheme: null, schemeVerified: false, zoneLink: null, iosAppStoreId: "", androidPackage: null, website: `https://www.google.com/search?q=${encodeURIComponent(name + " app")}` };
+}
+
 export function getOperator(id: string | null | undefined): Operator | null {
   return OPERATORS.find((o) => o.id === id) ?? null;
 }
@@ -100,6 +105,7 @@ export type OpenPlan = {
 };
 
 export function storeUrl(op: Operator, platform: "ios" | "android"): string {
+  if (platform === "ios" && !op.iosAppStoreId) return `https://www.google.com/search?q=${encodeURIComponent(op.name + " app")}`;
   if (platform === "ios") return `https://apps.apple.com/se/app/id${op.iosAppStoreId}`;
   return op.androidPackage
     ? `https://play.google.com/store/apps/details?id=${op.androidPackage}`
