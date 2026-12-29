@@ -236,7 +236,7 @@ function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
   const rules = place.rules ?? [];
   const set = (next: PlaceRule[]) => ctl.update({ places: ctl.st.places.map((x) => (x.id === place.id ? { ...x, rules: next } : x)) });
   const reset = () => { setStep(0); setKind("repeat"); setDays([]); setWeeks("all"); setNth(null); setMonths([]); setDate(""); setFrom("0"); setTo("6"); setErr(null); };
-  const last = kind === "repeat" ? 5 : 3; // last step number
+  const last = 3; // last step number (kind -> days, weeks and months on one page -> time)
   const parseDate = () => {
     const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(date.trim());
     if (!m) return null;
@@ -301,7 +301,7 @@ function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
               <TextInput accessibilityLabel={t("mp.ownDate")} placeholder="2027-05-12" style={[inputStyle.input, { marginTop: 6 }]} value={date} onChangeText={setDate} />
             </>
           )}
-          {step === 3 && kind === "repeat" && (
+          {step === 2 && kind === "repeat" && (
             <>
               <Text style={[T.h3, { marginTop: 4 }]}>{t("mp.ownWeeks")}</Text>
               <View style={wrap}>
@@ -314,7 +314,7 @@ function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
               <Text style={[T.small, { marginTop: 6 }]}>{t("mp.ownWeeksHint")}</Text>
             </>
           )}
-          {step === 4 && kind === "repeat" && (
+          {step === 2 && kind === "repeat" && (
             <>
               <Text style={[T.h3, { marginTop: 4 }]}>{t("mp.ownMonths")}</Text>
               <View style={wrap}>
@@ -337,7 +337,7 @@ function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
           <LinkBtn label={step === 1 ? t("common.cancel") : t("mp.ownBack")} color={C.mut} onPress={() => (step === 1 ? reset() : setStep(step - 1))} />
         </View>
       ) : (
-        <LinkBtn label={t("mp.ownAdd")} onPress={() => setStep(1)} />
+        <Btn label={t("mp.ownAdd")} variant="outline" onPress={() => setStep(1)} />
       )}
       <Text style={[T.small, { marginTop: 6 }]}>{t("mp.ownNote")}</Text>
     </Card>

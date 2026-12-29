@@ -23,11 +23,12 @@ export function json(body: unknown, status = 200): Response {
 }
 
 /** Error codes the app understands. */
-export type ErrorCode = "not_configured" | "unauthorized" | "bad_request" | "quota" | "ai_failed";
+export type ErrorCode = "not_configured" | "unauthorized" | "bad_request" | "quota" | "ai_failed" | "need_account" | "daily_limit" | "paused";
 export const fail = (code: ErrorCode, status: number, message?: string) => json({ error: code, message }, status);
 
 /** Admin client (service role, set automatically by Supabase) + the caller's user id. */
-export async function caller(req: Request): Promise<{ db: SupabaseClient; userId: string } | null> {
+export interface Caller { db: SupabaseClient; userId: string; user: { email_confirmed_at?: string | null; created_at?: string; is_anonymous?: boolean; app_metadata?: Record<string, unknown> } }
+export async function caller(req: Request): Promise<Caller | null> {
   const url = Deno.env.get("SUPABASE_URL")!;
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const db = createClient(url, service, { auth: { persistSession: false } });
@@ -35,7 +36,7 @@ export async function caller(req: Request): Promise<{ db: SupabaseClient; userId
   if (!token) return null;
   const { data, error } = await db.auth.getUser(token);
   if (error || !data.user) return null;
-  return { db, userId: data.user.id };
+  return { db, userId: data.user.id, user: data.user as Caller["user"] };
 }
 
 const monthStart = () => {
@@ -131,4 +132,51 @@ export async function askClaudeAboutPhoto<T>(opts: {
 /** Rough base64 size check: Claude takes at most 5 MB per image. */
 export function imageTooBig(b64: string): boolean {
   return b64.length * 0.75 > 4_800_000;
+}
+
+
+// ---- Limits for sign reading (Hassan 2026-12-29): account with confirmed e-mail, per month and per day, global daily budget ----
+const num = (name: string, fallback: number) => { const v = Number(Deno.env.get(name)); return Number.isFinite(v) && v > 0 ? v : fallback; };
+export const LIMITS = {
+  freeMonth: () => num("SIGN_FREE_PER_MONTH", 5),
+  freeDay: () => num("SIGN_FREE_PER_DAY", 3),
+  freeFirstDay: () => num("SIGN_FIRST_DAY", 2),
+  premiumMonth: () => num("SIGN_PREMIUM_PER_MONTH", 60),
+  premiumDay: () => num("SIGN_PREMIUM_PER_DAY", 20),
+  /** Estimated cost of one fresh read in SEK (about 7 öre). */
+  costSek: () => num("SIGN_COST_SEK", 0.07),
+  /** Global budget per day (SEK): free users are stopped at 100 %, paying users at 150 %. Warning row at 70 %. */
+  dailyBudgetSek: () => num("SIGN_DAILY_BUDGET_SEK", 100),
+};
+const dayStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())).toISOString(); };
+
+export interface SignLimit { code: ErrorCode; status: number; message: string }
+export interface SignLeft { month: number; day: number; premium: boolean }
+
+/** Returns why the caller may not read a sign now (or null) and how many reads are left. Cached reads are free and never limited. */
+export async function signLimits(who: Caller, feature: string): Promise<{ block: SignLimit | null; left: SignLeft }> {
+  const premium = who.user.app_metadata?.premium === true;
+  const ageH = who.user.created_at ? (Date.now() - new Date(who.user.created_at).getTime()) / 3_600_000 : 1e6;
+  const monthCap = premium ? LIMITS.premiumMonth() : LIMITS.freeMonth();
+  const dayCap = premium ? LIMITS.premiumDay() : ageH < 24 ? LIMITS.freeFirstDay() : LIMITS.freeDay();
+  const monthUsed = await usedThisMonth(who.db, who.userId, feature);
+  const { count: dayCount } = await who.db.from("ai_reads").select("id", { count: "exact", head: true })
+    .eq("user_id", who.userId).eq("feature", feature).eq("cached", false).gte("created_at", dayStart());
+  const dayUsed = dayCount ?? 0;
+  const left: SignLeft = { month: Math.max(0, monthCap - monthUsed), day: Math.max(0, dayCap - dayUsed), premium };
+  if (!who.user.email_confirmed_at || who.user.is_anonymous) return { block: { code: "need_account", status: 403, message: "Konto med bekräftad e-post krävs" }, left };
+  if (monthUsed >= monthCap) return { block: { code: "quota", status: 429, message: `Max ${monthCap} skyltar per månad` }, left };
+  if (dayUsed >= dayCap) return { block: { code: "daily_limit", status: 429, message: `Max ${dayCap} skyltar per dag` }, left };
+  // Global daily budget (all users, all sign reads today).
+  const { count: all } = await who.db.from("ai_reads").select("id", { count: "exact", head: true })
+    .eq("feature", feature).eq("cached", false).gte("created_at", dayStart());
+  const spent = (all ?? 0) * LIMITS.costSek();
+  const budget = LIMITS.dailyBudgetSek();
+  if (spent >= budget * 0.7) {
+    // One warning row per day (read it in the daily report: select * from ai_alerts).
+    const day = dayStart().slice(0, 10);
+    await who.db.from("ai_alerts").upsert({ day, level: spent >= budget ? "stopped" : "warn70", spent_sek: spent, budget_sek: budget }, { onConflict: "day,level" });
+  }
+  if (spent >= budget * (premium ? 1.5 : 1)) return { block: { code: "paused", status: 503, message: "Skyltläsningen är pausad just nu" }, left };
+  return { block: null, left };
 }

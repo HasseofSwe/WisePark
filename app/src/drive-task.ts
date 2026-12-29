@@ -49,7 +49,7 @@ export async function endParkingAfterDrive(): Promise<void> {
   if (!a) return;
   await stopParking(a.sessionId, a.partnerSessionId).catch(() => {});
   await cancelReminders(a.departureNoticeId ? [...a.reminderIds, a.departureNoticeId] : a.reminderIds, a.sessionId).catch(() => {});
-  await saveState({ ...(await loadState()), active: null, lastExit: null });
+  await saveState({ ...(await loadState()), active: null, lastExit: null, endedNotice: { street: a.street, at: Date.now() } });
 }
 
 export async function runDriveExit(mode: string = "exit"): Promise<void> {

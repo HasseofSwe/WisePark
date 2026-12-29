@@ -5,14 +5,14 @@ import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import * as Notifications from "expo-notifications";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { FixWait, cleaningReminderTimes, distanceMeters, nextPlaceBan, getOperator, reminderPlan } from "../packages/core/src/index.ts";
+import { FixWait, addParkPoint, cleaningReminderTimes, distanceMeters, nextPlaceBan, getOperator, reminderPlan } from "../packages/core/src/index.ts";
 import { whenText } from "./src/answer";
 import { BACKEND, checkLocation, setVehicleProfile, type CheckResult, ensureVehicle, startParking, stopParking } from "./src/api";
 import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedChanges, mergedState, pullAccount, pullIfSignedIn, pushAccount, syncKey } from "./src/account";
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
-import { cancelDriveReminder, clearAutoParked, lastStopNotice, syncDriveWatch } from "./src/drive-watch";
+import { cancelDriveReminder, clearAutoParked, dismissStopNotice, lastStopNotice, syncDriveWatch } from "./src/drive-watch";
 import { openOperatorApp } from "./src/operator-link";
 import { cancelReminders, ensureNotificationPermission, registerRemotePush, resetRemotePush, scheduleAt } from "./src/reminders";
 import { ensureChannels } from "./src/channels";
@@ -527,6 +527,7 @@ export default function App() {
           reminders,
           street, zoneCode: a?.zoneCode ?? null, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
         },
+        parkLog: addParkPoint(latest.current.st.parkLog, { lat: pc.fix.lat, lng: pc.fix.lng, at: now }),
       });
       setParkCheck(null);
       setOverlay(null);
@@ -596,13 +597,14 @@ export default function App() {
   useEffect(() => {
     if (!loaded || Platform.OS !== "android") return;
     const check = () => {
+      dismissStopNotice();
       const a = latest.current.st.active;
-      if (a && lastStopNotice() > a.startedAt + 60_000) void stop();
+      if (a && lastStopNotice() > a.startedAt + 60_000) void stop().then(() => update({ endedNotice: { street: a.street, at: Date.now() } }));
     };
     check();
     const sub = RNAppState.addEventListener("change", (x) => { if (x === "active") check(); });
     return () => sub.remove();
-  }, [loaded, stop]);
+  }, [loaded, stop, update]);
 
   // The parking in the notification bar (Android): street and until when.
   const ongoing = useMemo(() => {
@@ -771,6 +773,7 @@ export default function App() {
     update, go: setOverlay, showTab, back, locateHere, iParked, confirm, extend, setDuration, stop, fixNow,
     deleteAll, addSignPhoto, parkWithCheck,
     clearMessages: () => { setError(null); setMessage(null); },
+    toast: (text: string) => { setError(null); setMessage(text); },
   };
 
   useEffect(() => { setCrashScreen(overlay ?? tab); }, [overlay, tab]);

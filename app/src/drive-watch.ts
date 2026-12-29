@@ -22,6 +22,7 @@ type Native = {
   getTrail(): string;
   getBtAt(): number;
   getStopAt(): number;
+  dismissStop(): void;
   setExitDelay(sec: number): void;
   setExitGap(sec: number): void;
   setReminderMin(min: number): void;
@@ -118,3 +119,4 @@ export function clearAutoParked() { try { native()?.clearAutoParked(); } catch {
 
 /** When the "have you stopped the parking?" notice last went out (0 = never). */
 export function lastStopNotice(): number { try { return native()?.getStopAt() ?? 0; } catch { return 0; } }
+export function dismissStopNotice() { try { native()?.dismissStop(); } catch { /* ignore */ } }

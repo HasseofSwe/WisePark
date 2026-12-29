@@ -8,11 +8,11 @@
  *  -> 4xx/5xx { error: not_configured | unauthorized | bad_request | quota | ai_failed }
  *
  * Cost guards: a reading from the last 14 days within 12 m is reused (free,
- * not counted), monthly cap per user (secret READ_SIGN_PER_MONTH, default 30),
+ * not counted), account with confirmed e-mail, free 5/month + 3/day, premium 60/20, daily budget (see _shared/claude.ts LIMITS),
  * and the spend limit set in the Anthropic Console.
  */
 import { SIGN_ENGINE_VERSION, SIGN_TRANSCRIPTION_SCHEMA, type SignReading, type SignTranscription } from "../_shared/sign-schema.ts";
-import { AiError, askClaudeAboutPhoto, caller, cors, fail, imageTooBig, json, logRead, monthlyCap, nearbyResult, usedThisMonth } from "../_shared/claude.ts";
+import { AiError, askClaudeAboutPhoto, caller, cors, fail, imageTooBig, json, logRead, nearbyResult, signLimits } from "../_shared/claude.ts";
 
 const FEATURE = "read-sign";
 const CACHE_METRES = 12;
@@ -100,18 +100,19 @@ Deno.serve(async (req) => {
   const lat = typeof body.lat === "number" ? body.lat : undefined;
   const lng = typeof body.lng === "number" ? body.lng : undefined;
 
-  const cap = monthlyCap(FEATURE, 30);
-  const used = await usedThisMonth(who.db, who.userId, FEATURE);
+  const lim = await signLimits(who, FEATURE);
+  // No account (anonymous or unconfirmed e-mail): not even a cached answer, so the rule is simple and clear.
+  if (lim.block?.code === "need_account") return fail(lim.block.code, lim.block.status, lim.block.message);
 
   if (!body.fresh && lat !== undefined && lng !== undefined) {
     const hit = await nearbyResult<SignReading>(who.db, FEATURE, lat, lng, CACHE_METRES, CACHE_DAYS);
     // Only re-use readings made with the current catalogue (schema v3, 2026-12-05 evening).
     if (hit && hit.transcription && hit.engine === SIGN_ENGINE_VERSION) {
       await logRead(who.db, { userId: who.userId, feature: FEATURE, lat, lng, result: hit, cached: true, usable: true });
-      return json({ reading: hit, cached: true, left: Math.max(0, cap - used) });
+      return json({ reading: hit, cached: true, left: lim.left.month, leftToday: lim.left.day });
     }
   }
-  if (used >= cap) return fail("quota", 429, `Max ${cap} skyltar per månad`);
+  if (lim.block) return fail(lim.block.code, lim.block.status, lim.block.message);
 
   try {
     const { result: tr, inputTokens, outputTokens } = await askClaudeAboutPhoto<SignTranscription>({
@@ -131,7 +132,7 @@ Deno.serve(async (req) => {
       spot_for: [], car_allowed: "unclear", transcription: tr, engine: SIGN_ENGINE_VERSION,
     };
     await logRead(who.db, { userId: who.userId, feature: FEATURE, lat, lng, result, cached: false, usable: result.readable, inputTokens, outputTokens });
-    return json({ reading: result, cached: false, left: Math.max(0, cap - used - 1) });
+    return json({ reading: result, cached: false, left: Math.max(0, lim.left.month - 1), leftToday: Math.max(0, lim.left.day - 1) });
   } catch (e) {
     if (e instanceof AiError && e.message === "not_configured") return fail("not_configured", 503);
     console.error("read-sign failed", e);

@@ -45,6 +45,14 @@ export function Active({ ctl }: { ctl: Ctl }) {
           <Text style={[T.h1, { marginTop: 8, textAlign: "center" }]}>{t("mp2.noneTitle")}</Text>
           <Text style={[T.mut, { marginTop: 6, textAlign: "center" }]}>{t("mp2.noneBody")}</Text>
         </Card>
+        {ctl.st.endedNotice && Date.now() - ctl.st.endedNotice.at < 12 * 3600_000 && (
+          <Card>
+            <Text style={T.h3}>{t("ended.title")}</Text>
+            <Text style={T.mut}>{ctl.st.endedNotice.street} · {t("ended.body")}</Text>
+            {getOperator(ctl.st.operatorId) && <Btn label={t("exit.openNamed", { app: getOperator(ctl.st.operatorId)!.name })} variant="yellow" onPress={() => openOperatorApp(getOperator(ctl.st.operatorId)!, null)} />}
+            <LinkBtn label={t("ended.ok")} onPress={() => ctl.update({ endedNotice: null })} />
+          </Card>
+        )}
         <ExitSpotCard ctl={ctl} />
         <Btn label={t("home.iParked")} variant="yellow" onPress={ctl.iParked} disabled={ctl.busy} />
       </Screen>

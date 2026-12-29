@@ -133,7 +133,19 @@ export function Zone({ ctl }: { ctl: Ctl }) {
         )}
         {isPaid && op && <Btn label={t("pay2.go", { app: op.name })} variant="yellow" onPress={payAndWatch} disabled={ctl.busy} />}
         {isPaid && op && <LinkBtn label={t("pay2.only")} onPress={() => ctl.confirm(mins ?? undefined)} />}
-        {a.allowedNow && !(isPaid && op) && <Btn label={t("zone.watch")} variant="yellow" onPress={() => ctl.confirm(mins ?? undefined)} disabled={ctl.busy} />}
+        {a.allowedNow && !(isPaid && op) && (() => {
+          const dl = a.minutesUntilDeadline;
+          const nowMs = Date.now();
+          const remindAt = dl !== null ? nowMs + Math.max(0, dl - ctl.st.notif.soonMinutes) * 60_000 : null;
+          return (
+            <>
+              <Text style={[T.mut, { marginTop: 10 }]}>
+                {remindAt !== null ? t("zone.watchExplain", { time: whenText(lang, t, remindAt, nowMs), min: ctl.st.notif.soonMinutes, deadline: whenText(lang, t, nowMs + dl! * 60_000, nowMs) }) : t("zone.watchExplainNone")}
+              </Text>
+              <Btn label={remindAt !== null ? t("zone.watchMove") : t("zone.watchSave")} variant="yellow" onPress={() => ctl.confirm(mins ?? undefined)} disabled={ctl.busy} />
+            </>
+          );
+        })()}
         {!a.allowedNow && <LinkBtn label={t("active.toMap")} onPress={back} />}
         <LinkBtn label={t("home.camera")} onPress={() => ctl.showTab("sign")} />
       </Card>
