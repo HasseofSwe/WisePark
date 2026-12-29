@@ -116,3 +116,7 @@ Bara 1) var bilen står (Jag har parkerat, karta, hitta bilen) och 2) skyltfoto 
 ## Beslut 2026-12-29 (natt): tidsval, regler och varningar på Min parkering
 - Städdagar: tid väljs med telefonens klocka (Från/Till), inga textfält. Regelmotorn stödjer nattregler (slut före start, t.ex. 22:00–06:00, slutar nästa morgon) med tester.
 - Min parkering visar efter start: svarsruta, "Regler här" (högst tre korta rader, aldrig pris, `packages/core/src/rule-lines.ts`, sparas på parkeringen som `ruleLines`) och "Varningar" (gul rad: förbudsskyltar finns inte i stadens data, eller "inga regler här") med Fota skylt. Ersätter en separat notis för saknade förbud.
+
+## Rättelse 2026-12-29 (kväll): Min parkering
+- Kvarglömd demotext i ExitScreen (hårdkodad svarsruta, regler, varning) gav dubbla rutor i apk-30f2027. Borttagen. Nu: en svarsruta, en Varningar-sektion, en Fota skylt; saknas regler visas blå "Regler saknas" (aldrig grönt). Ny kartnål (P i mörk skiva).
+- Klicktestet kontrollerar nu automatiskt: max en "Du får stå här", en Varningar, högst en Fota skylt-knapp utöver flikraden, aldrig grönt när regler saknas. Nya lägen "parkering med/utan regler". Skärmen granskas som bilägare före varje bygge.
