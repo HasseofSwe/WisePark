@@ -239,7 +239,6 @@ export function Account({ ctl }: { ctl: Ctl }) {
         <ValueRow title={t("notif.secRemind")} sub={t("notif.remindShort")} valueLabel={remindMin === 0 ? t("notif.remindOff") : formatMinutes(remindMin, lang)}>
           {(close) => <TimeChoice options={REMINDERS.map((g) => ({ value: g, label: g === 0 ? t("notif.remindOff") : formatMinutes(g, lang) }))} value={remindMin} max={240} onChange={(v) => { ctl.update({ notif: { ...st.notif, reminderMin: v ?? 0 } }); close(); }} />}
         </ValueRow>
-        <Text style={[T.small, { marginTop: 4 }]}>{t("notif.remindSub")}</Text>
       </Card>
       <SectionLabel>{t("notif.grpEnd")}</SectionLabel>
       <Card>
@@ -257,8 +256,13 @@ export function Account({ ctl }: { ctl: Ctl }) {
                 {(close) => <TimeChoice options={[5, 15, 30, 60].map((m) => ({ value: m, label: formatMinutes(m, lang) }))} value={st.notif.soonMinutes} max={720} onChange={(v) => { if (v) ctl.update({ notif: { ...st.notif, soonMinutes: v } }); close(); }} />}
               </ValueRow>
             )}
-            {key === "move" && st.notif.move && (
-              <>
+          </View>
+        ))}
+      </Card>
+      {st.notif.move && (
+        <>
+          <SectionLabel>{t("notif.cleanGroup")}</SectionLabel>
+          <Card>
                 <ValueRow first title={t("notif.cleanEve")} sub={t("notif.cleanEveSub")} valueLabel={eveMin === null ? t("notif.off") : formatClock(eveMin)}>
                   {(close) => <ClockChoice value={eveMin} onChange={(v) => { ctl.update({ notif: { ...st.notif, cleanEveMin: v } }); close(); }} />}
                 </ValueRow>
@@ -268,11 +272,9 @@ export function Account({ ctl }: { ctl: Ctl }) {
                 <ValueRow title={t("notif.cleanBefore")} sub={t("notif.cleanBeforeSub")} valueLabel={beforeMin === 0 ? t("notif.off") : formatMinutes(beforeMin, lang)}>
                   {(close) => <TimeChoice options={[0, 30, 60, 120].map((m) => ({ value: m, label: m === 0 ? t("notif.off") : formatMinutes(m, lang) }))} value={beforeMin} max={720} onChange={(v) => { ctl.update({ notif: { ...st.notif, cleanBeforeMin: v ?? 0 } }); close(); }} />}
                 </ValueRow>
-              </>
-            )}
-          </View>
-        ))}
-      </Card>
+                        </Card>
+        </>
+      )}
       <Text style={[T.small, { textAlign: "center", paddingVertical: 14 }]} onPress={tapVersion}>{t("about.version", { v: appVersion() })}</Text>
       </Screen>
     );
