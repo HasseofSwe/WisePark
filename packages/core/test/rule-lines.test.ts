@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysText, ruleLines } from "../../../app/src/rule-lines.ts";
-import type { Assessment } from "../src/index.ts";
+import { daysText, ruleLines, type Assessment } from "../src/index.ts";
 
 const base: Assessment = { allowedNow: true, blockers: [], paidNow: false, pricePerHourSek: null, zoneCode: null, minutesUntilDeadline: null, deadlineReason: null, upcoming: [] };
 

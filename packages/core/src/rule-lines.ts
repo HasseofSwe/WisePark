@@ -1,6 +1,7 @@
 /** "Regler här": at most three short lines about the rules at the place where the car stands. No prices. */
-import type { Assessment, Rule, TimeWindow } from "../../packages/core/src/index.ts";
-import type { Lang } from "./i18n";
+import type { Assessment, Rule, TimeWindow } from "./rules.ts";
+
+type Lang = "sv" | "en";
 
 const DAY: Record<Lang, string[]> = {
   sv: ["", "mån", "tis", "ons", "tors", "fre", "lör", "sön"],
