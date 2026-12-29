@@ -32,6 +32,8 @@ const STATES = {
   "utan parkering": { ...BASE },
   "pågående parkering": { ...BASE, active: ACTIVE },
   "vald parkeringstid": { ...BASE, active: { ...ACTIVE, endAt: now + 60 * 60000, deadlineAt: now + 180 * 60000, reminders: [{ at: now + 45 * 60000, title: "x", body: "x", kind: "end" }] } },
+  "parkering med regler": { ...BASE, active: { ...ACTIVE, ruleLines: ["Avgift mån–fre 07–19", "Städning fre 00–06"], ruleWarn: "city" } },
+  "parkering utan regler": { ...BASE, active: { ...ACTIVE, deadlineAt: null, ruleLines: [], ruleWarn: "none" } },
   "bil lämnad (notis)": { ...BASE, lastExit: { lat: 59.31779, lng: 18.05723, at: now - 120000, street: "Krukmakargatan 12", zoneCode: null } },
   "P-skiva (max-tid)": { ...BASE, active: { ...ACTIVE, deadlineReason: "Max 2 tim", deadlineAt: now + 75 * 60000 } },
   "avslutad vid avkörning": { ...BASE, endedNotice: { street: "Kungsholmsgatan 21", at: now - 60000 } },
@@ -125,6 +127,17 @@ async function clickByName(pg, c) {
         const screenKey = (await pg.evaluate(() => document.body.innerText)).replace(/\d/g, "#").slice(0, 400);
         if (visited.has(screenKey)) { await ctx.close(); continue; }
         visited.add(screenKey);
+        {
+          const where0 = `[${stateName}] ${route.map((r) => r.name).join(" → ") || "start"}`;
+          if (process.env.SHOT && !route.length) await pg.screenshot({ path: `${process.env.SHOT}/${stateName}.png`, fullPage: true });
+          const t0 = await pg.evaluate(() => document.body.innerText);
+          const n = (re) => (t0.match(re) || []).length;
+          const fotoKnappar = await pg.evaluate(() => [...document.querySelectorAll('[role="button"],button')].filter((el) => (el.getAttribute("aria-label") || el.innerText || "").trim() === "Fota skylt").length);
+          if (n(/Du får stå här/g) > 1) problems.push(`DUBBEL SVARSRUTA ${where0}`);
+          if (n(/^Varningar$/gm) > 1) problems.push(`DUBBEL VARNINGAR ${where0}`);
+          if (fotoKnappar > 2) problems.push(`FLERA "Fota skylt" (${fotoKnappar}) ${where0}`);
+          if (/Du får stå här/.test(t0) && /(Vi har inga regler här|Regler saknas)/.test(t0)) problems.push(`GRÖNT UTAN REGLER ${where0}`);
+        }
         const list = (await controls(pg)).filter((c) => !SKIP.some((r) => r.test(c.name)));
         await ctx.close();
         for (const c of list) {
