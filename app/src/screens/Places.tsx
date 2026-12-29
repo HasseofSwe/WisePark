@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { serviceRulesFromAssessment } from "../place-clean";
-import { cleaningReminderTimes } from "../../../packages/core/src/index.ts";
+import { cleaningReminderTimes, formatClock } from "../../../packages/core/src/index.ts";
+import { TimeField } from "../ui/TimeField";
 import { ensureNotificationPermission } from "../reminders";
 import { EXTRAS } from "../extras";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
@@ -230,12 +231,12 @@ function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
   const [nth, setNth] = useState<number | null>(null); // 1 = first, -1 = last
   const [months, setMonths] = useState<number[]>([]);
   const [date, setDate] = useState("");
-  const [from, setFrom] = useState("0");
-  const [to, setTo] = useState("6");
+  const [from, setFrom] = useState(8 * 60);
+  const [to, setTo] = useState(10 * 60);
   const [err, setErr] = useState<string | null>(null);
   const rules = place.rules ?? [];
   const set = (next: PlaceRule[]) => ctl.update({ places: ctl.st.places.map((x) => (x.id === place.id ? { ...x, rules: next } : x)) });
-  const reset = () => { setStep(0); setKind("repeat"); setDays([]); setWeeks("all"); setNth(null); setMonths([]); setDate(""); setFrom("0"); setTo("6"); setErr(null); };
+  const reset = () => { setStep(0); setKind("repeat"); setDays([]); setWeeks("all"); setNth(null); setMonths([]); setDate(""); setFrom(8 * 60); setTo(10 * 60); setErr(null); };
   const last = 3; // last step number (kind -> days, weeks and months on one page -> time)
   const parseDate = () => {
     const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(date.trim());
@@ -249,9 +250,8 @@ function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
     if (kind === "repeat" && step === 2 && !days.length) return setErr(t("mp.ownNeedDay"));
     if (kind === "date" && step === 2 && !parseDate()) return setErr(t("mp.ownBadDate"));
     if (step < last) return setStep(step + 1);
-    const f = Number(from.replace(",", ".")), e = Number(to.replace(",", "."));
-    if (!Number.isFinite(f) || !Number.isFinite(e) || f < 0 || e > 24 || e <= f) return setErr(t("mp.ownBadTime"));
-    const times = { start: Math.round(f * 60), end: Math.round(e * 60) };
+    if (from === to) return setErr(t("mp.ownBadTime"));
+    const times = { start: from, end: to }; // end before start = overnight (e.g. 22:00-06:00)
     const rule: PlaceRule = kind === "date"
       ? { days: [], weeks: "all", date: parseDate()!, ...times }
       : { days: [...days].sort() as Weekday[], weeks, ...times, ...(nth ? { nth: [nth] } : {}), ...(months.length ? { months: [...months].sort((x, y) => x - y) } : {}) };
@@ -327,9 +327,10 @@ function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
             <>
               <Text style={[T.h3, { marginTop: 14 }]}>{t("mp.ownTime")}</Text>
               <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
-                <View style={{ flex: 1 }}><Text style={T.small}>{t("mp.ownFrom")}</Text><TextInput accessibilityLabel={t("mp.ownFrom")} keyboardType="decimal-pad" style={[inputStyle.input, { marginTop: 4 }]} value={from} onChangeText={setFrom} /></View>
-                <View style={{ flex: 1 }}><Text style={T.small}>{t("mp.ownTo")}</Text><TextInput accessibilityLabel={t("mp.ownTo")} keyboardType="decimal-pad" style={[inputStyle.input, { marginTop: 4 }]} value={to} onChangeText={setTo} /></View>
+                <TimeField label={t("mp.ownFrom")} value={from} onChange={setFrom} />
+                <TimeField label={t("mp.ownTo")} value={to} onChange={setTo} />
               </View>
+              <Text style={[T.small, { marginTop: 8 }]}>{to <= from ? t("mp.ownNight", { from: formatClock(from), to: formatClock(to) }) : t("mp.ownDay", { from: formatClock(from), to: formatClock(to) })}</Text>
             </>
           )}
           {err && <Text style={{ color: C.red, marginTop: 8 }}>{err}</Text>}
