@@ -121,3 +121,9 @@ Bara 1) var bilen står (Jag har parkerat, karta, hitta bilen) och 2) skyltfoto 
 - Min parkering: två avslutningsknappar. Röd "Avsluta parkering (öppna parkeringsapp)" och vit "Avsluta bara i WisePark" med förklaring. Båda avslutar parkeringen i WisePark (påminnelser och avkörningsnotis tas bort).
 - Startkartan: rund "Tillbaka till min plats" (hämtar ny GPS och centrerar kartan, `MapZoom.center`), ny P-nål även i "Välj själv"-läget.
 - Notiser: "Påminn mig automatiskt", "Hur ska bilen upptäckas?" och "För att det ska fungera" i Profil-stil, de två sista hopfällda (`FoldRow` i `ProfileKit`). Städnotiser flyttade till Mina platser (hopfälld rad). Egna städtider per sparad plats (`Place.cleanTimes`, av från början; annars gäller standarden).
+
+## Beslut 2026-12-30: tyst parkeringsresa (Hassan, röst)
+- Resan: Starta parkering → egen parkeringsapp (adress kopierad) → gå därifrån → WisePark är tyst. WisePark säger aldrig emot betalappen.
+- Borttaget: notiserna "Flytta bilen" och "Tiden går snart ut" (och gatustädningens tider vid parkering), texten "Dubbelkolla i betalappen", inställningskortet "Medan bilen står parkerad". Regler visas bara inne i appen (Min parkering, Kontrollera).
+- Pågående rad (Android): "Parkerad på <adress>", tyst, utan regler och tider, med knappen "Hitta till bilen". Försvinner när parkeringen avslutas.
+- Kvar: "Glöm inte att parkera" vid avstigning, "Har du stängt av parkeringen?" en gång vid avkörning, "Du får inte stå här" (bara när stadens data visar förbud), städnotiser och egna tider för sparade platser.
