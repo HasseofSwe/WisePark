@@ -8,7 +8,7 @@ export function Map({ points, center, height, padBottom = 0, onMove, zoomRef }: 
   const first = useRef({ points, center, padBottom });
   const srcDoc = useMemo(() => mapHtml(first.current.points, first.current.center, first.current.padBottom), []);
   const ref = useRef<HTMLIFrameElement | null>(null);
-  useImperativeHandle(zoomRef, () => ({ zoom: (d) => ref.current?.contentWindow?.postMessage(JSON.stringify({ t: "wp-zoom", d }), "*") }), []);
+  useImperativeHandle(zoomRef, () => ({ zoom: (d) => ref.current?.contentWindow?.postMessage(JSON.stringify({ t: "wp-zoom", d }), "*"), center: (lat, lng) => ref.current?.contentWindow?.postMessage(JSON.stringify({ t: "wp-center", lat, lng }), "*") }), []);
   const cb = useRef(onMove);
   cb.current = onMove;
   useEffect(() => {

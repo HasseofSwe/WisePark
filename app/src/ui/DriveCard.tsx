@@ -6,7 +6,8 @@ import { ensureBackgroundLocation, hasBackgroundLocation, btCar, btDevices, setB
 import { useT } from "../i18n";
 import type { Ctl } from "../ctl";
 import { Btn, C, Card, Chip, LinkBtn, T, Toggle } from "./kit";
-import { SectionLabel } from "./ProfileKit";
+import { FoldRow, NavRow, SectionLabel } from "./ProfileKit";
+
 
 /** Opens Android's battery-optimisation list so the user can set WisePark to "Unrestricted". */
 export function openBatterySettings() {
@@ -64,74 +65,49 @@ export function DriveCard({ ctl, dev = false }: { ctl: Ctl; dev?: boolean }) {
     <>
       <SectionLabel>{t("notif.secAuto")}</SectionLabel>
       <Card>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={T.b}>{t("notif.autoOn")}</Text>
-            <Text style={T.mut}>{t("notif.autoOnSub")}</Text>
-          </View>
-          <Toggle value={on} onChange={change} label={t("notif.autoOn")} />
-        </View>
-        <Text style={[T.mut, { marginTop: 10 }]}>{t("notif.whenPark")}</Text>
-        <Text style={T.mut}>{t("notif.whenDrive")}</Text>
-        {denied && <Text style={[T.small, { marginTop: 8 }]}>{t("drive.denied")}</Text>}
+        <NavRow first icon="bell" title={t("notif.autoOn")} sub={t("notif.autoShort")} right={<Toggle value={on} onChange={change} label={t("notif.autoOn")} />} />
+        {denied && <Text style={[T.small, { marginBottom: 8 }]}>{t("drive.denied")}</Text>}
+        {on && (
+          <>
+            <FoldRow icon="bluetooth" title={t("notif.howDetect")} sub={car ? `${t("notif.btShort")} · ${car}` : t("notif.btShort")}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text style={T.mut}>{t("notif.btPickOnce")}</Text>
+                <Chip label={t("notif.btRec")} tone="green" />
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", marginTop: 8, gap: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={T.b}>{t("notif.myCar")}</Text>
+                  <Text style={T.mut}>{car ?? t("notif.noCar")}</Text>
+                </View>
+                <LinkBtn label={car ? t("notif.change") : t("notif.pickCar")} onPress={pickCar} />
+              </View>
+              {btDenied && <Text style={T.small}>{t("drive.btDenied")}</Text>}
+              {list && (list.length === 0 ? <Text style={T.small}>{t("drive.btNone")}</Text> : list.map((d) => (
+                <LinkBtn key={d.address} label={d.name} onPress={() => { setBtCar(d); setCar(d.name); setList(null); }} />
+              )))}
+              {car && <LinkBtn label={t("drive.btClear")} onPress={() => { setBtCar(null); setCar(null); }} />}
+            </FoldRow>
+            <FoldRow icon="shield" title={t("notif.worksTitle")} sub={hasBackgroundLocation() ? t("notif.worksSub") : t("notif.worksMissing")}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={T.b}>{t("notif.permLoc")}</Text>
+                  <Text style={T.mut}>{t("notif.permLocSub")}</Text>
+                </View>
+                {hasBackgroundLocation() ? <Chip label={t("notif.on")} tone="green" /> : <Chip label={t("notif.missing")} tone="yellow" />}
+              </View>
+              {!hasBackgroundLocation() && (
+                <LinkBtn label={t("drive.bgAllow")} onPress={() => { ensureBackgroundLocation().then((ok) => { if (!ok) Linking.openSettings().catch(() => {}); }); }} />
+              )}
+              <View style={{ marginTop: 10 }}>
+                <Text style={T.b}>{t("notif.permBat")}</Text>
+                <Text style={T.mut}>{t("notif.permBatSub")}</Text>
+                <LinkBtn label={t("notif.battSet")} onPress={openBatterySettings} />
+              </View>
+              <LinkBtn label={t("notif.openSettings")} onPress={() => Linking.openSettings().catch(() => {})} />
+            </FoldRow>
+          </>
+        )}
       </Card>
-      {on && (
-        <>
-          <SectionLabel>{t("notif.secDetect")}</SectionLabel>
-          <Card>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <Text style={T.b}>{t("drive.btTitle").replace(/ \(.*\)$/, "")}</Text>
-              <Chip label={t("notif.btRec")} tone="green" />
-            </View>
-            <Text style={T.mut}>{t("drive.btSub")}</Text>
-            <Text style={[T.small, { marginTop: 8 }]}>{t("notif.btWarn")}</Text>
-            <View style={{ flexDirection: "row", alignItems: "center", marginTop: 10, gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={T.b}>{t("notif.myCar")}</Text>
-                <Text style={T.mut}>{car ?? t("notif.noCar")}</Text>
-              </View>
-              <LinkBtn label={car ? t("notif.change") : t("notif.pickCar")} onPress={pickCar} />
-            </View>
-            {btDenied && <Text style={T.small}>{t("drive.btDenied")}</Text>}
-            {list && (list.length === 0 ? <Text style={T.small}>{t("drive.btNone")}</Text> : list.map((d) => (
-              <LinkBtn key={d.address} label={d.name} onPress={() => { setBtCar(d); setCar(d.name); setList(null); }} />
-            )))}
-            {car && <LinkBtn label={t("drive.btClear")} onPress={() => { setBtCar(null); setCar(null); }} />}
-          </Card>
-        </>
-      )}
-      {on && (
-        <>
-          <SectionLabel>{t("notif.secWorks")}</SectionLabel>
-          <Card>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={T.b}>{t("notif.permLoc")}</Text>
-                <Text style={T.mut}>{t("notif.permLocSub")}</Text>
-              </View>
-              {hasBackgroundLocation() ? <Chip label={t("notif.on")} tone="green" /> : <Chip label={t("notif.missing")} tone="yellow" />}
-            </View>
-            {!hasBackgroundLocation() && (
-              <LinkBtn label={t("drive.bgAllow")} onPress={() => { ensureBackgroundLocation().then((ok) => { if (!ok) Linking.openSettings().catch(() => {}); }); }} />
-            )}
-            <View style={{ marginTop: 10 }}>
-              <Text style={T.b}>{t("notif.permBat")}</Text>
-              <Text style={T.mut}>{t("notif.permBatSub")}</Text>
-              <LinkBtn label={t("drive.battery")} onPress={openBatterySettings} />
-            </View>
-            <LinkBtn label={t("notif.howTo")} onPress={() => setHelp(!help)} />
-            {help && (
-              <View style={{ gap: 6 }}>
-                <Text style={T.b}>{t("notif.helpTitle")}</Text>
-                <Text style={T.mut}>1. {t("notif.helpLoc")}</Text>
-                <Text style={T.mut}>2. {t("notif.helpNotif")}</Text>
-                <Text style={T.mut}>3. {t("notif.helpBat")}</Text>
-                <LinkBtn label={t("notif.openSettings")} onPress={() => Linking.openSettings().catch(() => {})} />
-              </View>
-            )}
-          </Card>
-        </>
-      )}
       {(on || dev) && (
         <>
           <SectionLabel>{t("notif.secLog")}</SectionLabel>

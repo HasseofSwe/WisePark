@@ -1,5 +1,5 @@
 /** Profile page building blocks: icon tile rows, section labels, confirm dialog. */
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { C, T } from "./kit";
@@ -53,6 +53,17 @@ export function NavRow({ icon, title, sub, onPress, first, danger, right, last }
   const style = { flexDirection: "row" as const, alignItems: "center" as const, gap: 12, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: C.line };
   void last;
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [style, pressed && { opacity: 0.7 }]}>{inner}</Pressable> : <View style={style}>{inner}</View>;
+}
+
+/** A row that opens and closes: closed by default, a chevron shows it can be opened. */
+export function FoldRow({ icon, title, sub, children, first }: { first?: boolean; icon: PIcon; title: string; sub?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <NavRow first={first} icon={icon} title={title} sub={sub} onPress={() => setOpen(!open)} right={<Text style={{ fontSize: 22, color: C.mut }}>{open ? "⌄" : "›"}</Text>} />
+      {open && <View style={{ paddingLeft: 52, paddingBottom: 12, gap: 4 }}>{children}</View>}
+    </View>
+  );
 }
 
 /** Confirmation dialog (works on Android, iOS and web). */

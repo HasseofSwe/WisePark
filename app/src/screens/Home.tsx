@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EXTRAS } from "../extras";
 import { ActivityIndicator, Animated, PanResponder, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle, Path, Text as SvgText } from "react-native-svg";
 import { answerFor, permitNote, whenText } from "../answer";
 import { currentCar, recentExit, userProfile } from "../store";
 import { vehicleSummary } from "../ui/VehicleForm";
@@ -24,16 +24,14 @@ let unfoldedOnce = false;
 
 const STOCKHOLM = { lat: 59.3326, lng: 18.0649 };
 
-/** The yellow pin-eye, standing on the map centre while picking a place. */
+/** The yellow P pin, standing on the map centre while picking a place. */
 function CenterPin() {
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
       <Svg width={44} height={56} viewBox="116 74 280 400" style={{ marginTop: -56 }}>
         <Path d="M256 462 C226 400 126 330 126 214 A130 130 0 0 1 386 214 C386 330 286 400 256 462Z" fill={C.yellow} stroke={C.ink} strokeWidth={10} />
-        <Path d="M160 214 Q256 128 352 214 Q256 300 160 214Z" fill={C.ink} />
-        <Circle cx={256} cy={214} r={44} fill={C.yellow} />
-        <Circle cx={256} cy={214} r={19} fill={C.ink} />
-        <Circle cx={272} cy={198} r={9} fill="#fff" />
+        <Circle cx={256} cy={214} r={84} fill={C.ink} />
+        <SvgText x={256} y={250} textAnchor="middle" fontWeight="900" fontSize={112} fill={C.yellow}>P</SvgText>
       </Svg>
     </View>
   );
@@ -200,6 +198,19 @@ export function Home({ ctl }: { ctl: Ctl }) {
     pinTimer.current = setTimeout(() => { setUnconfirmed(true); ctl.setManualPlace(c.lat, c.lng); }, 700);
   };
   useEffect(() => { lastPin.current = null; }, [ctl.here?.fix?.lat, ctl.here?.fix?.lng]);
+  // "Back to my location": fresh GPS, the pin and map return to where the phone is now.
+  const [wantMe, setWantMe] = useState(false);
+  const goMe = () => {
+    setWantMe(true);
+    setUnconfirmed(false);
+    if (meFix) zoomRef.current?.center(meFix.lat, meFix.lng);
+    void ctl.locateHere(true);
+  };
+  useEffect(() => {
+    if (!wantMe) return;
+    if (ctl.hereStatus === "ok" && meFix) { zoomRef.current?.center(meFix.lat, meFix.lng); setWantMe(false); }
+    else if (ctl.hereStatus === "denied" || ctl.hereStatus === "error") setWantMe(false);
+  }, [wantMe, ctl.hereStatus, meFix?.lat, meFix?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (pinTimer.current) clearTimeout(pinTimer.current); }, []);
   const points: MapPoint[] = [
     ...(meFix ? [{ lat: meFix.lat, lng: meFix.lng, kind: "me" as const, accuracy: meFix.accuracy > 30 ? meFix.accuracy : undefined }] : []),
@@ -267,6 +278,11 @@ export function Home({ ctl }: { ctl: Ctl }) {
         </View>
       )}
 
+      {!searching && !crowded && sheetH > 0 && !act && !picking && (
+        <View style={{ position: "absolute", right: 12, zIndex: 4, bottom: sheetH + 12 + 96 + 10 }} pointerEvents="box-none">
+          <RoundBtn icon="locate" label={t("map.myPlace")} color={C.blue} onPress={goMe} />
+        </View>
+      )}
       {!searching && !crowded && sheetH > 0 && (
         <View style={[s.zoom, { bottom: sheetH + 12 }]} pointerEvents="box-none">
           <Pressable onPress={() => zoomRef.current?.zoom(1)} accessibilityRole="button" accessibilityLabel={t("map.zoomIn")} style={({ pressed }) => [s.zoomBtn, s.zoomTop, pressed && { opacity: 0.8 }]}>
