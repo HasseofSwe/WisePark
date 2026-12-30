@@ -240,25 +240,6 @@ export function Account({ ctl }: { ctl: Ctl }) {
           {(close) => <TimeChoice options={REMINDERS.map((g) => ({ value: g, label: g === 0 ? t("notif.remindOff") : formatMinutes(g, lang) }))} value={remindMin} max={240} onChange={(v) => { ctl.update({ notif: { ...st.notif, reminderMin: v ?? 0 } }); close(); }} />}
         </ValueRow>
       </Card>
-      <SectionLabel>{t("notif.grpEnd")}</SectionLabel>
-      <Card>
-        {([["soon", "notif.soon", "notif.soonSub"], ["move", "notif.move", "notif.moveSub"]] as const).map(([key, title, sub], i) => (
-          <View key={key}>
-            <Row first={i === 0}>
-              <View style={{ flex: 1 }}>
-                <Text style={T.b}>{t(title)}</Text>
-                <Text style={T.mut}>{t(sub)}</Text>
-              </View>
-              <Toggle value={st.notif[key]} onChange={(v) => ctl.update({ notif: { ...st.notif, [key]: v } })} label={t(title)} />
-            </Row>
-            {key === "soon" && st.notif.soon && (
-              <ValueRow first title={t("notif.soonBefore")} valueLabel={formatMinutes(st.notif.soonMinutes, lang)}>
-                {(close) => <TimeChoice options={[5, 15, 30, 60].map((m) => ({ value: m, label: formatMinutes(m, lang) }))} value={st.notif.soonMinutes} max={720} onChange={(v) => { if (v) ctl.update({ notif: { ...st.notif, soonMinutes: v } }); close(); }} />}
-              </ValueRow>
-            )}
-          </View>
-        ))}
-      </Card>
       <Text style={[T.small, { textAlign: "center", paddingVertical: 14 }]} onPress={tapVersion}>{t("about.version", { v: appVersion() })}</Text>
       </Screen>
     );

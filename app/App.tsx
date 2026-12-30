@@ -12,6 +12,7 @@ import { confirmedEmail, deleteAccount, ensureUser, handleAuthLink, hasUnsavedCh
 import { setupPwa } from "./src/web";
 import { setCrashScreen } from "./src/crash";
 import { hideOngoing, showOngoing } from "./src/ongoing";
+import { openDirections } from "./src/about";
 import * as Clipboard from "expo-clipboard";
 import { operatorOf } from "./src/operator-link";
 import { cancelDriveReminder, clearAutoParked, dismissStopNotice, lastStopNotice, syncDriveWatch } from "./src/drive-watch";
@@ -512,12 +513,7 @@ export default function App() {
       const now = Date.now();
       const hm = (ms: number) => new Date(ms).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
       const ns = latest.current.st.notif;
-      const warn = ns.soonMinutes;
-      const plan = (a ? reminderPlan(a, street, warn) : []).filter((r) => (r.kind === "paid_starts" || r.kind === "max_duration" ? ns.soon : ns.move));
-      const text = (r: (typeof plan)[number]) =>
-        r.kind === "paid_starts"
-          ? { title: t("rem.paidTitle"), body: t("rem.paidBody", { street, in: duration(lang, warn) }) }
-          : { title: t("rem.moveTitle"), body: t("rem.moveBody", { reason: reasonText(lang, a?.deadlineReason ?? ""), time: hm(now + (a?.minutesUntilDeadline ?? 0) * 60_000), street }) };
+      // WisePark stays quiet about rules and move-by times (the user follows their parking app); only the notice for own saved places stays.
       let deadlineAt = a && a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
       let deadlineReason = a?.deadlineReason ?? null;
       // A saved place with own cleaning times: warn right away and use the time as deadline when it comes first.
@@ -529,27 +525,13 @@ export default function App() {
         deadlineAt = ownBan.now ? now : ownBan.start;
         deadlineReason = "Städning (din sparade tid)";
       }
-      // Street cleaning: the evening before (20:00) and one hour before, instead of only 15 minutes before.
-      const cleaning = deadlineAt && ns.move && !ownBan?.now && (ownBan || plan.some((r) => r.kind === "service_day") || /^Städning/.test(a?.deadlineReason ?? "")) ? cleaningReminderTimes(deadlineAt, now, { eveningMin: ns.cleanEveMin, beforeMin: ns.cleanBeforeMin, aheadMin: ns.cleanAheadMin }) : [];
-      const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = plan
-        .filter((r) => !(cleaning.length && r.kind === "service_day"))
-        .map((r) => ({ at: now + r.inMinutes * 60_000, ...text(r), kind: r.kind === "paid_starts" ? "paid" : "move" }));
-      for (const c of cleaning)
-        reminders.push({
-          at: c.at,
-          title: c.kind === "hour" ? t("rem.cleanHourTitle") : c.kind === "ahead" ? t("rem.cleanAheadTitle") : t("rem.cleanEveTitle"),
-          body: c.kind === "hour" ? t("rem.cleanHourBody", { street, time: hm(deadlineAt!) }) : t("rem.cleanEveBody", { street, when: whenText(lang, t, deadlineAt!, c.at), time: hm(deadlineAt!) }),
-          kind: "move",
-        });
-      if (ownBan && ns.move) {
+      const reminders: { at: number; title: string; body: string; kind: "end" | "move" | "paid" }[] = [];
+      if (ownBan) {
         const when = ownBan.now ? t("rem.ownNow", { time: hm(ownBan.end) }) : t("rem.ownSoon", { when: whenText(lang, t, ownBan.start, now), time: hm(ownBan.start) });
         reminders.push({ at: now + 3_000, title: t("rem.ownTitle"), body: `${ownPlace!.name}: ${when}`, kind: "move" });
       }
-      // A chosen parking time: "Tiden går ut snart" before it ends (never past the rules' own deadline).
       let endAt: number | null = minutes && minutes > 0 ? now + minutes * 60_000 : null;
       if (endAt && deadlineAt && endAt > deadlineAt) endAt = deadlineAt;
-      if (endAt && ns.soon && endAt - warn * 60_000 > now + 60_000)
-        reminders.push({ at: endAt - warn * 60_000, title: t("rem.endTitle"), body: t("rem.endBody", { street, time: hm(endAt) }), kind: "end" });
       reminders.sort((x, y) => x.at - y.at);
       const reminderIds: string[] = [];
       // Always ask for notification permission here: without it the "ongoing parking" notice never shows either.
@@ -593,18 +575,14 @@ export default function App() {
     const now = Date.now();
     let endAt = wanted;
     if (endAt !== null && a.deadlineAt && endAt > a.deadlineAt) endAt = a.deadlineAt;
-    const ns = latest.current.st.notif;
-    const hm = (ms: number) => new Date(ms).toLocaleTimeString(lang === "sv" ? "sv-SE" : "en-GB", { hour: "2-digit", minute: "2-digit" });
     const keep = a.reminders.filter((r) => r.kind !== "end" && r.at > now);
-    if (endAt !== null && ns.soon && endAt - ns.soonMinutes * 60_000 > now + 60_000)
-      keep.push({ at: endAt - ns.soonMinutes * 60_000, title: t("rem.endTitle"), body: t("rem.endBody", { street: a.street, time: hm(endAt) }), kind: "end" });
     keep.sort((x, y) => x.at - y.at);
     await cancelReminders(a.reminderIds, a.sessionId).catch(() => {});
     const ids: string[] = [];
     if (keep.length && (await ensureNotificationPermission().catch(() => false)))
       for (const r of keep) { const id = await scheduleAt(r.at, r.title, r.body); if (id) ids.push(id); }
     setSt((cur) => (cur.active && cur.active.sessionId === a.sessionId ? { ...cur, active: { ...cur.active, endAt, reminders: keep, reminderIds: ids } } : cur));
-  }, [lang, t]);
+  }, []);
 
   /** Lengthen the chosen parking time. */
   const extend = useCallback(async (minutes: number) => {
@@ -650,23 +628,16 @@ export default function App() {
     return () => sub.remove();
   }, [loaded, stop, update]);
 
-  // The parking in the notification bar (Android): street and until when.
+  // The quiet row in the notification bar (Android): where the car is, no rules or times.
   const ongoing = useMemo(() => {
     const a = st.active;
     if (!a || a.departed) return null;
-    const until = a.endAt ?? a.deadlineAt;
-    const loc = lang === "sv" ? "sv-SE" : "en-GB";
-    const sameDay = until !== null && new Date(until).toDateString() === new Date().toDateString();
-    const time = until === null ? "" : new Date(until).toLocaleString(loc, sameDay ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    return {
-      title: t("ongoing.title", { street: a.street }),
-      body: until === null ? t("ongoing.noLimit") : a.endAt ? t("ongoing.until", { time }) : t("ongoing.moveBy", { time }),
-    };
-  }, [st.active, lang, t]);
+    return { title: t("ongoing.title", { street: a.street }), body: t("ongoing.body"), find: t("active.findCar") };
+  }, [st.active?.sessionId, st.active?.street, st.active?.departed, t]); // eslint-disable-line react-hooks/exhaustive-deps
   const ongoingKey = JSON.stringify(ongoing);
   useEffect(() => {
     if (!loaded || Platform.OS === "web") return;
-    if (ongoing) showOngoing(ongoing.title, ongoing.body);
+    if (ongoing) showOngoing(ongoing.title, ongoing.body, ongoing.find);
     else hideOngoing();
   }, [ongoingKey, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -709,6 +680,8 @@ export default function App() {
         } else if (r.actionIdentifier === "sign") setTab("sign");
         else setTab("home");
       } else if (r.notification.request.content.data?.kind === "ongoing") {
+        const car = latest.current.st.active?.parkedAt;
+        if (r.actionIdentifier === "find" && car) { openDirections(car.lat, car.lng); return; }
         setOverlay(null);
         setTab(latest.current.st.active ? "active" : "home");
       } else if (!latest.current.st.active && recentExit(latest.current.st)) {
