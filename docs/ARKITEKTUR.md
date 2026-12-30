@@ -16,7 +16,7 @@ Personlig parkeringsassistent. När appen öppnas ser användaren direkt: var ä
 
 ## Mål
 
-**2027 – lanseringsåret:** WisePark i App Store och Google Play, hela Sverige (beslut 9 dec). Skyltfoto är grunden överallt, kommundata läggs till där den finns. Väntelista först (lansering vid 100 anmälningar, gäller hela Sverige, beslut 9 dec), en hel testvecka på riktiga gator före lansering. Premium börjar på 59 kr/mån och höjs med tiden, aldrig sänkt. Tidiga användare behåller sitt pris (beslut 9 dec).
+**2027 – lanseringsåret:** WisePark i App Store och Google Play, hela Sverige (beslut 9 dec). Skyltfoto är grunden överallt, kommundata läggs till där den finns. Väntelista först (lansering vid 100 anmälningar, gäller hela Sverige, beslut 9 dec), en hel testvecka på riktiga gator före lansering. Premium börjar på 39 kr/mån eller 349 kr/år (året mest prisvärt, ca 29 kr/mån; beslut 31 dec, ersätter 59 kr/mån från 9 dec) och höjs med tiden, aldrig sänkt. Tidiga användare behåller sitt pris (beslut 9 dec).
 
 **Lång sikt:** kommundata för fler kommuner via RDT när den fungerar, sedan Norden. Betalning via partner, på sikt egen operatör.
 
