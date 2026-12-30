@@ -116,3 +116,8 @@ Bara 1) var bilen står (Jag har parkerat, karta, hitta bilen) och 2) skyltfoto 
 ## Beslut 2026-12-29 (natt): tidsval, regler och varningar på Min parkering
 - Städdagar: tid väljs med telefonens klocka (Från/Till), inga textfält. Regelmotorn stödjer nattregler (slut före start, t.ex. 22:00–06:00, slutar nästa morgon) med tester.
 - Min parkering visar efter start: svarsruta, "Regler här" (högst tre korta rader, aldrig pris, `packages/core/src/rule-lines.ts`, sparas på parkeringen som `ruleLines`) och "Varningar" (gul rad: förbudsskyltar finns inte i stadens data, eller "inga regler här") med Fota skylt. Ersätter en separat notis för saknade förbud.
+
+## Beslut 2026-12-30: stor bunt (PR "två sätt att avsluta m.m.")
+- Min parkering: två avslutningsknappar. Röd "Avsluta parkering (öppna parkeringsapp)" och vit "Avsluta bara i WisePark" med förklaring. Båda avslutar parkeringen i WisePark (påminnelser och avkörningsnotis tas bort).
+- Startkartan: rund "Tillbaka till min plats" (hämtar ny GPS och centrerar kartan, `MapZoom.center`), ny P-nål även i "Välj själv"-läget.
+- Notiser: "Påminn mig automatiskt", "Hur ska bilen upptäckas?" och "För att det ska fungera" i Profil-stil, de två sista hopfällda (`FoldRow` i `ProfileKit`). Städnotiser flyttade till Mina platser (hopfälld rad). Egna städtider per sparad plats (`Place.cleanTimes`, av från början; annars gäller standarden).
