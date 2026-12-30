@@ -14,9 +14,8 @@ import { banTimeText, banWeek, dayShort, ruleText } from "../place-text";
 import { newId, type Place } from "../store";
 import { AddressSearch } from "../ui/AddressSearch";
 import { Map } from "../ui/Map";
-import { AnswerBox, Badge, Btn, C, Card, LinkBtn, Row, Screen, T, TopBar } from "../ui/kit";
+import { AnswerBox, Badge, Btn, C, Card, LinkBtn, Row, Screen, T, Toggle, TopBar } from "../ui/kit";
 import { FoldRow } from "../ui/ProfileKit";
-import { Toggle } from "../ui/kit";
 import { ClockChoice, TimeChoice, ValueRow } from "../ui/TimePick";
 import { PLACEHOLDER, s as inputStyle } from "./styles";
 
@@ -189,7 +188,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
         </Card>
         {(() => {
           const next = allRules.length ? nextPlaceBan(allRules, now) : null;
-          const times = next && !next.now ? cleaningReminderTimes(next.start, now, { eveningMin: ctl.st.notif.cleanEveMin, beforeMin: ctl.st.notif.cleanBeforeMin, aheadMin: ctl.st.notif.cleanAheadMin }) : [];
+          const times = next && !next.now ? cleaningReminderTimes(next.start, now, place.cleanTimes ? { eveningMin: place.cleanTimes.eveMin, beforeMin: place.cleanTimes.beforeMin, aheadMin: place.cleanTimes.aheadMin } : { eveningMin: ctl.st.notif.cleanEveMin, beforeMin: ctl.st.notif.cleanBeforeMin, aheadMin: ctl.st.notif.cleanAheadMin }) : [];
           const on = !!place.cleanRemind;
           const toggle = async () => {
             if (!on && !(await ensureNotificationPermission().catch(() => false))) { setDenied(true); return; }
@@ -203,7 +202,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
               {(next || on) && <Btn label={on ? t("pc.on") : t("pc.off")} variant={on ? "outline" : "yellow"} onPress={toggle} />}
               {denied && <Text style={[T.small, { color: C.red }]}>{t("pc.denied")}</Text>}
               <Text style={T.small}>{t("pc.where")}</Text>
-              {on && <OwnCleanTimes ctl={ctl} />}
+              {on && <OwnCleanTimes ctl={ctl} place={place} />}
             </Card>
           );
         })()}
@@ -362,7 +361,7 @@ function CleanNotifs({ ctl }: { ctl: Ctl }) {
   const off = t("notif.off");
   const summary = [eve === null ? null : formatClock(eve), ahead ? formatMinutes(ahead, lang) : null, before ? formatMinutes(before, lang) : null].filter(Boolean).join(" · ") || off;
   return (
-    <FoldRow first icon="bell" title="Städnotiser" sub={summary}>
+    <FoldRow first icon="bell" title={t("pc.cleanNotifs")} sub={summary}>
       <ValueRow first title={t("notif.cleanEve")} valueLabel={eve === null ? off : formatClock(eve)}>
         {(close) => <ClockChoice value={eve} onChange={(v) => { ctl.update({ notif: { ...n, cleanEveMin: v } }); close(); }} />}
       </ValueRow>
@@ -377,33 +376,33 @@ function CleanNotifs({ ctl }: { ctl: Ctl }) {
 }
 
 /** Own cleaning reminder times for one place: off = the shared standard from Mina platser applies. */
-function OwnCleanTimes({ ctl }: { ctl: Ctl }) {
+function OwnCleanTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
   const { t, lang } = useT();
   const n = ctl.st.notif;
-  const [own, setOwn] = useState(false);
-  const [eve, setEve] = useState<number | null>(n.cleanEveMin === undefined ? 1200 : n.cleanEveMin);
-  const [ahead, setAhead] = useState(n.cleanAheadMin === undefined ? 720 : n.cleanAheadMin ?? 0);
-  const [before, setBefore] = useState(n.cleanBeforeMin === undefined ? 60 : n.cleanBeforeMin ?? 0);
+  const std = { eveMin: n.cleanEveMin === undefined ? 1200 : n.cleanEveMin, aheadMin: n.cleanAheadMin === undefined ? 720 : n.cleanAheadMin ?? 0, beforeMin: n.cleanBeforeMin === undefined ? 60 : n.cleanBeforeMin ?? 0 };
+  const own = place.cleanTimes;
+  const cur = own ?? std;
+  const setOwn = (v: typeof std | undefined) => ctl.update({ places: ctl.st.places.map((p) => (p.id === place.id ? { ...p, cleanTimes: v } : p)) });
   const off = t("notif.off");
   return (
     <View style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <Text style={T.b}>Egna tider för den här platsen</Text>
-          <Text style={T.mut}>{own ? "Bara för den här platsen." : "Av. Standardtiderna från Mina platser gäller."}</Text>
+          <Text style={T.b}>{t("pc.ownTitle")}</Text>
+          <Text style={T.mut}>{own ? t("pc.ownOn") : t("pc.ownOff")}</Text>
         </View>
-        <Toggle value={own} onChange={setOwn} label="Egna tider för den här platsen" />
+        <Toggle value={!!own} onChange={(v) => setOwn(v ? { ...std } : undefined)} label={t("pc.ownTitle")} />
       </View>
       {own && (
         <>
-          <ValueRow first title={t("notif.cleanEve")} valueLabel={eve === null ? off : formatClock(eve)}>
-            {(close) => <ClockChoice value={eve} onChange={(v) => { setEve(v); close(); }} />}
+          <ValueRow first title={t("notif.cleanEve")} valueLabel={cur.eveMin === null ? off : formatClock(cur.eveMin)}>
+            {(close) => <ClockChoice value={cur.eveMin} onChange={(v) => { setOwn({ ...cur, eveMin: v }); close(); }} />}
           </ValueRow>
-          <ValueRow title={t("notif.cleanAhead")} valueLabel={ahead === 0 ? off : formatMinutes(ahead, lang)}>
-            {(close) => <TimeChoice options={[0, 360, 720, 1440].map((m) => ({ value: m, label: m === 0 ? off : formatMinutes(m, lang) }))} value={ahead} max={1440} onChange={(v) => { setAhead(v ?? 0); close(); }} />}
+          <ValueRow title={t("notif.cleanAhead")} valueLabel={cur.aheadMin === 0 ? off : formatMinutes(cur.aheadMin, lang)}>
+            {(close) => <TimeChoice options={[0, 360, 720, 1440].map((m) => ({ value: m, label: m === 0 ? off : formatMinutes(m, lang) }))} value={cur.aheadMin} max={1440} onChange={(v) => { setOwn({ ...cur, aheadMin: v ?? 0 }); close(); }} />}
           </ValueRow>
-          <ValueRow title={t("notif.cleanBefore")} valueLabel={before === 0 ? off : formatMinutes(before, lang)}>
-            {(close) => <TimeChoice options={[0, 30, 60, 120].map((m) => ({ value: m, label: m === 0 ? off : formatMinutes(m, lang) }))} value={before} max={720} onChange={(v) => { setBefore(v ?? 0); close(); }} />}
+          <ValueRow title={t("notif.cleanBefore")} valueLabel={cur.beforeMin === 0 ? off : formatMinutes(cur.beforeMin, lang)}>
+            {(close) => <TimeChoice options={[0, 30, 60, 120].map((m) => ({ value: m, label: m === 0 ? off : formatMinutes(m, lang) }))} value={cur.beforeMin} max={720} onChange={(v) => { setOwn({ ...cur, beforeMin: v ?? 0 }); close(); }} />}
           </ValueRow>
         </>
       )}

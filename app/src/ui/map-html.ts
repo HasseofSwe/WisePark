@@ -73,8 +73,8 @@ function wpSet(pts,c){
     var first=!at;at=c;m.setView([c.lat,c.lng],first?16:m.getZoom(),{animate:false});if(pad>0)m.panBy([0,pad],{animate:false});
   }
 }
-window.wpSet=wpSet;window.wpZoom=function(d){if(d>0)m.zoomIn();else m.zoomOut();};
-window.addEventListener('message',function(e){try{var d=typeof e.data==='string'?JSON.parse(e.data):e.data;if(d&&d.t==='wp-set')wpSet(d.points,d.center);if(d&&d.t==='wp-zoom'){if(d.d>0)m.zoomIn();else m.zoomOut();}}catch(_){}});
+window.wpCenter=function(la,ln){at={lat:la,lng:ln};m.setView([la,ln],Math.max(m.getZoom(),16),{animate:false});if(pad>0)m.panBy([0,pad],{animate:false});};window.wpSet=wpSet;window.wpZoom=function(d){if(d>0)m.zoomIn();else m.zoomOut();};
+window.addEventListener('message',function(e){try{var d=typeof e.data==='string'?JSON.parse(e.data):e.data;if(d&&d.t==='wp-set')wpSet(d.points,d.center);if(d&&d.t==='wp-center')window.wpCenter(d.lat,d.lng);if(d&&d.t==='wp-zoom'){if(d.d>0)m.zoomIn();else m.zoomOut();}}catch(_){}});
 wpSet(${mapPointsJson(points)},{lat:${center.lat},lng:${center.lng}});
 m.on('moveend',function(){var c=m.getCenter();var s=JSON.stringify({t:'wp-move',lat:c.lat,lng:c.lng});if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else if(window.parent!==window)window.parent.postMessage(s,'*');});
 </script></body></html>`;

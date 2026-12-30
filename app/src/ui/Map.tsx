@@ -16,7 +16,7 @@ export interface MapProps {
   zoomRef?: Ref<MapZoom>;
 }
 
-export interface MapZoom { zoom: (d: 1 | -1) => void }
+export interface MapZoom { zoom: (d: 1 | -1) => void; center: (lat: number, lng: number) => void }
 
 /**
  * The page (Leaflet + tiles) loads once; new points and a new centre are
@@ -25,7 +25,7 @@ export interface MapZoom { zoom: (d: 1 | -1) => void }
  */
 export function Map({ points, center, height, padBottom = 0, onMove, zoomRef }: MapProps) {
   const ref = useRef<WebView>(null);
-  useImperativeHandle(zoomRef, () => ({ zoom: (d) => ref.current?.injectJavaScript(`window.wpZoom&&wpZoom(${d});true;`) }), []);
+  useImperativeHandle(zoomRef, () => ({ zoom: (d) => ref.current?.injectJavaScript(`window.wpZoom&&wpZoom(${d});true;`), center: (lat, lng) => ref.current?.injectJavaScript(`window.wpCenter&&wpCenter(${lat},${lng});true;`) }), []);
   // Only the first points and centre are built into the page.
   const first = useRef({ points, center, padBottom });
   const source = useMemo(() => ({ html: mapHtml(first.current.points, first.current.center, first.current.padBottom), baseUrl: "https://wisepark.app/" }), []);

@@ -65,13 +65,13 @@ export function DriveCard({ ctl, dev = false }: { ctl: Ctl; dev?: boolean }) {
     <>
       <SectionLabel>{t("notif.secAuto")}</SectionLabel>
       <Card>
-        <NavRow first icon="bell" title={t("notif.autoOn")} sub="Påminner när du parkerar och kör iväg" right={<Toggle value={on} onChange={change} label={t("notif.autoOn")} />} />
+        <NavRow first icon="bell" title={t("notif.autoOn")} sub={t("notif.autoShort")} right={<Toggle value={on} onChange={change} label={t("notif.autoOn")} />} />
         {denied && <Text style={[T.small, { marginBottom: 8 }]}>{t("drive.denied")}</Text>}
         {on && (
           <>
-            <FoldRow icon="bluetooth" title="Hur ska bilen upptäckas?" sub={car ? `Bilens Bluetooth · ${car}` : "Bilens Bluetooth"}>
+            <FoldRow icon="bluetooth" title={t("notif.howDetect")} sub={car ? `${t("notif.btShort")} · ${car}` : t("notif.btShort")}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Text style={T.mut}>Välj din bil en gång.</Text>
+                <Text style={T.mut}>{t("notif.btPickOnce")}</Text>
                 <Chip label={t("notif.btRec")} tone="green" />
               </View>
               <View style={{ flexDirection: "row", alignItems: "center", marginTop: 8, gap: 12 }}>
@@ -87,7 +87,7 @@ export function DriveCard({ ctl, dev = false }: { ctl: Ctl; dev?: boolean }) {
               )))}
               {car && <LinkBtn label={t("drive.btClear")} onPress={() => { setBtCar(null); setCar(null); }} />}
             </FoldRow>
-            <FoldRow icon="shield" title="För att det ska fungera" sub={hasBackgroundLocation() ? "Plats och batteri" : "Plats saknas"}>
+            <FoldRow icon="shield" title={t("notif.worksTitle")} sub={hasBackgroundLocation() ? t("notif.worksSub") : t("notif.worksMissing")}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={T.b}>{t("notif.permLoc")}</Text>
@@ -101,7 +101,7 @@ export function DriveCard({ ctl, dev = false }: { ctl: Ctl; dev?: boolean }) {
               <View style={{ marginTop: 10 }}>
                 <Text style={T.b}>{t("notif.permBat")}</Text>
                 <Text style={T.mut}>{t("notif.permBatSub")}</Text>
-                <LinkBtn label="Ställ in batteri" onPress={openBatterySettings} />
+                <LinkBtn label={t("notif.battSet")} onPress={openBatterySettings} />
               </View>
               <LinkBtn label={t("notif.openSettings")} onPress={() => Linking.openSettings().catch(() => {})} />
             </FoldRow>

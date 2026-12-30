@@ -51,6 +51,8 @@ export interface Place {
   fromCity?: boolean;
   /** Remind before every cleaning day here (evening before + one hour before). */
   cleanRemind?: boolean;
+  /** Own cleaning reminder times for this place; missing = the standard from Mina platser. */
+  cleanTimes?: { eveMin: number | null; aheadMin: number; beforeMin: number };
   /** Scheduled reminder ids, so they can be replaced. */
   cleanIds?: string[];
 }

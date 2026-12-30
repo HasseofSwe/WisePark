@@ -198,7 +198,7 @@ export default function App() {
   }, [st, loaded]);
 
   // Städpåminnelse för sparade platser: schemalägg om vid start och när platser eller tider ändras.
-  const placeCleanKey = st.places.map((p) => `${p.id}:${p.cleanRemind ? 1 : 0}:${p.lat}:${p.rules?.length ?? 0}`).join("|") + `|${st.notif.cleanEveMin}|${st.notif.cleanBeforeMin}|${st.notif.cleanAheadMin}`;
+  const placeCleanKey = st.places.map((p) => `${p.id}:${p.cleanRemind ? 1 : 0}:${p.lat}:${p.rules?.length ?? 0}:${JSON.stringify(p.cleanTimes ?? null)}`).join("|") + `|${st.notif.cleanEveMin}|${st.notif.cleanBeforeMin}|${st.notif.cleanAheadMin}`;
   useEffect(() => {
     if (!loaded || Platform.OS === "web") return;
     const cur = latest.current.st;

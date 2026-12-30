@@ -34,7 +34,8 @@ export async function syncPlaceCleaning(place: Place, notif: Pick<NotifSettings,
   const name = place.name;
   const where = place.address || name;
   const ids: string[] = [];
-  const plan = placeCleaningReminders(rules, now, { eveningMin: notif.cleanEveMin, beforeMin: notif.cleanBeforeMin, aheadMin: notif.cleanAheadMin });
+  const ct = place.cleanTimes;
+  const plan = placeCleaningReminders(rules, now, ct ? { eveningMin: ct.eveMin, beforeMin: ct.beforeMin, aheadMin: ct.aheadMin } : { eveningMin: notif.cleanEveMin, beforeMin: notif.cleanBeforeMin, aheadMin: notif.cleanAheadMin });
   for (const r of plan) {
     const evening = r.kind !== "hour";
     const id = await scheduleAt(r.at, t(r.kind === "ahead" ? "pc.ahTitle" : evening ? "pc.evTitle" : "pc.hrTitle", { name }), t(r.kind === "ahead" ? "pc.ahBody" : evening ? "pc.evBody" : "pc.hrBody", { place: where, time: hm(r.banStart, lang) }), { kind: "place-clean", placeId: place.id }).catch(() => null);

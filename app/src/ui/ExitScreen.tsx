@@ -146,6 +146,8 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
               </Card>
             )}
             {op ? <Btn label={t("btn.end")} sub={t("btn.openAppSub")} variant="danger" onPress={endParking} /> : <><Text style={T.b}>{t("exit.pickApp")}</Text><OperatorPicker ctl={ctl} onPick={() => setChanging(false)} /></>}
+            <Btn label={t("btn.endHere")} variant="outline" onPress={() => ctl.stop()} />
+            <Text style={[T.mut, { marginTop: 6, textAlign: "center" }]}>{t("btn.endHereHint")}</Text>
           </>
         )}
         {!a && <LinkBtn label={t("exit.forget")} onPress={() => { clearAutoParked(); ctl.update({ lastExit: null }); }} />}
