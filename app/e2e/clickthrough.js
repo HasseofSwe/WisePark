@@ -32,7 +32,7 @@ const STATES = {
   "utan parkering": { ...BASE },
   "pågående parkering": { ...BASE, active: ACTIVE },
   "vald parkeringstid": { ...BASE, active: { ...ACTIVE, endAt: now + 60 * 60000, deadlineAt: now + 180 * 60000, reminders: [{ at: now + 45 * 60000, title: "x", body: "x", kind: "end" }] } },
-  "parkering med regler": { ...BASE, active: { ...ACTIVE, ruleLines: ["Avgift mån–fre 07–19", "Städning fre 00–06"], ruleWarn: "city" } },
+  "parkering med regler": { ...BASE, operatorId: "easypark", active: { ...ACTIVE, ruleLines: ["Avgift mån–fre 07–19", "Städning fre 00–06"], ruleWarn: "city" } },
   "parkering utan regler": { ...BASE, active: { ...ACTIVE, deadlineAt: null, ruleLines: [], ruleWarn: "none" } },
   "bil lämnad (notis)": { ...BASE, lastExit: { lat: 59.31779, lng: 18.05723, at: now - 120000, street: "Krukmakargatan 12", zoneCode: null } },
   "P-skiva (max-tid)": { ...BASE, active: { ...ACTIVE, deadlineReason: "Max 2 tim", deadlineAt: now + 75 * 60000 } },
