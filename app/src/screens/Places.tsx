@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { serviceRulesFromAssessment } from "../place-clean";
-import { cleaningReminderTimes, formatClock } from "../../../packages/core/src/index.ts";
+import { cleaningReminderTimes, formatClock, formatMinutes } from "../../../packages/core/src/index.ts";
 import { TimeField } from "../ui/TimeField";
 import { ensureNotificationPermission } from "../reminders";
 import { EXTRAS } from "../extras";
@@ -15,6 +15,8 @@ import { newId, type Place } from "../store";
 import { AddressSearch } from "../ui/AddressSearch";
 import { Map } from "../ui/Map";
 import { AnswerBox, Badge, Btn, C, Card, LinkBtn, Row, Screen, T, TopBar } from "../ui/kit";
+import { FoldRow } from "../ui/ProfileKit";
+import { ClockChoice, TimeChoice, ValueRow } from "../ui/TimePick";
 import { PLACEHOLDER, s as inputStyle } from "./styles";
 
 /** Hem and Jobb are always listed; the user adds the address. Own places get their own id. */
@@ -88,6 +90,9 @@ function List({ ctl, onOpen, onEdit }: { ctl: Ctl; onOpen: (id: string) => void;
           <Text style={[T.mut, { marginTop: 4 }]}>{t("mp.emptyBody")}</Text>
         </Card>
       )}
+      <Card style={{ marginTop: 12 }}>
+        <CleanNotifs ctl={ctl} />
+      </Card>
       <Btn label={t("mp.add")} variant="yellow" onPress={() => onEdit(null)} />
     </Screen>
   );
@@ -342,5 +347,29 @@ function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
       )}
       <Text style={[T.small, { marginTop: 6 }]}>{t("mp.ownNote")}</Text>
     </Card>
+  );
+}
+
+/** Cleaning reminders for saved places: closed until opened. */
+function CleanNotifs({ ctl }: { ctl: Ctl }) {
+  const { t, lang } = useT();
+  const n = ctl.st.notif;
+  const eve = n.cleanEveMin === undefined ? 1200 : n.cleanEveMin;
+  const ahead = n.cleanAheadMin === undefined ? 720 : n.cleanAheadMin ?? 0;
+  const before = n.cleanBeforeMin === undefined ? 60 : n.cleanBeforeMin ?? 0;
+  const off = t("notif.off");
+  const summary = [eve === null ? null : formatClock(eve), ahead ? formatMinutes(ahead, lang) : null, before ? formatMinutes(before, lang) : null].filter(Boolean).join(" · ") || off;
+  return (
+    <FoldRow first icon="bell" title="Städnotiser" sub={summary}>
+      <ValueRow first title={t("notif.cleanEve")} valueLabel={eve === null ? off : formatClock(eve)}>
+        {(close) => <ClockChoice value={eve} onChange={(v) => { ctl.update({ notif: { ...n, cleanEveMin: v } }); close(); }} />}
+      </ValueRow>
+      <ValueRow title={t("notif.cleanAhead")} valueLabel={ahead === 0 ? off : formatMinutes(ahead, lang)}>
+        {(close) => <TimeChoice options={[0, 360, 720, 1440].map((m) => ({ value: m, label: m === 0 ? off : formatMinutes(m, lang) }))} value={ahead} max={1440} onChange={(v) => { ctl.update({ notif: { ...n, cleanAheadMin: v ?? 0 } }); close(); }} />}
+      </ValueRow>
+      <ValueRow title={t("notif.cleanBefore")} valueLabel={before === 0 ? off : formatMinutes(before, lang)}>
+        {(close) => <TimeChoice options={[0, 30, 60, 120].map((m) => ({ value: m, label: m === 0 ? off : formatMinutes(m, lang) }))} value={before} max={720} onChange={(v) => { ctl.update({ notif: { ...n, cleanBeforeMin: v ?? 0 } }); close(); }} />}
+      </ValueRow>
+    </FoldRow>
   );
 }

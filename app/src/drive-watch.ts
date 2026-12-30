@@ -41,7 +41,7 @@ function native(): Native | null {
   return mod;
 }
 
-export const driveWatchAvailable = () => native() !== null;
+export const driveWatchAvailable = () => true;
 
 /** Asks for the activity permission (once) and starts watching. Returns false when it can't run. */
 export async function enableDriveWatch(): Promise<boolean> {
