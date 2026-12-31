@@ -186,13 +186,15 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const noFix = !meFix && !act && (ctl.hereStatus === "denied" || ctl.hereStatus === "error");
   const center = car ?? meFix ?? (noFix ? STOCKHOLM : ctl.mapPos) ?? STOCKHOLM;
   // The yellow pin stays in the middle of the map: move the map and the answer follows the pin (after a short pause).
+  const wantMeRef = useRef(false);
   const lastPin = useRef<{ lat: number; lng: number } | null>(null);
   const pinTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onPinMove = (c: { lat: number; lng: number }) => {
     const ref = lastPin.current ?? ctl.here?.fix ?? null;
     if (!ref) { lastPin.current = c; return; }
     const m = Math.hypot((c.lat - ref.lat) * 111000, (c.lng - ref.lng) * 111000 * Math.cos((c.lat * Math.PI) / 180));
-    if (m < 25) return;
+    if (m < 25) { if (pinTimer.current) { clearTimeout(pinTimer.current); pinTimer.current = null; } return; }
+    if (wantMeRef.current) return;
     lastPin.current = c;
     if (pinTimer.current) clearTimeout(pinTimer.current);
     pinTimer.current = setTimeout(() => { setUnconfirmed(true); ctl.setManualPlace(c.lat, c.lng); }, 700);
@@ -201,16 +203,20 @@ export function Home({ ctl }: { ctl: Ctl }) {
   // "Back to my location": fresh GPS, the pin and map return to where the phone is now.
   const [wantMe, setWantMe] = useState(false);
   const goMe = () => {
+    // A pin move still waiting for its pause must not turn the chosen place back on after the GPS reading.
+    if (pinTimer.current) { clearTimeout(pinTimer.current); pinTimer.current = null; }
+    wantMeRef.current = true;
     setWantMe(true);
     setUnconfirmed(false);
-    if (meFix) zoomRef.current?.center(meFix.lat, meFix.lng);
+    // A chosen place is not where the phone is: never centre on it, wait for the fresh GPS fix.
+    if (meFix && !ctl.manualPlace) zoomRef.current?.center(meFix.lat, meFix.lng);
     void ctl.locateHere(true);
   };
   useEffect(() => {
     if (!wantMe) return;
-    if (ctl.hereStatus === "ok" && meFix) { zoomRef.current?.center(meFix.lat, meFix.lng); setWantMe(false); }
-    else if (ctl.hereStatus === "denied" || ctl.hereStatus === "error") setWantMe(false);
-  }, [wantMe, ctl.hereStatus, meFix?.lat, meFix?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (ctl.hereStatus === "ok" && meFix && !ctl.manualPlace) { zoomRef.current?.center(meFix.lat, meFix.lng); setWantMe(false); wantMeRef.current = false; }
+    else if (ctl.hereStatus === "denied" || ctl.hereStatus === "error") { setWantMe(false); wantMeRef.current = false; }
+  }, [wantMe, ctl.hereStatus, ctl.manualPlace, meFix?.lat, meFix?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { if (pinTimer.current) clearTimeout(pinTimer.current); }, []);
   const points: MapPoint[] = [
     ...(meFix ? [{ lat: meFix.lat, lng: meFix.lng, kind: "me" as const, accuracy: meFix.accuracy > 30 ? meFix.accuracy : undefined }] : []),
