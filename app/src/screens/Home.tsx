@@ -147,6 +147,15 @@ export function Home({ ctl }: { ctl: Ctl }) {
     addressAt(manualFix.lat, manualFix.lng).then((x) => { if (!dead) setHereFill(x ?? street ?? null); });
     return () => { dead = true; };
   }, [manualFix?.lat, manualFix?.lng, street]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Address of the GPS position, shown on the map screen so the user sees where the app thinks the car is.
+  const gpsFix = !ctl.manualPlace ? ctl.here?.fix : null;
+  const [gpsAddr, setGpsAddr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!gpsFix) { setGpsAddr(null); return; }
+    let dead = false;
+    addressAt(gpsFix.lat, gpsFix.lng).then((x) => { if (!dead) setGpsAddr(x ?? street ?? null); });
+    return () => { dead = true; };
+  }, [gpsFix?.lat, gpsFix?.lng, street]); // eslint-disable-line react-hooks/exhaustive-deps
   const choosing = ctl.manualPlace && unconfirmed;
   const chosenOk = ctl.manualPlace && !unconfirmed;
   const chosenLine = chosenOk ? (
@@ -251,6 +260,11 @@ export function Home({ ctl }: { ctl: Ctl }) {
       </View>
       {!picking && !(crowded && winH < 600) && (
         <View style={s.stack} pointerEvents="box-none">
+          {!act && !EXTRAS && !showSearch && ctl.here && !ctl.manualPlace && gpsAddr && (
+            <View testID="gps-address" accessibilityLiveRegion="polite" style={[s.search, { alignSelf: "flex-start", maxWidth: "100%", minHeight: 44, justifyContent: "center", paddingHorizontal: 16, borderRadius: 22, marginBottom: 8 }]}>
+              <Text style={{ fontSize: 15, color: C.ink, fontWeight: "800" }} numberOfLines={1}>📍 {gpsAddr}</Text>
+            </View>
+          )}
           {!act && !EXTRAS && !showSearch && ctl.here && !ctl.manualPlace && (
             <Pressable onPress={() => setShowSearch(true)} accessibilityRole="button" style={[s.search, { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", paddingHorizontal: 16, borderRadius: 22 }]}>
               <Text style={{ fontSize: 14, color: C.blue, fontWeight: "800" }}>{t("home.wrongPlace")}</Text>
