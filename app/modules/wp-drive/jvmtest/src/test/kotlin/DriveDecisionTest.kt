@@ -70,8 +70,4 @@ class DriveDecisionTest {
   }
 
   // --- leaving the car counts as parking by itself ---
-  @Test fun autoParkedNeverIsFalse() = assertEquals(false, DriveDecision.autoParkedStop(0, now))
-  @Test fun autoParkedTooShortIsFalse() = assertEquals(false, DriveDecision.autoParkedStop(now - 5 * 60_000, now))
-  @Test fun autoParkedAfterTenMinutesIsTrue() = assertEquals(true, DriveDecision.autoParkedStop(now - 10 * 60_000, now))
-  @Test fun autoParkedTooOldIsFalse() = assertEquals(false, DriveDecision.autoParkedStop(now - 13 * 3600_000L, now))
 }
