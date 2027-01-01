@@ -300,7 +300,10 @@ export function Home({ ctl }: { ctl: Ctl }) {
 
       {!searching && !crowded && sheetH > 0 && !act && !picking && (
         <View style={{ position: "absolute", right: 12, zIndex: 4, bottom: sheetH + 12 + 96 + 10 }} pointerEvents="box-none">
-          <RoundBtn icon="locate" label={t("map.myPlace")} color={C.blue} onPress={goMe} />
+          <Pressable onPress={goMe} accessibilityRole="button" accessibilityLabel={t("map.myPlace")} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 6, height: 50, paddingHorizontal: 14, borderRadius: 16, backgroundColor: C.card, shadowColor: C.ink, shadowOpacity: 0.16, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 }, pressed && { opacity: 0.8 }]}>
+            <Icon name="locate" color={C.blue} />
+            <Text style={{ fontSize: 14, fontWeight: "800", color: C.blue }}>{t("map.refreshPos")}</Text>
+          </Pressable>
         </View>
       )}
       {!searching && !crowded && sheetH > 0 && (
