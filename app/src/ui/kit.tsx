@@ -217,7 +217,7 @@ export const T = themed(() => ({
 
 /* ---- pages and icons ---- */
 export type Tab = "home" | "sign" | "active" | "places" | "account" | "about";
-export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "map" | "pin" | "chevronUp" | "chevronDown" | "info";
+export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "map" | "pin" | "chevronUp" | "chevronDown" | "info" | "check";
 export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; color?: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 2.2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
@@ -239,6 +239,7 @@ export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; colo
       {name === "map" && (<><Path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2Z" {...p} /><Path d="M9 4v14M15 6v14" {...p} /></>)}
       {name === "pin" && (<><Path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" {...p} /><Circle cx={12} cy={9.5} r={2.5} {...p} /></>)}
       {name === "info" && (<><Circle cx={12} cy={12} r={9} {...p} /><Path d="M12 11v6" {...p} /><Circle cx={12} cy={7.5} r={1.2} fill={color} /></>)}
+      {name === "check" && (<><Circle cx={12} cy={12} r={9} {...p} /><Path d="M8 12.5l3 3 5-6" {...p} /></>)}
       {name === "bell" && (<><Path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z" {...p} /><Path d="M10 21h4" {...p} /></>)}
     </Svg>
   );

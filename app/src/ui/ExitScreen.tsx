@@ -27,6 +27,7 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
   const [copied, setCopied] = useState(false);
   const [pressed, setPressed] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [verdictOpen, setVerdictOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   const [check, setCheck] = useState<CheckResult | null>(null);
@@ -84,9 +85,12 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
       <View>
         <Map points={[{ lat: e.lat, lng: e.lng, kind: "car" as const }]} center={{ lat: e.lat, lng: e.lng }} height={parked ? 200 : 260} />
         {parked && a && (
-          <View style={{ position: "absolute", left: 10, top: 10 }}>
+          <View style={{ position: "absolute", left: 10, top: 10, gap: 8 }}>
             <Pressable onPress={() => setRulesOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: rulesOpen }} accessibilityLabel={t("rl.show")} hitSlop={4} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: rulesOpen ? C.blue : C.card, alignItems: "center", justifyContent: "center", elevation: 4 }}>
               <Icon name="info" color={rulesOpen ? "#fff" : C.blue} size={26} />
+            </Pressable>
+            <Pressable onPress={() => setVerdictOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: verdictOpen }} accessibilityLabel={t("rl.may2")} hitSlop={4} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: verdictOpen ? C.blue : C.card, alignItems: "center", justifyContent: "center", elevation: 4 }}>
+              <Icon name="check" color={verdictOpen ? "#fff" : C.blue} size={26} />
             </Pressable>
           </View>
         )}
@@ -114,6 +118,11 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
                   <Text accessibilityRole="timer" style={{ fontSize: 32, fontWeight: "900", color: C.navy, fontVariant: ["tabular-nums"], letterSpacing: -1, marginTop: 2 }}>{clk(now - a.startedAt)}</Text>
                   <Text style={T.mut}>{t("park.startedAt", { time: hm(a.startedAt) })}</Text>
                 </View>
+                {verdictOpen && (
+                  !a.deadlineAt
+                    ? <AnswerBox tone="info" label={t("rl.may2")} big={a.ruleWarn === "none" ? t("none.big") : t("rl.noTime")} sub={a.ruleWarn === "none" ? t("rl.warnNone") : t("rl.mayBeWrong")} style={{ marginBottom: 8 }} />
+                    : <AnswerBox tone="ok" label={t("rl.may")} big={whenText(lang, t, a.deadlineAt)} sub={a.deadlineReason ? reasonText(lang, a.deadlineReason) : t("rl.mayBeWrong")} style={{ marginBottom: 8 }} />
+                )}
                 {rulesOpen && (
                   <>
                     <Text style={T.h3}>{t("rl.title")}</Text>
