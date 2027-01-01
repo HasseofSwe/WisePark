@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Image, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { signUserFor, withBoende, cleanNotes, combineSignAndCity, formatDuration, reservedText, rulesForUser, signRules, signUnsure, stockholmDate, stockholmLocalTime, type PlateTime, type SignReading, type SignRule } from "../../../packages/core/src/index.ts";
 import { answerFor, permitNote } from "../answer";
@@ -10,7 +10,8 @@ import { deletePhoto } from "../photos";
 import { readSign, type PhotoAiResult, type SignReadResponse } from "../photo-ai";
 import type { Ctl } from "../ctl";
 import { BanWarning } from "../ui/BanWarning";
-import { AnswerBox, Btn, C, Card, Chip, LinkBtn, Row, Screen, T, TopBar } from "../ui/kit";
+import { AnswerBox, Btn, C, Card, Chip, Icon, LinkBtn, Row, Screen, T, TopBar, type IconName } from "../ui/kit";
+import { AppHeader } from "../ui/AppHeader";
 
 interface Shot {
   check: CheckResult | null;
@@ -27,11 +28,16 @@ const hhmm = (s: string) => {
 };
 
 /** One of the three result parts: what it says, what it means, what to keep in mind. */
-function Part({ title, children }: { title: string; children: ReactNode }) {
+function Part({ title, icon, children }: { title: string; icon: IconName; children: ReactNode }) {
   return (
     <Card>
-      <Text style={[T.small, { fontWeight: "800", color: C.blue, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }]}>{title}</Text>
-      {children}
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.blueSoft, alignItems: "center", justifyContent: "center" }}><Icon name={icon} color={C.blue} size={20} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 16, fontWeight: "800", color: C.navy, marginBottom: 4 }}>{title}</Text>
+          {children}
+        </View>
+      </View>
     </Card>
   );
 }
@@ -44,6 +50,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
   const [noCam, setNoCam] = useState(false);
   const [busy, setBusy] = useState(false);
   const [shot, setShot] = useState<Shot | null>(null);
+  const [showHist, setShowHist] = useState(false);
 
   async function read(s: Omit<Shot, "ai">, fresh = false) {
     setShot({ ...s, ai: null });
@@ -92,6 +99,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
     const reading: SignReading | null = ai?.ok ? ai.data.reading : null;
 
     let body: ReactNode;
+    let verdictBox: { bg: string; c: string; sym: string; text: string } | null = null;
     if (!ai) {
       body = (
         <Card>
@@ -130,11 +138,11 @@ export function Sign({ ctl }: { ctl: Ctl }) {
         match: { confidence: "high", match: { segmentId: street, zoneCode: chk?.zoneCode ?? null, distanceM: 0 } },
         streetName: street, zoneCode: chk?.zoneCode ?? null, assessment: comb.assessment, source: chk?.source ?? "ltf",
       };
+      verdictBox = { bg: comb.signBlocks ? C.redSoft : comb.verdict === "agree" ? C.greenSoft : comb.verdict === "differ" ? C.yellowSoft : C.blueSoft, c: verdict[0] as string, sym: verdict[1] as string, text: verdict[2] as string };
       body = (
         <>
-          <AnswerBox tone={tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginBottom: comb.verdict === "differ" ? 6 : 12 }} />
           {comb.verdict === "differ" && <Text style={[T.small, { marginBottom: 12, color: C.navy }]}>{t("sign.strictWarn")}</Text>}
-          <Part title={t("sign.p1")}>
+          <Part title={t("sign.p1")} icon="doc">
             {shownRules.map((r, i) => {
               const [a, b] = ruleRow(r);
               return (
@@ -146,12 +154,13 @@ export function Sign({ ctl }: { ctl: Ctl }) {
             })}
             {shownRules.length === 0 && <Text style={T.mut}>{t("sign.nothingMore")}</Text>}
           </Part>
-          <Part title={t("sign.p2")}>
+          <Part title={t("sign.p2")} icon="info">
+            <Text style={{ fontSize: 15, fontWeight: "800", color: tone === "ok" ? C.green : tone === "no" ? C.red : C.navy, marginBottom: 2 }}>{ans.big}</Text>
             {lang === "sv" && (reading.explain?.length ?? 0) > 0
               ? reading.explain!.map((x, i) => <Text key={`e${i}`} style={[T.body, { marginTop: i ? 6 : 0 }]}>{x}</Text>)
               : <Text style={T.body}>{ans.sub ?? ans.big}</Text>}
           </Part>
-          <Part title={t("sign.p3")}>
+          <Part title={t("sign.p3")} icon="bulb">
             <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
               <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: verdict[0], alignItems: "center", justifyContent: "center", marginTop: 1 }}>
                 <Text style={{ color: "#fff", fontWeight: "900", fontSize: 12 }}>{verdict[1]}</Text>
@@ -161,13 +170,12 @@ export function Sign({ ctl }: { ctl: Ctl }) {
             {notes.map((n, i) => <Text key={`n${i}`} style={[T.body, { marginTop: 6 }]}>{n}</Text>)}
           </Part>
           {comb.assessment.allowedNow && <BanWarning style={{ marginBottom: 4 }} />}
-          {!ctl.st.active && comb.assessment.allowedNow && <Btn label={t("sign.parkHere")} variant="yellow" onPress={() => ctl.parkWithCheck(parked, shot.place)} disabled={ctl.busy} />}
-          {ai.ok && ai.data.cached && (
-            <>
-              <Text style={[T.small, { textAlign: "center", marginTop: 10 }]}>{t("sign.cached")}</Text>
-              <LinkBtn label={t("sign.readAgain")} onPress={() => read(shot, true)} />
-            </>
-          )}
+          {!ctl.st.active && comb.assessment.allowedNow && <Btn label={t("sign.parkHere")} icon="car" variant="primary" onPress={() => ctl.parkWithCheck(parked, shot.place)} disabled={ctl.busy} />}
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={{ flex: 1 }}><Btn label={t("sign.newPhoto")} icon="camera" variant="outline" onPress={() => take(true)} /></View>
+            <View style={{ flex: 1 }}><Btn label={t("sign.readAgain2")} icon="repeat" variant="outline" onPress={() => read(shot, true)} /></View>
+          </View>
+          {ai.ok && ai.data.cached && <Text style={[T.small, { textAlign: "center", marginTop: 10 }]}>{t("sign.cached")}</Text>}
         </>
       );
     } else if (reading) {
@@ -186,7 +194,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
         <>
           <AnswerBox tone="info" label={seen.length ? t("sign.partialLabel") : t("sign.unreadable")} big={seen.length ? t("sign.partialBig") : t("sign.unreadableBig")} sub={seen.length ? t("sign.partialMain") : sub} style={{ marginBottom: 12 }} />
           {seen.length > 0 && (
-            <Part title={t("sign.partialSeen")}>
+            <Part title={t("sign.partialSeen")} icon="doc">
               {seen.map((x, i) => {
                 const [a, b] = seenRow(x);
                 return (
@@ -232,14 +240,17 @@ export function Sign({ ctl }: { ctl: Ctl }) {
     }
 
     return (
-      <Screen top={<TopBar title={street} onBack={() => setShot(null)} />}>
-        <View style={{ marginBottom: 12 }}>
-          <Image source={{ uri: shown.uri }} style={{ width: "100%", height: 260, borderRadius: 18, backgroundColor: C.grey }} resizeMode="cover" />
-          {reading?.readable && (
-            <View style={{ position: "absolute", right: 10, bottom: 10 }}>
-              <Chip label={t("sign.readByAi")} />
+      <Screen top={<TopBar title={t("sign.resultTitle")} onBack={() => setShot(null)} />}>
+        <View style={{ flexDirection: "row", gap: 10, marginBottom: 12, alignItems: "stretch" }}>
+          <View style={{ flex: 1 }}>
+            <Image source={{ uri: shown.uri }} style={{ width: "100%", height: 130, borderRadius: 14, backgroundColor: C.grey }} resizeMode="cover" />
+          </View>
+          {reading?.readable && !reading.missing && !signUnsure(reading) && verdictBox ? (
+            <View style={{ flex: 1, backgroundColor: verdictBox.bg, borderRadius: 14, padding: 12, flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: verdictBox.c, alignItems: "center", justifyContent: "center" }}><Text style={{ color: "#fff", fontWeight: "900", fontSize: 15 }}>{verdictBox.sym}</Text></View>
+              <Text style={{ flex: 1, fontSize: 14, fontWeight: "800", color: C.navy, lineHeight: 18 }}>{verdictBox.text}</Text>
             </View>
-          )}
+          ) : null}
         </View>
         {body}
         {ctl.st.active && <Text style={[T.small, { marginTop: 8, textAlign: "center" }]}>{t("sign.savedActive", { street: ctl.st.active.street })}</Text>}
@@ -249,27 +260,48 @@ export function Sign({ ctl }: { ctl: Ctl }) {
     );
   }
 
-  return (
-    <Screen top={<TopBar title={t("check.signTitle")} />}>
-      <Card style={{ backgroundColor: C.ink }}>
-        <Text style={{ color: "#fff", fontSize: 15, lineHeight: 21 }}>{t("check.intro")}</Text>
+  if (!showHist) {
+    return (
+      <Screen top={<AppHeader ctl={ctl} />}>
+        <Text style={{ fontSize: 28, fontWeight: "900", letterSpacing: -0.5, color: C.navy }}>{t("check.take")}</Text>
+        <Text style={[T.mut, { fontSize: 16, marginTop: 4, marginBottom: 12 }]}>{t("sign.lead")}</Text>
+        <View style={{ height: 210, borderRadius: 16, backgroundColor: C.grey, alignItems: "center", justifyContent: "center", marginBottom: 12 }}>
+          <Icon name="camera" color={C.mut} size={56} />
+          {(["tl", "tr", "bl", "br"] as const).map((k) => (
+            <View key={k} style={{ position: "absolute", [k[0] === "t" ? "top" : "bottom"]: 40, [k[1] === "l" ? "left" : "right"]: 44, width: 28, height: 28, borderColor: C.navy, borderWidth: 0, [k[0] === "t" ? "borderTopWidth" : "borderBottomWidth"]: 3, [k[1] === "l" ? "borderLeftWidth" : "borderRightWidth"]: 3, borderRadius: 8 }} />
+          ))}
+        </View>
         {!ctl.st.email ? (
           <>
-            <Text style={{ color: "#fff", fontWeight: "800", fontSize: 17, marginTop: 10 }}>{t("sign.needAccountBig")}</Text>
-            <Text style={{ color: "#fff", marginTop: 4, lineHeight: 21 }}>{t("sign.needAccountBody")}</Text>
-            <Btn label={t("sign.needAccountBtn")} variant="yellow" onPress={() => ctl.showTab("account")} />
+            <Text style={[T.b, { fontSize: 17 }]}>{t("sign.needAccountBig")}</Text>
+            <Text style={[T.mut, { marginTop: 4 }]}>{t("sign.needAccountBody")}</Text>
+            <Btn label={t("sign.needAccountBtn")} variant="primary" onPress={() => ctl.showTab("account")} />
           </>
         ) : (
           <>
-            <Btn label={t("check.take")} variant="yellow" onPress={() => take(true)} disabled={busy} />
-            <LinkBtn label={t("sign.pick")} color="#fff" onPress={() => take(false)} />
-            {ctl.st.signLeft && <Text style={{ color: "#fff", textAlign: "center", marginTop: 4 }}>{t("sign.left", { n: ctl.st.signLeft.month })}</Text>}
+            <Btn label={t("check.take")} icon="camera" variant="primary" onPress={() => take(true)} disabled={busy} />
+            <Btn label={t("sign.pick")} icon="image" variant="outline" onPress={() => take(false)} disabled={busy} />
+            {ctl.st.signLeft && (
+              <View style={{ flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 14 }}>
+                <Icon name="clock" color={C.navy} size={18} />
+                <Text style={{ fontSize: 14, color: C.navy }}>{t("sign.left", { n: ctl.st.signLeft.month })}.</Text>
+              </View>
+            )}
           </>
         )}
-        {busy && <ActivityIndicator color={C.yellow} style={{ marginTop: 8 }} />}
-        {noCam && <Text style={{ color: C.yellow, marginTop: 8 }}>{t("sign.noCamera")}</Text>}
-      </Card>
+        {busy && <ActivityIndicator color={C.blue} style={{ marginTop: 8 }} />}
+        {noCam && <Text style={{ color: C.red, marginTop: 8 }}>{t("sign.noCamera")}</Text>}
+        <Pressable onPress={() => setShowHist(true)} accessibilityRole="button" testID="sign-history" style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border, padding: 14, marginTop: 16 }}>
+          <Icon name="image" color={C.navy} size={24} />
+          <Text style={{ flex: 1, fontSize: 16, fontWeight: "800", color: C.navy }}>{t("sign.history")}</Text>
+          <Icon name="chevronRight" color={C.navy} size={20} />
+        </Pressable>
+      </Screen>
+    );
+  }
 
+  return (
+    <Screen top={<TopBar title={t("sign.history")} onBack={() => setShowHist(false)} />}>
       <Card>
         <Text style={T.h3}>{t("sign.history")}</Text>
         {photos.length === 0 && <Text style={T.mut}>{t("sign.empty")}</Text>}

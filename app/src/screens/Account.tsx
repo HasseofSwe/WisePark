@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { EXTRAS } from "../extras";
-import { Text, TextInput, View } from "react-native";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { BACKEND, TEST_TOOLS } from "../api";
 import { appVersion } from "../about";
 import { ensureUser, pushAccount, sendEmailCode, signOut, verifyEmailCode, type EmailMode } from "../account";
@@ -9,14 +9,16 @@ import { NotifOffCard } from "../ui/Permission";
 import { LastNotifCard } from "../ui/LastNotifCard";
 import { LANGS, useT, type Lang } from "../i18n";
 import type { Ctl } from "../ctl";
-import { Badge, Btn, C, Card, Chip, LinkBtn, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
+import { Badge, Btn, C, Card, Chip, Icon, LinkBtn, Row, Screen, Segmented, T, Toggle, TopBar } from "../ui/kit";
+import { operatorOf } from "../operator-link";
+
 import { PLACEHOLDER, s as inputStyle } from "./styles";
 import { VehicleForm, vehicleSummary } from "../ui/VehicleForm";
 import type { Car } from "../store";
 import { shareMyData } from "../export-data";
 import { ChangeEmail } from "../ui/ChangeEmail";
 import { PasswordAuth, SetPassword } from "../ui/PasswordAuth";
-import { ConfirmDialog, NavRow, SectionLabel } from "../ui/ProfileKit";
+import { ConfirmDialog, FoldRow, NavRow, SectionLabel } from "../ui/ProfileKit";
 import { DriveCard } from "../ui/DriveCard";
 import { OperatorPicker } from "../ui/PayApp";
 import { LegalView } from "./About";
@@ -271,19 +273,14 @@ export function Account({ ctl }: { ctl: Ctl }) {
       <Screen top={topFor(t("prof.acctTitle"))}>
         {st.email ? (
         <Card>
-          <Row first>
-            <Badge text={st.email.slice(0, 1).toUpperCase()} tone="yellow" />
-            <Text style={[T.body, { flex: 1 }]}>{t("account.loggedIn", { email: st.email })}</Text>
-          </Row>
-          <Text style={[T.small, { marginTop: 6 }]}>{t("account.loggedInHint")}</Text>
           {settingPw ? (
             <SetPassword onCancel={() => { setSettingPw(false); ctl.update({ askNewPassword: false }); }} onDone={() => { setSettingPw(false); ctl.update({ hasPassword: true, askNewPassword: false }); setOkNote(t("pw.saved")); }} />
           ) : changingEmail ? (
             <ChangeEmail current={st.email} onCancel={() => setChangingEmail(false)} onDone={(e) => { ctl.update({ email: e }); setChangingEmail(false); setOkNote(t("email.changed", { email: e })); }} />
           ) : (
             <>
-              <LinkBtn label={t("email.change")} onPress={() => { setOkNote(null); setChangingEmail(true); }} />
-              <LinkBtn label={st.hasPassword ? t("pw.change") : t("pw.add")} onPress={() => { setOkNote(null); setSettingPw(true); }} />
+              <NavRow first icon="mail" title={t("prof.acctEmail")} sub={st.email} onPress={() => { setOkNote(null); setChangingEmail(true); }} />
+              <NavRow icon="key" title={st.hasPassword ? t("pw.change") : t("pw.add")} onPress={() => { setOkNote(null); setSettingPw(true); }} />
             </>
           )}
         </Card>
@@ -304,57 +301,53 @@ export function Account({ ctl }: { ctl: Ctl }) {
       </Screen>
     );
 
+  const opNow = operatorOf(st);
   return (
-    <Screen top={<TopBar title={t("prof.title")} onBack={ctl.back} />}>
+    <Screen top={<Text style={{ fontSize: 22, fontWeight: "900", color: C.navy, textAlign: "center", paddingTop: 14, paddingBottom: 6 }} accessibilityRole="header">{t("prof.title")}</Text>}>
       {BACKEND && !st.email ? (
         <Card>
           <Text style={T.h3}>{t("prof.login")}</Text>
           <Text style={T.mut}>{t("prof.loginSub")}</Text>
-          <Btn label={t("account.loginTitle")} variant="yellow" onPress={() => { setNote(null); setView("login"); }} />
+          <Btn label={t("account.loginTitle")} variant="primary" onPress={() => { setNote(null); setView("login"); }} />
         </Card>
       ) : BACKEND ? (
         <Card onPress={() => setView("acct")}>
-          <Row first>
-            <Badge text={st.email!.slice(0, 1).toUpperCase()} tone="yellow" />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: C.blueFill, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ color: "#fff", fontSize: 22, fontWeight: "900" }}>{st.email!.slice(0, 1).toUpperCase()}</Text>
+            </View>
             <View style={{ flex: 1 }}>
-              <Text style={T.b} numberOfLines={1}>{st.email}</Text>
+              <Text style={[T.b, { fontSize: 18 }]} numberOfLines={1}>{st.email}</Text>
               <Text style={T.mut}>{t("prof.viewAccount")}</Text>
             </View>
-            <Text style={{ fontSize: 22, color: C.mut }}>›</Text>
-          </Row>
+            <Icon name="chevronRight" color={C.navy} size={18} />
+          </View>
         </Card>
       ) : null}
       {msgs}
       <NotifOffCard />
 
-      <SectionLabel>{t("prof.vehicles")}</SectionLabel>
-      <Card>
+      <Card style={{ paddingVertical: 2 }}>
         <NavRow first icon="car" title={t("account.cars")} sub={st.cars.length ? st.cars.map((c) => c.plate).join(", ") : t("prof.carsSub")} onPress={() => setView("cars")} />
-      </Card>
-
-      <SectionLabel>{t("pay2.chosen")}</SectionLabel>
-      <Card>
-        <OperatorPicker ctl={ctl} />
-      </Card>
-
-      <SectionLabel>{t("account.settings")}</SectionLabel>
-      <Card>
-        <NavRow first icon="bell" title={t("notif.title")} sub={t("prof.notifSub")} onPress={() => setView("notif")} />
+        <FoldRow icon="ext" title={t("prof.yourApp")} sub={opNow?.name ?? t("prof.chooseApp")}>
+          <OperatorPicker ctl={ctl} />
+        </FoldRow>
+        <NavRow icon="bell" title={t("notif.title")} sub={t("prof.notifSub")} onPress={() => setView("notif")} />
         {st.email && <NavRow icon="user" title={t("prof.acctTitle")} sub={t("prof.acctSub")} onPress={() => setView("acct")} />}
         <NavRow icon="sliders" title={t("prof.appTitle")} sub={t("prof.appSub")} onPress={() => setView("app")} />
         {!BACKEND && <NavRow icon="download" title={t("account.download")} sub={t("account.downloadSub")} onPress={downloadData} />}
       </Card>
 
-      <SectionLabel>{t("prof.help")}</SectionLabel>
-      <Card>
-        <NavRow first icon="help" title={t("prof.helpRow")} sub={t("prof.helpSub")} onPress={() => ctl.showTab("about")} />
+      <Card style={{ paddingVertical: 2 }}>
+        <NavRow first icon="help" title={t("prof.helpRow")} onPress={() => ctl.showTab("about")} />
         <NavRow icon="shield" title={t("prof.legal")} onPress={() => setView("privacy")} />
       </Card>
 
       {st.email ? (
-        <Card style={{ marginTop: 18, backgroundColor: C.redSoft }}>
-          <NavRow first danger icon="logout" title={t("account.logout")} onPress={() => setConfirmLogout(true)} />
-        </Card>
+        <Pressable onPress={() => setConfirmLogout(true)} accessibilityRole="button" accessibilityLabel={t("account.logout")} style={{ flexDirection: "row", gap: 10, alignItems: "center", justifyContent: "center", backgroundColor: C.redSoft, borderRadius: 14, minHeight: 52, marginTop: 6 }}>
+          <Icon name="out" color={C.red} size={22} />
+          <Text style={{ color: C.red, fontWeight: "800", fontSize: 17 }}>{t("account.logout")}</Text>
+        </Pressable>
       ) : !BACKEND ? (
         <Text style={{ color: C.red, fontWeight: "700", textAlign: "center", marginTop: 18 }} onPress={() => setView("acct")}>{t("account.deleteData")}</Text>
       ) : null}
