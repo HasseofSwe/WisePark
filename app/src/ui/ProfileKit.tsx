@@ -2,9 +2,9 @@
 import { useState, type ReactNode } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
-import { C, T } from "./kit";
+import { C, Icon, T } from "./kit";
 
-export type PIcon = "car" | "bell" | "user" | "sliders" | "help" | "shield" | "logout" | "mail" | "key" | "download" | "globe" | "file" | "info" | "chat" | "bluetooth" | "battery";
+export type PIcon = "car" | "bell" | "user" | "sliders" | "help" | "shield" | "logout" | "mail" | "key" | "download" | "globe" | "file" | "info" | "chat" | "bluetooth" | "battery" | "ext";
 
 function PIconSvg({ name, color, size = 22 }: { name: PIcon; color: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -25,6 +25,7 @@ function PIconSvg({ name, color, size = 22 }: { name: PIcon; color: string; size
       {name === "info" && (<><Circle cx={12} cy={12} r={9} {...p} /><Path d="M12 11v6M12 7.5h.01" {...p} /></>)}
       {name === "chat" && <Path d="M4 5h16v11H9l-5 4Z" {...p} />}
       {name === "bluetooth" && <Path d="M7 7l10 10-5 4V3l5 4L7 17" {...p} />}
+      {name === "ext" && <Path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5" {...p} />}
       {name === "battery" && (<><Rect x={3} y={8} width={16} height={9} rx={2} {...p} /><Path d="M21 11v3" {...p} /></>)}
     </Svg>
   );
@@ -47,7 +48,7 @@ export function NavRow({ icon, title, sub, onPress, first, danger, right, last }
         <Text style={[T.b, danger && { color: C.red }]}>{title}</Text>
         {sub ? <Text style={T.mut}>{sub}</Text> : null}
       </View>
-      {right ?? (onPress && !danger ? <Text style={{ fontSize: 22, color: C.mut }}>›</Text> : null)}
+      {right ?? (onPress && !danger ? <Icon name="chevronRight" color={C.navy} size={18} /> : null)}
     </>
   );
   const style = { flexDirection: "row" as const, alignItems: "center" as const, gap: 12, paddingVertical: 12, borderTopWidth: first ? 0 : 1, borderTopColor: C.line };
@@ -60,7 +61,7 @@ export function FoldRow({ icon, title, sub, children, first }: { first?: boolean
   const [open, setOpen] = useState(false);
   return (
     <View>
-      <NavRow first={first} icon={icon} title={title} sub={sub} onPress={() => setOpen(!open)} right={<Text style={{ fontSize: 22, color: C.mut }}>{open ? "⌄" : "›"}</Text>} />
+      <NavRow first={first} icon={icon} title={title} sub={sub} onPress={() => setOpen(!open)} right={<Icon name={open ? "chevronDown" : "chevronRight"} color={C.navy} size={18} />} />
       {open && <View style={{ paddingLeft: 52, paddingBottom: 12, gap: 4 }}>{children}</View>}
     </View>
   );

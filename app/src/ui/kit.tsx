@@ -140,17 +140,21 @@ export function Card({ children, style, onPress }: { children: ReactNode; style?
 }
 
 type Variant = "primary" | "yellow" | "outline" | "grey" | "danger";
-export function Btn({ label, sub, onPress, variant = "primary", disabled }: { label: string; sub?: string; onPress: () => void; variant?: Variant; disabled?: boolean }) {
-  const bg = { primary: C.blueFill, yellow: C.yellow, outline: C.card, grey: C.grey, danger: C.red }[variant];
-  const fg = { primary: "#fff", yellow: C.ink, outline: C.blue, grey: C.navy, danger: "#fff" }[variant];
+export function Btn({ label, sub, onPress, variant = "primary", disabled, icon, iconRight, small }: { label: string; sub?: string; onPress: () => void; variant?: Variant; disabled?: boolean; icon?: IconName; iconRight?: IconName; small?: boolean }) {
+  const bg = { primary: C.blueFill, yellow: C.blueFill, outline: C.card, grey: C.grey, danger: C.red }[variant];
+  const fg = { primary: "#fff", yellow: "#fff", outline: C.blue, grey: C.navy, danger: "#fff" }[variant];
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      style={({ pressed }) => [s.btn, { backgroundColor: bg }, variant === "yellow" && { borderBottomWidth: pressed ? 2 : 5, borderBottomColor: "#d9ae00", marginBottom: pressed ? 3 : 0 }, variant === "outline" && { borderWidth: 2, borderColor: C.blue }, (pressed || disabled) && { opacity: 0.6 }]}
+      style={({ pressed }) => [s.btn, { backgroundColor: bg }, small && { minHeight: 40, paddingVertical: 6 }, variant === "outline" && { borderWidth: 2, borderColor: C.blue }, (pressed || disabled) && { opacity: 0.6 }]}
     >
-      <Text style={[s.btnText, { color: fg }]}>{label}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 }}>
+        {icon ? <Icon name={icon} color={fg} size={22} /> : null}
+        <Text style={[s.btnText, { color: fg }, small && { fontSize: 15 }]}>{label}</Text>
+        {iconRight ? <Icon name={iconRight} color={fg} size={20} /> : null}
+      </View>
       {sub ? <Text style={{ color: fg, fontSize: 13, fontWeight: "500", marginTop: 1, opacity: 0.85 }}>{sub}</Text> : null}
     </Pressable>
   );
@@ -217,7 +221,7 @@ export const T = themed(() => ({
 
 /* ---- pages and icons ---- */
 export type Tab = "home" | "sign" | "active" | "places" | "account" | "about";
-export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "map" | "pin" | "chevronUp" | "chevronDown" | "info" | "check";
+export type IconName = "camera" | "locate" | "menu" | "clock" | "bookmark" | "disc" | "season" | "phone" | "user" | "bell" | "ruler" | "history" | "house" | "map" | "pin" | "chevronUp" | "chevronDown" | "info" | "check" | "search" | "car" | "briefcase" | "broom" | "ext" | "image" | "chevronRight" | "chevronLeft" | "warning" | "navigate" | "plus" | "minus" | "x" | "lock" | "mail" | "download" | "trash" | "help" | "shield" | "gear" | "out" | "bluetooth" | "run" | "hourglass" | "repeat" | "bulb" | "doc" | "checkPlain";
 export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; color?: string; size?: number }) {
   const p = { stroke: color, strokeWidth: 2.2, fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
@@ -240,6 +244,34 @@ export function Icon({ name, color = C.navy, size = 22 }: { name: IconName; colo
       {name === "pin" && (<><Path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" {...p} /><Circle cx={12} cy={9.5} r={2.5} {...p} /></>)}
       {name === "info" && (<><Circle cx={12} cy={12} r={9} {...p} /><Path d="M12 11v6" {...p} /><Circle cx={12} cy={7.5} r={1.2} fill={color} /></>)}
       {name === "check" && (<><Circle cx={12} cy={12} r={9} {...p} /><Path d="M8 12.5l3 3 5-6" {...p} /></>)}
+      {name === "search" && (<><Circle cx={11} cy={11} r={6.5} {...p} /><Path d="M16 16l4.5 4.5" {...p} /></>)}
+      {name === "car" && <Path d="M5 13l1.6-4.6A2 2 0 0 1 8.5 7h7a2 2 0 0 1 1.9 1.4L19 13v5h-2v-1.5H7V18H5ZM7 13h10" {...p} />}
+      {name === "briefcase" && (<><Rect x={4} y={8} width={16} height={11} rx={2} {...p} /><Path d="M9 8V6h6v2M4 13h16" {...p} /></>)}
+      {name === "broom" && <Path d="M14 3l3 3-5 6M9 11l4 4c-1 3-4 5-8 5 0-4 2-7 4-9Z" {...p} />}
+      {name === "ext" && <Path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5" {...p} />}
+      {name === "image" && (<><Rect x={4} y={5} width={16} height={14} rx={2} {...p} /><Circle cx={9} cy={10} r={1.5} {...p} /><Path d="M5 18l5-5 3 3 2-2 4 4" {...p} /></>)}
+      {name === "chevronRight" && <Path d="M9 5l7 7-7 7" {...p} />}
+      {name === "chevronLeft" && <Path d="M15 5l-7 7 7 7" {...p} />}
+      {name === "warning" && <Path d="M12 4l9 16H3ZM12 10v4.5M12 17.2v.1" {...p} />}
+      {name === "navigate" && <Path d="M20 4L4 11l7 2 2 7Z" {...p} />}
+      {name === "plus" && <Path d="M12 5v14M5 12h14" {...p} />}
+      {name === "minus" && <Path d="M5 12h14" {...p} />}
+      {name === "x" && <Path d="M6 6l12 12M18 6L6 18" {...p} />}
+      {name === "lock" && (<><Rect x={5} y={11} width={14} height={9} rx={2} {...p} /><Path d="M8 11V8a4 4 0 0 1 8 0v3" {...p} /></>)}
+      {name === "mail" && (<><Rect x={4} y={6} width={16} height={12} rx={2} {...p} /><Path d="M4 8l8 5 8-5" {...p} /></>)}
+      {name === "download" && <Path d="M12 4v11M7 11l5 5 5-5M5 20h14" {...p} />}
+      {name === "trash" && <Path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13" {...p} />}
+      {name === "help" && (<><Circle cx={12} cy={12} r={8.5} {...p} /><Path d="M9.5 9.5a2.5 2.5 0 1 1 5 .3c0 1.7-2.5 2-2.5 3.7M12 17v.1" {...p} /></>)}
+      {name === "shield" && <Path d="M12 4l7 3v5c0 4-3 7-7 8-4-1-7-4-7-8V7Z" {...p} />}
+      {name === "gear" && (<><Circle cx={12} cy={12} r={3} {...p} /><Path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" {...p} /></>)}
+      {name === "out" && <Path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" {...p} />}
+      {name === "bluetooth" && <Path d="M7 7l10 10-5 4V3l5 4L7 17" {...p} />}
+      {name === "run" && (<><Circle cx={14} cy={5} r={2} {...p} /><Path d="M10 21l2-6-3-3 2-4 4 2 3 1M8 12l-3 1" {...p} /></>)}
+      {name === "hourglass" && <Path d="M7 4h10M7 20h10M8 4c0 5 4 5 4 8s-4 3-4 8M16 4c0 5-4 5-4 8s4 3 4 8" {...p} />}
+      {name === "repeat" && <Path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5" {...p} />}
+      {name === "bulb" && <Path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 11c.7.6 1 1.3 1 2h5c0-.7.3-1.4 1-2A6 6 0 0 0 12 3Z" {...p} />}
+      {name === "doc" && (<><Rect x={5} y={4} width={14} height={16} rx={2} {...p} /><Path d="M9 9h6M9 13h6" {...p} /></>)}
+      {name === "checkPlain" && <Path d="M5 12.5l4.5 4.5L19 7.5" {...p} />}
       {name === "bell" && (<><Path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4Z" {...p} /><Path d="M10 21h4" {...p} /></>)}
     </Svg>
   );
@@ -371,9 +403,9 @@ const s = themed(() => StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 10 },
   h1: { fontSize: 24, fontWeight: "900", letterSpacing: -0.4, color: C.navy },
   back: { width: 44, height: 44, borderRadius: 15, backgroundColor: C.card, shadowColor: C.ink, shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2, alignItems: "center", justifyContent: "center" },
-  card: { backgroundColor: C.card, borderRadius: 22, padding: 16, marginBottom: 12, shadowColor: C.ink, shadowOpacity: 0.07, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
-  btn: { borderRadius: 18, paddingVertical: 11, paddingHorizontal: 16, minHeight: 50, alignItems: "center", justifyContent: "center", marginTop: 8 },
-  btnText: { fontWeight: "900", fontSize: 17, textAlign: "center" },
+  card: { backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 12 },
+  btn: { borderRadius: 14, paddingVertical: 10, paddingHorizontal: 16, minHeight: 50, alignItems: "center", justifyContent: "center", marginTop: 8 },
+  btnText: { fontWeight: "800", fontSize: 16, textAlign: "center" },
   chip: { alignSelf: "flex-start", borderRadius: 99, paddingHorizontal: 9, paddingVertical: 3 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line },
   badge: { width: 36, height: 36, borderRadius: 11, alignItems: "center", justifyContent: "center" },

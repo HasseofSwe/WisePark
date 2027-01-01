@@ -5,7 +5,7 @@ import * as Location from "expo-location";
 import { exactAddress, numberMissing, shouldSuggest, splitHouseNumber, SUGGEST_DEBOUNCE_MS, type AddressSuggestion } from "../../../packages/core/src/index.ts";
 import { suggestAddresses } from "../address-api";
 import { useT } from "../i18n";
-import { C, T, themed } from "./kit";
+import { C, Icon, T, themed } from "./kit";
 import { PLACEHOLDER, s as inputStyle } from "../screens/styles";
 
 /**
@@ -14,7 +14,9 @@ import { PLACEHOLDER, s as inputStyle } from "../screens/styles";
  * typing a number that matches one address picks it by itself and shows "✓ Gatan 20".
  * "Sök" still works: first suggestion, else the phone's geocoder.
  */
-export function AddressSearch({ near, onFound, onActive, style, fill }: {
+export function AddressSearch({ near, onFound, onActive, style, fill, bar }: {
+  /** Sökfält i appens huvudform: förstoringsglas, ingen Sök-knapp. */
+  bar?: boolean;
   /** True while the field has focus or suggestions are showing (the keyboard/list covers the map). */
   onActive?: (active: boolean) => void;
   near?: { lat: number; lng: number } | null;
@@ -104,11 +106,12 @@ export function AddressSearch({ near, onFound, onActive, style, fill }: {
 
   return (
     <View style={style}>
-      <View style={{ flexDirection: "row", gap: 8 }}>
+      <View style={bar ? st.barRow : { flexDirection: "row", gap: 8 }}>
+        {bar && <Icon name="search" color={C.mut} size={22} />}
         <TextInput
           ref={input}
-          style={[inputStyle.input, { flex: 1, minWidth: 0 }]}
-          placeholderTextColor={PLACEHOLDER} placeholder={t("pick.placeholder")}
+          style={bar ? st.barInput : [inputStyle.input, { flex: 1, minWidth: 0 }]}
+          placeholderTextColor={PLACEHOLDER} placeholder={bar ? t("home.search") : t("pick.placeholder")}
           value={query}
           onChangeText={(q) => { picked.current = null; setQuery(q); if (chosen?.housenumber || splitHouseNumber(q)) setChosen(null); }}
           onSubmitEditing={search}
@@ -117,9 +120,11 @@ export function AddressSearch({ near, onFound, onActive, style, fill }: {
           onBlur={() => setFocused(false)}
           autoCorrect={false}
         />
-        <Pressable onPress={search} style={st.searchBtn} accessibilityRole="button">
-          <Text style={{ color: C.blue, fontWeight: "800" }}>{t("pick.search")}</Text>
-        </Pressable>
+        {!bar && (
+          <Pressable onPress={search} style={st.searchBtn} accessibilityRole="button">
+            <Text style={{ color: C.blue, fontWeight: "800" }}>{t("pick.search")}</Text>
+          </Pressable>
+        )}
       </View>
       {(list.length > 0 || (busy && shouldSuggest(query))) && (
         <View style={st.list}>
@@ -167,6 +172,8 @@ export function AddressSearch({ near, onFound, onActive, style, fill }: {
 }
 
 const st = themed(() => StyleSheet.create({
+  barRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: C.border, backgroundColor: C.card },
+  barInput: { flex: 1, minWidth: 0, fontSize: 16, color: C.navy, paddingVertical: 12, ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null) },
   searchBtn: { paddingHorizontal: 14, justifyContent: "center", borderRadius: 14, borderWidth: 2, borderColor: C.blue },
   list: { marginTop: 6, backgroundColor: C.card, borderRadius: 12, borderWidth: 1, borderColor: C.inputBorder, overflow: "hidden" },
   item: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 10 },

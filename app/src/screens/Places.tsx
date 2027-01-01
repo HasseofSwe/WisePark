@@ -14,7 +14,8 @@ import { banTimeText, banWeek, dayShort, ruleText } from "../place-text";
 import { newId, type Place } from "../store";
 import { AddressSearch } from "../ui/AddressSearch";
 import { Map } from "../ui/Map";
-import { AnswerBox, Badge, Btn, C, Card, LinkBtn, Row, Screen, T, Toggle, TopBar } from "../ui/kit";
+import { AnswerBox, Badge, Btn, C, Card, Icon, LinkBtn, Row, Screen, T, Toggle, TopBar, type IconName } from "../ui/kit";
+import { AppHeader } from "../ui/AppHeader";
 import { FoldRow } from "../ui/ProfileKit";
 import { ClockChoice, TimeChoice, ValueRow } from "../ui/TimePick";
 import { PLACEHOLDER, s as inputStyle } from "./styles";
@@ -47,53 +48,32 @@ function List({ ctl, onOpen, onEdit }: { ctl: Ctl; onOpen: (id: string) => void;
   const { t } = useT();
   const places = ctl.st.places;
   const own = places.filter((p) => !(FIXED as readonly string[]).includes(p.id));
+  const placeCard = (key: string, icon: IconName, name: string, sub: string, onPress: () => void) => (
+    <Pressable key={key} onPress={onPress} accessibilityRole="button" style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 12 }, pressed && { opacity: 0.85 }]}>
+      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: C.blueSoft, alignItems: "center", justifyContent: "center" }}><Icon name={icon} color={C.blue} size={26} /></View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={{ fontSize: 17, fontWeight: "900", color: C.navy }}>{name}</Text>
+        <Text style={T.mut}>{sub}</Text>
+      </View>
+      <Icon name="chevronRight" color={C.navy} size={20} />
+    </Pressable>
+  );
   const fixedRow = (id: "home" | "work") => {
     const p = places.find((x) => x.id === id);
-    return (
-      <Row key={id} first={id === "home"} onPress={() => (p ? onOpen(id) : onEdit(null, id))}>
-        <Badge text={id === "home" ? "🏠" : "💼"} />
-        <View style={{ flex: 1 }}>
-          <Text style={T.b}>{t(id === "home" ? "mp.home" : "mp.work")}</Text>
-          <Text style={T.small}>{p?.address ?? t("mp.addAddress")}</Text>
-        </View>
-        <Text style={{ color: C.mut, fontSize: 22 }}>›</Text>
-      </Row>
-    );
+    return placeCard(id, id === "home" ? "house" : "briefcase", t(id === "home" ? "mp.home" : "mp.work"), p?.address ?? t("mp.addAddress"), () => (p ? onOpen(id) : onEdit(null, id)));
   };
   const pins = places.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
   const label = (p: Place) => (p.id === "home" ? t("mp.home") : p.id === "work" ? t("mp.work") : p.name);
   return (
-    <Screen top={<TopBar title={t("mp.title")} />}>
-      <Text style={[T.mut, { marginBottom: 10 }]}>{t("mp.intro")}</Text>
-      {pins.length > 0 && (
-        <View style={{ borderRadius: 20, overflow: "hidden", marginBottom: 12 }} accessibilityLabel={t("mp.title")}>
-          <Map points={pins.map((p) => ({ lat: p.lat, lng: p.lng, kind: "place" as const, label: label(p) }))} center={{ lat: pins[0].lat, lng: pins[0].lng }} height={190} />
-        </View>
-      )}
-      <Card>
-        {fixedRow("home")}
-        {fixedRow("work")}
-        {own.map((p) => (
-          <Row key={p.id} onPress={() => onOpen(p.id)}>
-            <Badge text="📍" />
-            <View style={{ flex: 1 }}>
-              <Text style={T.b}>{p.name}</Text>
-              {!!p.address && <Text style={T.small}>{p.address}</Text>}
-            </View>
-            <Text style={{ color: C.mut, fontSize: 22 }}>›</Text>
-          </Row>
-        ))}
-      </Card>
-      {own.length === 0 && (
-        <Card>
-          <Text style={T.b}>{t("mp.emptyTitle")}</Text>
-          <Text style={[T.mut, { marginTop: 4 }]}>{t("mp.emptyBody")}</Text>
-        </Card>
-      )}
-      <Card style={{ marginTop: 12 }}>
+    <Screen top={<AppHeader ctl={ctl} />}>
+      <Text style={{ fontSize: 28, fontWeight: "900", letterSpacing: -0.5, color: C.navy, marginBottom: 12 }}>{t("mp.title")}</Text>
+      {fixedRow("home")}
+      {fixedRow("work")}
+      {own.map((p) => placeCard(p.id, "pin", p.name, p.address ?? "", () => onOpen(p.id)))}
+      <Btn label={t("mp.add")} icon="plus" variant="outline" onPress={() => onEdit(null)} />
+      <Card style={{ marginTop: 16 }}>
         <CleanNotifs ctl={ctl} />
       </Card>
-      <Btn label={t("mp.add")} variant="yellow" onPress={() => onEdit(null)} />
     </Screen>
   );
 }
@@ -123,7 +103,7 @@ function Edit({ ctl, place, fixed, onCancel, onSave }: { ctl: Ctl; place: Place 
         <AddressSearch style={{ marginTop: 6 }} near={ctl.here?.fix} onFound={(lat, lng, a) => setPick({ lat, lng, address: a?.title ?? "" })} />
         {note && <Text style={{ color: C.red, marginTop: 8 }}>{note}</Text>}
       </Card>
-      <Btn label={t("common.save")} variant="yellow" onPress={submit} />
+      <Btn label={t("common.save")} variant="primary" onPress={submit} />
       <LinkBtn label={t("common.cancel")} onPress={onCancel} />
     </Screen>
   );
@@ -135,6 +115,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
   const [tries, setTries] = useState(0);
   const [confirm, setConfirm] = useState(false);
   const [denied, setDenied] = useState(false);
+  const [tab, setTab] = useState<"rules" | "clean">("rules");
   const fixed = (FIXED as readonly string[]).includes(place.id);
   useEffect(() => {
     let live = true;
@@ -168,8 +149,8 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
     const ban = allRules.length ? nextPlaceBan(allRules, now) : null;
     body = (
       <>
-        {EXTRAS && <AnswerBox tone={ans.tone === "ok" && info.check.unclear ? "warn" : ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />}
-        <Card>
+        {EXTRAS && tab === "rules" && <AnswerBox tone={ans.tone === "ok" && info.check.unclear ? "warn" : ans.tone} label={ans.label} big={ans.big} sub={ans.sub} />}
+        {tab === "rules" && <Card>
           <Text style={T.h3}>{t("mp.rulesHere")}</Text>
           <Row first>
             <Text style={[T.small, { flex: 1 }]}>{t("mp.fee")}</Text>
@@ -185,8 +166,8 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
           )}
           {own.length > 0 && !info.rules.length && ban && <Row><Text style={[T.small, { flex: 1 }]}>{t("mp.nextBan")}</Text><Text style={[T.b, ban.now ? { color: C.red } : null]}>{ban.now ? t("pl.bannedNow", { time: banTimeText(lang, ban.end, now) }) : `${banTimeText(lang, ban.start, now)} (v ${banWeek(ban.start)})`}</Text></Row>}
           <Text style={[T.small, { marginTop: 8 }]}>{t("mp.source")}</Text>
-        </Card>
-        {(() => {
+        </Card>}
+        {tab === "clean" && (() => {
           const next = allRules.length ? nextPlaceBan(allRules, now) : null;
           const times = next && !next.now ? cleaningReminderTimes(next.start, now, place.cleanTimes ? { eveningMin: place.cleanTimes.eveMin, beforeMin: place.cleanTimes.beforeMin, aheadMin: place.cleanTimes.aheadMin } : { eveningMin: ctl.st.notif.cleanEveMin, beforeMin: ctl.st.notif.cleanBeforeMin, aheadMin: ctl.st.notif.cleanAheadMin }) : [];
           const on = !!place.cleanRemind;
@@ -199,7 +180,7 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
               <Text style={T.h3}>{t("pc.title")}</Text>
               {next ? <Text style={T.mut}>{t("pc.next", { when: next.now ? t("pl.bannedNow", { time: banTimeText(lang, next.end, now) }) : banTimeText(lang, next.start, now) })}</Text> : <Text style={T.mut}>{t("pc.none")}</Text>}
               {on && times.length > 0 && <Text style={[T.b, { marginTop: 6 }]}>{t("pc.when", { times: times.map((c) => whenText(lang, t, c.at, now)).join(" · ") })}</Text>}
-              {(next || on) && <Btn label={on ? t("pc.on") : t("pc.off")} variant={on ? "outline" : "yellow"} onPress={toggle} />}
+              {(next || on) && <Btn label={on ? t("pc.on") : t("pc.off")} variant={on ? "outline" : "primary"} onPress={toggle} />}
               {denied && <Text style={[T.small, { color: C.red }]}>{t("pc.denied")}</Text>}
               <Text style={T.small}>{t("pc.where")}</Text>
               {on && <OwnCleanTimes ctl={ctl} place={place} />}
@@ -210,17 +191,23 @@ function Show({ ctl, place, onBack, onEdit, onRemove }: { ctl: Ctl; place: Place
     );
   }
   return (
-    <Screen top={<TopBar title={title} onBack={onBack} />}>
-      {!!place.address && <Text style={[T.mut, { marginBottom: 10 }]}>{place.address}</Text>}
+    <Screen top={<TopBar title={<View><Text style={{ fontSize: 20, fontWeight: "900", color: C.navy }}>{title}</Text>{!!place.address && <Text style={T.mut}>{place.address}</Text>}</View>} onBack={onBack} />}>
+      <View style={{ flexDirection: "row", borderBottomWidth: 1, borderBottomColor: C.border, marginBottom: 12 }}>
+        {(["rules", "clean"] as const).map((k) => (
+          <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} style={{ flex: 1, alignItems: "center", paddingVertical: 10, borderBottomWidth: 3, borderBottomColor: tab === k ? C.blue : "transparent" }}>
+            <Text style={{ fontWeight: "800", fontSize: 16, color: tab === k ? C.blue : C.mut }}>{t(k === "rules" ? "mp.tabRules" : "mp.tabClean")}</Text>
+          </Pressable>
+        ))}
+      </View>
       {body}
-      <OwnTimes ctl={ctl} place={place} />
-      <Btn label={t("mp.openMap")} variant="primary" onPress={() => { ctl.showTab("home"); ctl.setManualPlace(place.lat, place.lng); }} />
-      <Btn label={t("mp.edit")} variant="outline" onPress={onEdit} />
-      {confirm ? (
+      {tab === "clean" && <OwnTimes ctl={ctl} place={place} />}
+      {tab === "rules" && <Btn label={t("mp.openMap")} variant="primary" onPress={() => { ctl.showTab("home"); ctl.setManualPlace(place.lat, place.lng); }} />}
+      {tab === "rules" && <Btn label={t("mp.edit")} variant="outline" onPress={onEdit} />}
+      {tab === "rules" && (confirm ? (
         <Card><Text style={T.body}>{t("mp.removeAsk", { name: title })}</Text><Btn label={t("mp.remove")} variant="danger" onPress={onRemove} /><LinkBtn label={t("common.cancel")} onPress={() => setConfirm(false)} /></Card>
       ) : (
         <LinkBtn label={t("mp.remove")} color={C.red} onPress={() => setConfirm(true)} />
-      )}
+      ))}
       
     </Screen>
   );
@@ -340,7 +327,7 @@ function OwnTimes({ ctl, place }: { ctl: Ctl; place: Place }) {
             </>
           )}
           {err && <Text style={{ color: C.red, marginTop: 8 }}>{err}</Text>}
-          <Btn label={step === last ? t("common.save") : t("mp.ownNext")} variant="yellow" onPress={next} />
+          <Btn label={step === last ? t("common.save") : t("mp.ownNext")} variant="primary" onPress={next} />
           <LinkBtn label={step === 1 ? t("common.cancel") : t("mp.ownBack")} color={C.mut} onPress={() => (step === 1 ? reset() : setStep(step - 1))} />
         </View>
       ) : (

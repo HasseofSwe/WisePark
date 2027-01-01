@@ -5,7 +5,7 @@ import { C, Icon, type IconName, type Tab, themed } from "./kit";
 
 export type TabGroup = "map" | "parking" | "sign" | "places" | "profile";
 const TABS: { id: TabGroup; icon: IconName; label: Key; tab: Tab }[] = [
-  { id: "map", icon: "map", label: "tabs.parking", tab: "home" },
+  { id: "map", icon: "car", label: "tabs.parking", tab: "home" },
   { id: "sign", icon: "camera", label: "tabs.sign", tab: "sign" },
   { id: "places", icon: "pin", label: "tabs.places", tab: "places" },
   { id: "profile", icon: "user", label: "tabs.profile", tab: "account" },
