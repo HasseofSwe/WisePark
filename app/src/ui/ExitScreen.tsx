@@ -86,11 +86,13 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
         <Map points={[{ lat: e.lat, lng: e.lng, kind: "car" as const }]} center={{ lat: e.lat, lng: e.lng }} height={parked ? 200 : 260} />
         {parked && a && (
           <View style={{ position: "absolute", left: 10, top: 10, gap: 8 }}>
-            <Pressable onPress={() => setRulesOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: rulesOpen }} accessibilityLabel={t("rl.show")} hitSlop={4} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: rulesOpen ? C.blue : C.card, alignItems: "center", justifyContent: "center", elevation: 4 }}>
+            <Pressable onPress={() => setRulesOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: rulesOpen }} accessibilityLabel={t("rl.show")} hitSlop={4} style={{ minHeight: 48, borderRadius: 24, paddingLeft: 11, paddingRight: 16, backgroundColor: rulesOpen ? C.blue : C.card, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, alignSelf: "flex-start", elevation: 4 }}>
               <Icon name="info" color={rulesOpen ? "#fff" : C.blue} size={26} />
+              <Text style={{ fontWeight: "800", color: rulesOpen ? "#fff" : C.navy }}>{t("rl.short")}</Text>
             </Pressable>
-            <Pressable onPress={() => setVerdictOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: verdictOpen }} accessibilityLabel={t("rl.may2")} hitSlop={4} style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: verdictOpen ? C.blue : C.card, alignItems: "center", justifyContent: "center", elevation: 4 }}>
+            <Pressable onPress={() => setVerdictOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: verdictOpen }} accessibilityLabel={t("rl.may2")} hitSlop={4} style={{ minHeight: 48, borderRadius: 24, paddingLeft: 11, paddingRight: 16, backgroundColor: verdictOpen ? C.blue : C.card, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, alignSelf: "flex-start", elevation: 4 }}>
               <Icon name="check" color={verdictOpen ? "#fff" : C.blue} size={26} />
+              <Text style={{ fontWeight: "800", color: verdictOpen ? "#fff" : C.navy }}>{t("rl.may2")}</Text>
             </Pressable>
           </View>
         )}
