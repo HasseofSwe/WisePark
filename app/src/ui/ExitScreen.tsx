@@ -17,6 +17,7 @@ import { AnswerBox, Btn, C, Card, Icon, LinkBtn, Screen, T, TopBar } from "./kit
 import { Map } from "./Map";
 import { OperatorPicker } from "./PayApp";
 
+const clk = (ms: number) => { const x = Math.max(0, Math.floor(ms / 1000)); const p = (n: number) => String(n).padStart(2, "0"); return `${p(Math.floor(x / 3600))}:${p(Math.floor((x % 3600) / 60))}:${p(x % 60)}`; };
 export function ExitScreen({ ctl }: { ctl: Ctl }) {
   const { t, lang } = useT();
   const a = ctl.st.active;
@@ -25,6 +26,10 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
   const [changing, setChanging] = useState(false);
   const [copied, setCopied] = useState(false);
   const [pressed, setPressed] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [verdictOpen, setVerdictOpen] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   const [check, setCheck] = useState<CheckResult | null>(null);
   /** The street-side question: undefined = not asked yet, 0/1 = chosen side, "unknown" = strictest answer kept. */
   const [side, setSide] = useState<0 | 1 | "unknown" | undefined>(undefined);
@@ -78,7 +83,19 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
   return (
     <Screen top={<TopBar title={t("tabs.parking")} />}>
       <View>
-        <Map points={[{ lat: e.lat, lng: e.lng, kind: "car" as const }]} center={{ lat: e.lat, lng: e.lng }} height={260} />
+        <Map points={[{ lat: e.lat, lng: e.lng, kind: "car" as const }]} center={{ lat: e.lat, lng: e.lng }} height={parked ? 200 : 260} />
+        {parked && a && (
+          <View style={{ position: "absolute", left: 10, top: 10, gap: 8 }}>
+            <Pressable onPress={() => setRulesOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: rulesOpen }} accessibilityLabel={t("rl.show")} hitSlop={4} style={{ minHeight: 48, borderRadius: 24, paddingLeft: 11, paddingRight: 16, backgroundColor: rulesOpen ? C.blue : C.card, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, alignSelf: "flex-start", elevation: 4 }}>
+              <Icon name="info" color={rulesOpen ? "#fff" : C.blue} size={26} />
+              <Text style={{ fontWeight: "800", color: rulesOpen ? "#fff" : C.navy }}>{t("rl.short")}</Text>
+            </Pressable>
+            <Pressable onPress={() => setVerdictOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: verdictOpen }} accessibilityLabel={t("rl.may2")} hitSlop={4} style={{ minHeight: 48, borderRadius: 24, paddingLeft: 11, paddingRight: 16, backgroundColor: verdictOpen ? C.blue : C.card, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, alignSelf: "flex-start", elevation: 4 }}>
+              <Icon name="check" color={verdictOpen ? "#fff" : C.blue} size={26} />
+              <Text style={{ fontWeight: "800", color: verdictOpen ? "#fff" : C.navy }}>{t("rl.may2")}</Text>
+            </Pressable>
+          </View>
+        )}
         {parked && (
           <View style={{ position: "absolute", right: 10, top: 10 }}>
             <Pressable onPress={() => openDirections(e.lat, e.lng)} accessibilityRole="button" accessibilityLabel={t("active.findCar")} style={{ minHeight: 48, paddingHorizontal: 16, borderRadius: 24, backgroundColor: C.card, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, elevation: 4 }}>
@@ -98,52 +115,27 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
           <>
             {a && (
               <>
-                {a.ruleWarn === "none" && !a.deadlineAt
-                  ? <AnswerBox tone="info" label={t("none.label")} big={t("none.big")} sub={t("rl.warnNone")} style={{ marginBottom: 8 }} />
-                  : <AnswerBox tone="ok" label={t("rl.may")} big={a.deadlineAt ? whenText(lang, t, a.deadlineAt) : t("ans.noLimit")} sub={a.deadlineReason ? reasonText(lang, a.deadlineReason) : undefined} style={{ marginBottom: 8 }} />}
-                {!!a.ruleLines?.length && (
+                <View style={{ alignItems: "center", marginVertical: 10 }}>
+                  <Text style={[T.mut, { fontWeight: "800", letterSpacing: 1 }]}>{t("park.since")}</Text>
+                  <Text accessibilityRole="timer" style={{ fontSize: 32, fontWeight: "900", color: C.navy, fontVariant: ["tabular-nums"], letterSpacing: -1, marginTop: 2 }}>{clk(now - a.startedAt)}</Text>
+                  <Text style={T.mut}>{t("park.startedAt", { time: hm(a.startedAt) })}</Text>
+                </View>
+                {verdictOpen && (
+                  !a.deadlineAt
+                    ? <AnswerBox tone="info" label={t("rl.may2")} big={a.ruleWarn === "none" ? t("none.big") : t("rl.noTime")} sub={a.ruleWarn === "none" ? t("rl.warnNone") : t("rl.mayBeWrong")} style={{ marginBottom: 8 }} />
+                    : <AnswerBox tone="ok" label={t("rl.may")} big={whenText(lang, t, a.deadlineAt)} sub={a.deadlineReason ? reasonText(lang, a.deadlineReason) : t("rl.mayBeWrong")} style={{ marginBottom: 8 }} />
+                )}
+                {rulesOpen && (
                   <>
                     <Text style={T.h3}>{t("rl.title")}</Text>
-                    {a.ruleLines.map((x) => <Text key={x} style={[T.body, { marginTop: 4 }]}>• {x}</Text>)}
-                  </>
-                )}
-                {a.ruleWarn !== "none" && (
-                  <>
-                    <Text style={[T.h3, { marginTop: 12 }]}>{t("rl.warnTitle")}</Text>
-                    <View style={{ padding: 10, borderRadius: 12, backgroundColor: C.yellowSoft, marginTop: 6 }}>
-                      <Text style={T.b}>{t("rl.warnCity")}</Text>
+                    {a.deadlineAt && <Text style={[T.body, { marginTop: 4, fontWeight: "800" }]}>{t("mp2.moveBy", { time: whenText(lang, t, a.deadlineAt) })}</Text>}
+                    {a.ruleLines?.length ? a.ruleLines.map((x) => <Text key={x} style={[T.body, { marginTop: 4 }]}>• {x}</Text>) : !a.deadlineAt && <Text style={[T.body, { marginTop: 4 }]}>{t("rl.warnNone")}</Text>}
+                    <View style={{ padding: 10, borderRadius: 12, backgroundColor: C.yellowSoft, marginTop: 10, marginBottom: 6 }}>
+                      <Text style={T.b}>{t("rl.mayBeWrong")}</Text>
                     </View>
                   </>
                 )}
-                <Btn label={t("home.camera")} variant="outline" onPress={() => ctl.showTab("sign")} />
               </>
-            )}
-            {ctl.st.sideAsk && (
-              <Card style={{ backgroundColor: C.selected, marginBottom: 8 }}>
-                <Text style={T.h3}>{t("side.title")}</Text>
-                <Text style={[T.mut, { marginTop: 2 }]}>{t("side.why")}</Text>
-                {ctl.st.sideAsk.sides.map((sd, i) => {
-                  const what = sd.rules.length ? ruleText(lang, sd.rules[0]) : sd.rate;
-                  const q = ctl.st.sideAsk!;
-                  return <Btn key={i} label={t("side.with", { what })} variant="outline" disabled={sideBusy} onPress={async () => { setSideBusy(true); try { const c2 = await checkLocation(q.lat, q.lng, q.accuracy, i as 0 | 1); ctl.warnIfBanned(c2); } catch { /* keep the first answer */ } finally { setSideBusy(false); ctl.update({ sideAsk: null }); } }} />;
-                })}
-                <LinkBtn label={t("side.unknown")} onPress={() => { ctl.update({ sideAsk: null }); ctl.toast(t("side.strictWarn")); }} />
-              </Card>
-            )}
-            {repeatN > 0 && (
-              <Card style={{ backgroundColor: C.selected, marginBottom: 8 }}>
-                <Text style={T.h3}>{t("repeat.title", { n: repeatN })}</Text>
-                <Text style={T.mut}>{t("repeat.body", { street: e.street || t("exit.here") })}</Text>
-                <Btn label={t("repeat.save")} variant="yellow" onPress={() => { ctl.update({ places: [...ctl.st.places, { id: newId(), name: e.street || t("exit.here"), lat: e.lat, lng: e.lng, address: e.street, auto: false }] }); ctl.toast(t("repeat.saved")); }} />
-                <LinkBtn label={t("repeat.later")} onPress={() => ctl.update({ repeatDismissed: [...(ctl.st.repeatDismissed ?? []), { lat: e.lat, lng: e.lng }] })} />
-              </Card>
-            )}
-            {a && pskiva && (
-              <Card style={{ backgroundColor: C.selected, marginBottom: 8 }}>
-                <Text style={T.h3}>{t("pskiva.title")}</Text>
-                <Text style={T.b}>{t("pskiva.arrived", { time: hm(a.startedAt), max: pskiva.max })}</Text>
-                {pskiva.remindAt && <Text style={T.mut}>{t("pskiva.remind", { time: hm(pskiva.remindAt) })}</Text>}
-              </Card>
             )}
             {op ? <Btn label={t("btn.end")} sub={t("btn.openAppSub")} variant="danger" onPress={endParking} /> : <><Text style={T.b}>{t("exit.pickApp")}</Text><OperatorPicker ctl={ctl} onPick={() => setChanging(false)} /></>}
             <Btn label={t("btn.endHere")} variant="outline" onPress={() => ctl.stop()} />
