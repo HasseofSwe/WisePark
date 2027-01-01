@@ -168,6 +168,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
   const mainBtn = choosing
     ? <Btn label={t("home.choosePlace")} variant="yellow" onPress={() => setUnconfirmed(false)} />
     : <Btn label={t("home.startParking")} sub={operatorOf(ctl.st) ? t("btn.openAppSub") : undefined} variant="yellow" onPress={() => (recentExit(ctl.st) && !ctl.manualPlace ? ctl.showTab("active") : ctl.startNow())} />;
+  const alreadyBtn = <Btn label={t("btn.already")} sub={t("btn.alreadySub")} variant="outline" onPress={() => ctl.startNow(true)} />;
   const myCar = currentCar(ctl.st);
   const asked = !!(myCar?.vehicle || ctl.st.vehicleDefault?.vehicle);
   // Quick switch: tap the car line to drive another saved car; one car (or none) opens Konto.
@@ -337,7 +338,7 @@ export function Home({ ctl }: { ctl: Ctl }) {
                   </Pressable>
                 )}
                 {chosenLine}
-                {mainBtn}
+                {mainBtn}{!choosing && alreadyBtn}
               </>
         ) : picking ? (
           <>
@@ -401,14 +402,14 @@ export function Home({ ctl }: { ctl: Ctl }) {
             {problem
               ? <>
                   {chosenLine}
-                  {mainBtn}
+                  {mainBtn}{!choosing && alreadyBtn}
                 </>
               : chk && !a
               ? <>
                   <Btn label={t("home.camera")} variant="yellow" onPress={() => ctl.showTab("sign")} />
                   <LinkBtn label={t("home.iParked")} onPress={ctl.iParked} />
                 </>
-              : <>{chosenLine}{mainBtn}</>}
+              : <>{chosenLine}{mainBtn}{!choosing && alreadyBtn}</>}
             {ctl.manualPlace && <LinkBtn label={t("home.useGps")} onPress={() => ctl.locateHere(true)} />}
           </>
         )}

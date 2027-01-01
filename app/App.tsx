@@ -422,19 +422,19 @@ export default function App() {
     notifyNow(tt("warn.title"), tt("warn.body", { reason: a.blockers.map((b) => reasonText(lang0 as Lang, b)).join(". "), street: check.streetName ?? "" })).catch(() => {});
   }, []);
   /** The parking app opens at once; nothing below waits for GPS, rules or the network, and any failure is silent. */
-  const startNow = useCallback(async () => {
+  const startNow = useCallback(async (noOpen?: boolean) => {
     const st0 = latest.current.st;
     const tt = latest.current.t;
     const op = operatorOf(st0);
     const addr = hereRef.current?.check.streetName ?? recentExit(st0)?.street ?? "";
-    if (addr) { Clipboard.setStringAsync(addr).catch(() => {}); setError(null); setMessage(tt("exit.toastCopied")); }
-    if (!op) {
+    if (addr && !noOpen) { Clipboard.setStringAsync(addr).catch(() => {}); setError(null); setMessage(tt("exit.toastCopied")); }
+    if (!op && !noOpen) {
       // First time: no parking app chosen yet. Send the user to pick one (once) instead of doing nothing.
       setError(null); setMessage(tt("start.pickFirst"));
       setTab("account");
       return;
     }
-    if (op) {
+    if (op && !noOpen) {
       openOperatorApp(op, null).catch(() => {});
       if (op.id === "other") { setError(null); setMessage(tt("other.manual", { app: op.name })); }
     }

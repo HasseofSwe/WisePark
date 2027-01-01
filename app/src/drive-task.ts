@@ -40,16 +40,16 @@ async function goodFix(maxMs = 25_000): Promise<Fix | null> {
 }
 
 /**
- * You drove off: the native side has sent the one "Har du stängt av parkeringen?" notice. WisePark's own parking
- * ends here, so no more time reminders come and nothing has to be confirmed. The parking app itself is the user's.
+ * You drove off: the native side has sent the one "Har du stängt av parkeringen?" notice. The parking stays (clock
+ * running) but is marked departed and its reminders stop; the user ends it with one of two buttons on the parking screen
+ * ("Avsluta i parkeringsappen" or "Jag har redan avslutat"). The parking app itself is the user's.
  */
 export async function endParkingAfterDrive(): Promise<void> {
   const st = await loadState();
   const a = st.active;
-  if (!a) return;
-  await stopParking(a.sessionId, a.partnerSessionId).catch(() => {});
+  if (!a || a.departed) return;
   await cancelReminders(a.departureNoticeId ? [...a.reminderIds, a.departureNoticeId] : a.reminderIds, a.sessionId).catch(() => {});
-  await saveState({ ...(await loadState()), active: null, lastExit: null, endedNotice: { street: a.street, at: Date.now() } });
+  await saveState({ ...(await loadState()), active: { ...a, departed: true, reminderIds: [], reminders: [], departureNoticeId: undefined } });
 }
 
 export async function runDriveExit(mode: string = "exit"): Promise<void> {
