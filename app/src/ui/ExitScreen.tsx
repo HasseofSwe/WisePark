@@ -1,5 +1,4 @@
 /** Notis -> EN skärm: "Har du parkerat?" med bilens plats och en kort varning, sedan "Parkera" som byter knapparna på samma skärm mot "Öppna parkeringsapp" och "Kopiera adress". Blockerar aldrig. */
-import { CrossingCheck } from "./CrossingCheck";
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
@@ -14,7 +13,7 @@ import { newId, recentExit } from "../store";
 import { EXTRAS } from "../extras";
 import { openDirections } from "../about";
 import { openOperatorApp, operatorOf } from "../operator-link";
-import { AnswerBox, Btn, C, Card, Icon, LinkBtn, Screen, T, type IconName } from "./kit";
+import { AnswerBox, Btn, C, Card, Chip, Icon, LinkBtn, Screen, T, type IconName } from "./kit";
 import { AppHeader } from "./AppHeader";
 import { Map } from "./Map";
 import { OperatorPicker } from "./PayApp";
@@ -102,6 +101,12 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 16, fontWeight: "800", color: C.navy }}>{a?.deadlineAt ? t("rl.may") : t("rl.noTime")}</Text>
         <Text style={T.mut}>{a?.deadlineAt ? t("mp2.moveBy", { time: whenText(lang, t, a.deadlineAt) }) : t("rl.noTimeSub")}</Text>
+        {(globalThis as any).__V === "C" && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.border }}>
+            <Icon name="warning" color={C.warnBar} size={16} />
+            <Text style={{ flex: 1, fontSize: 13, fontWeight: "700", color: C.warnText }}>Nära en korsning: stå minst 10 m bort</Text>
+          </View>
+        )}
       </View>
       <Icon name="chevronRight" color={C.navy} size={20} />
     </Pressable>
@@ -165,6 +170,7 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
         <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 18, fontWeight: "900", color: C.navy }}>{parked ? t("exit.stands") : t("exit.areYouParked")}</Text>
           <Text style={T.mut} numberOfLines={2}>{e.street || t("exit.here")}</Text>
+          {(globalThis as any).__V === "B" && parked && <View style={{ flexDirection: "row", marginTop: 6 }}><Chip label="⚠ Nära korsning · minst 10 m" tone="yellow" /></View>}
         </View>
       </Card>
       {!parked && ans && <AnswerBox tone={ans.tone} label={ans.label} big={ans.big} sub={ans.sub} style={{ marginBottom: 10 }} />}
@@ -185,7 +191,12 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
             </View>
           )}
           {a && verdictRow(() => setRulesOpen(true))}
-          {process.env.EXPO_PUBLIC_DEMO_CROSSING === "1" && <CrossingCheck />}
+          {(globalThis as any).__V === "A" && (
+            <View accessibilityRole="alert" style={{ flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: C.yellowSoft, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 12, marginBottom: 10 }}>
+              <Icon name="warning" color={C.warnBar} size={18} />
+              <Text style={{ flex: 1, fontSize: 14, fontWeight: "700", color: C.navy }}>Du är parkerad nära en korsning. Stå minst 10 m bort.</Text>
+            </View>
+          )}
           <Btn label={t("active.findCar")} icon="pin" variant="outline" onPress={() => openDirections(e.lat, e.lng)} />
           {op ? <Btn label={t("btn.end")} iconRight="ext" variant="primary" onPress={endParking} /> : <><Text style={[T.b, { marginTop: 8 }]}>{t("exit.pickApp")}</Text><OperatorPicker ctl={ctl} onPick={() => setChanging(false)} /></>}
           <LinkBtn label={t("btn.endHere")} onPress={() => ctl.stop()} />
