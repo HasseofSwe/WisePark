@@ -80,6 +80,8 @@ export interface NotifSettings {
   cleanEveMin?: number | null;
   cleanBeforeMin?: number | null;
   cleanAheadMin?: number | null;
+  /** Android: keep the quiet "Parkerad på …" row in the notification bar while parking is active (default on). */
+  ongoingShow?: boolean;
   /** Mina platser: remind 24 / 12 / 2 hours before the ban where the car stands. */
   place24: boolean;
   place12: boolean;
@@ -89,7 +91,7 @@ export interface NotifSettings {
   boende1: boolean;
   boende0: boolean;
 }
-export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15, exitDelaySec: 60, exitGapMin: 5, reminderMin: 15, cleanEveMin: 1200, cleanBeforeMin: 60, place24: true, place12: true, place2: false, boende3: true, boende1: true, boende0: true };
+export const defaultNotif: NotifSettings = { parked: true, soon: true, move: true, departure: true, pdisc: true, seasonal: true, soonMinutes: 15, exitDelaySec: 60, exitGapMin: 5, reminderMin: 15, cleanEveMin: 1200, cleanBeforeMin: 60, place24: true, place12: true, place2: false, boende3: true, boende1: true, boende0: true, ongoingShow: true };
 /** A sign photo kept with a parking (proof). Stays on the phone. */
 export interface HistoryPhoto { id: string; uri: string; at: number; lat?: number; lng?: number }
 export interface HistoryItem {

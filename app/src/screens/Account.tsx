@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { EXTRAS } from "../extras";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, Text, TextInput, View } from "react-native";
 import { BACKEND, TEST_TOOLS } from "../api";
 import { appVersion } from "../about";
 import { ensureUser, pushAccount, sendEmailCode, signOut, verifyEmailCode, type EmailMode } from "../account";
@@ -230,6 +230,20 @@ export function Account({ ctl }: { ctl: Ctl }) {
       {EXTRAS && <LastNotifCard />}
       <Text style={[T.mut, { marginHorizontal: 4 }]}>{t("notif.intro")}</Text>
       <DriveCard ctl={ctl} dev={devMode} />
+      {Platform.OS !== "ios" && (
+        <>
+          <SectionLabel>{t("notif.grpBar")}</SectionLabel>
+          <Card>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={T.b}>{t("notif.ongoing")}</Text>
+                <Text style={T.mut}>{t("notif.ongoingSub")}</Text>
+              </View>
+              <Toggle value={st.notif.ongoingShow !== false} onChange={(v) => ctl.update({ notif: { ...st.notif, ongoingShow: v } })} label={t("notif.ongoing")} />
+            </View>
+          </Card>
+        </>
+      )}
       <SectionLabel>{t("notif.grpExit")}</SectionLabel>
       <Card>
         <ValueRow first title={t("notif.secDelay")} sub={t("notif.delaySub")} valueLabel={delaySec === 0 ? t("notif.delayNow") : fmtSec(delaySec)}>
