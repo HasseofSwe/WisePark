@@ -12,7 +12,9 @@ Varje post får en uttrycklig tolkning eller blir **okänd**. Okänd skapar aldr
 |---|---|---|---|---|
 | service | 9 885 | START_WEEKDAY + tider, slut < start | Tillåtet från start till slut en vecka senare, alltså **förbjudet slut..start den veckodagen** (Servicetid) | Stadens egen text i OTHER_INFO ("Servicetid onsdag 08:00–16:00") stämmer exakt med detta i 9 885 av 9 887 poster (99,98 %). Testet kontrollerar det för alla. De 2 som inte stämmer är okända. |
 | ban | 13 | Tidsreglerat parkerings-/stoppförbud, veckodag + start..slut (slut > start) | Förbjudet start..slut den dagen | Typens namn. 2 av 2 med servicetext stämmer. Få poster, hålls separat. |
-| window | 3 556 | Dagtyp + tid, eller typ 7 med veckodag + tid, utan servicetext | Tiden då bestämmelsen (avgift, tidsgräns, reserverad plats) gäller. **Förbjuder aldrig.** | Se "Dagtyp + tid" nedan. |
+| purpose | @P | Platstyp 7, 17, 18, 20, 22, eller ett beslut som säger ändamålsplats | Lastplats, på-/avstigning, taxi eller skolelever: **vanliga bilar får INTE stå där under tiderna.** Exakta tider ur beslutet. | Se "Rättelsen 2027-01-02". |
+| decision | @D | Vanlig parkering där datan utelämnar något ur beslutet | Reglerna (tidsgräns, städtid, tillåtna tider) kommer från beslutet i stället för från datan. | Se "Rättelsen 2027-01-02". |
+| window | @W | Dagtyp + tid utan servicetext, på vanliga och reserverade platser | Tiden då bestämmelsen (avgift, tidsgräns, reserverad plats) gäller. **Förbjuder aldrig.** | Se "Dagtyp + tid" nedan. |
 | plain | 6 547 | Inga tider | Gäller hela tiden. Priset kommer från PARKING_RATE. | – |
 | unknown | 194 (0,96 %) | Se nästa tabell | Ingen regel, gatan blir gul | – |
 
@@ -22,7 +24,7 @@ Dagtyp utan tid (105), okänd platstyp 17, 18, 20, 22 (54), veckodag + tid med s
 ## Fälten
 | Fält | Finns i | Betydelse och användning |
 |---|---|---|
-| VF_PLATS_TYP | 20 002 | Platstyp. 15 kända texter, plus koderna 7 (P-avgift, 1 495 poster), 17, 18, 20, 22 (okända, 54 poster). Saknas i 193. |
+| VF_PLATS_TYP | 20 002 | Platstyp. 15 kända texter, plus koderna 7 (1 495 poster), 17, 18, 20, 22 (54 poster) som är **ändamålsplatser** (rättat 2027-01-02, tidigare läst som P-avgift). Saknas i 193. |
 | VEHICLE | 20 195 | fordon (16 804), rörelsehindrade, motorcykel, cykel, beskickningsfordon, buss, personbil, utryckningsfordon, moped, lastbil. Styr vilka platser en användare får använda (`vehicle.ts`). |
 | PARKING_RATE | 20 195 | Fri text, **bara 11 olika** (före "Boende:"-svansen). Alla läggs in som tabell. Se nedan. |
 | START_WEEKDAY, START_TIME, END_TIME | 10 115 / 13 533 | Se tabellen ovan. Tid som heltal hhmm (600 = 06:00, 2400 = 24:00). |
@@ -54,10 +56,30 @@ taxa 1 (55 kr/tim dygnet runt), 2 (31 kr/tim vardagar 7–21, dag före helgdag 
 ## Vad datan inte innehåller (och hur svaret visar det)
 - **Förbudsskyltar.** ptillaten visar var och när man får stå. Stoppförbud/parkeringsförbud finns bara som 13 + enstaka "tidsreglerat"-poster. Förbud finns i Transportstyrelsens RDT (vi väntar på tillgång). Svaret säger därför på varje skärm: "Stadens data visar var och när man får stå, men inte förbudsskyltar. Kontrollera alltid skyltarna på plats." Skyltfotot (AI + regelmotor) är kontrollen.
 - **Adress per post** (alltid "saknas"), **sida av gatan** (bara linjegeometri), **tillfälliga skyltar** (byggarbeten, evenemang), **privata ytor**, **andra kommuner**, **boendeparkeringens områdesgränser** och vem som har tillstånd.
-- **Betydelsen av några koder** (typ 17, 18, 20, 22; ODD_EVEN:s exakta definition). Flaggas gult respektive antas och dokumenteras ovan.
+- **ODD_EVEN:s exakta definition** (antas vara ISO-vecka).
+- **Delar av besluten** (tidsgränser, städtid, tillåtna tider): se "Rättelsen 2027-01-02".
 - **Gatumatchning**: appen slår ihop poster inom 3 m från närmaste punkt, vilket kan blanda sidor/sträckor. **Inte mätt än**, nästa steg i granskningen.
 
+## Rättelsen 2027-01-02: jämförelse mot stadens egna beslut
+Hassan stod på Repslagargatan där skylten förbjuder parkering 7–19 (11–17), men appen sa ja. Platsen är en lastplats (beslut 0180 2026:03387). Därför har alla @B beslut bakom de vanliga platserna i datan hämtats från Svensk trafikföreskriftssamling och jämförts med appens svar, dag för dag under ett år.
+
+@T
+
+Tabellen `packages/core/src/ltf-decisions.ts` innehåller alla ändamålsplatser och alla beslut där datan inte räcker. Övriga beslut stämmer med datan. Beslut som inte går att läsa maskinellt ger gult. Ett beslut som är nyare än tabellen ger gult när platstypen ofta saknar tidsgräns i datan, och en ny ändamålsplats är röd under sin tid och gul annars.
+
+**GPS nära en lastplats:** när telefonens felmarginal inte kan skilja lastplatsen från platsen bredvid blir svaret gult.
+
+**Skärmen:** vyn för pågående parkering visade grönt "Du får stå här" så fort det fanns en tid att flytta bilen, även under ett förbud. Nu följer färgen samma svar som reglerna (`parkVerdict`).
+
+**Kvar: förbuden.** Rena parkerings- och stoppförbud finns inte i ptillaten. Ett stickprov på 269 av stadens cirka 37 400 gällande beslut gav ungefär 27 %, alltså i storleksordningen 10 000 förbud. De går att hämta från RDT:s SOAP-tjänst (`rdtws/ExternalWebservice.asmx`, 7 484 delresultat för kommunkod 0180), och varje besluts sida hos Transportstyrelsen innehåller sträckan med koordinater (SWEREF 99 TM).
+
 ## Så uppdaterar man
+**Besluten (när staden har nya):**
+1. `python3 scripts/rdt/hamta_beslut.py ptillaten-all.json beslut/` (hämtar bara det som saknas)
+2. `python3 scripts/rdt/tolka_beslut.py beslut/ beslut.json` (skriver ut det som inte gick att läsa)
+3. `npx tsx scripts/rdt/jamfor-beslut.ts ptillaten-all.json beslut.json --skriv`
+
+**Stadens data:**
 1. Hämta ny fil: `Invoke-WebRequest "https://openparking.stockholm.se/LTF-Tolken/v1/ptillaten/all?outputFormat=json" -OutFile ptillaten-all.json`
 2. `npx tsx scripts/audit-ltf.ts ptillaten-all.json`
 3. Nya taxatexter/kombinationer: undersök, lägg till i `ltf-interpret.ts`, uppdatera fixturen och siffrorna här.

@@ -54,7 +54,12 @@ describe("pickLtfSegment + rules on a real Södermalm sample", () => {
 });
 
 describe("Krukmakargatan: dagtyp + tid är avgiftstid, inget förbud (rapporterat 2026-12-11)", () => {
-  const pick = () => pickLtfSegment(sample, 59.3174, 18.05645, 8, 30, undefined, { y: 2026, m: 12, d: 11 });
+  const pick = () => pickLtfSegment(sample, 59.317338, 18.05575, 8, 30, undefined, { y: 2026, m: 12, d: 11 });
+  it("vid lastplatsen på samma gata (beslut 0180 2020:06524) ges inget grönt svar", () => {
+    const p = pickLtfSegment(sample, 59.3174, 18.05645, 8, 30, undefined, { y: 2026, m: 12, d: 11 });
+    expect(p.segment).toBeNull();
+    expect(p.match.confidence).toBe("low");
+  });
   it("taxa 3-gatan är tillåten utanför 06-19 och på lördag; bara servicetiden onsdag 00-06 förbjuder", () => {
     const p = pick();
     expect(p.segment?.street).toBe("Krukmakargatan");

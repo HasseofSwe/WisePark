@@ -93,7 +93,7 @@ export function Sign({ ctl }: { ctl: Ctl }) {
     const chk = shot.check;
     const city = answerFor(chk?.assessment ?? null, lang, t, Date.now(), { noPermission: chk?.noPermission, unclear: chk?.unclear, reason: chk && chk.match.confidence !== "high" ? chk.match.reason : undefined, extra: permitNote(chk, userProfile(ctl.st).boende, t) });
     // After a photo the "we need to check the sign" answer (general rules only) is never shown: it would loop.
-    const cityReal = !!chk?.assessment && !(typeof chk.unclear === "object" && chk.unclear.general);
+    const cityReal = !!chk?.assessment && !(typeof chk.unclear === "object" && (chk.unclear.general || chk.unclear.purpose));
     const street = shown.street ?? chk?.streetName ?? t("sign.title");
     const ai = shot.ai;
     const reading: SignReading | null = ai?.ok ? ai.data.reading : null;

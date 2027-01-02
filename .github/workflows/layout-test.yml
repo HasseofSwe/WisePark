@@ -30,6 +30,8 @@ jobs:
         working-directory: app
       - run: node e2e/refresh-physical.js /tmp/webout
         working-directory: app
+      - run: node e2e/lastplats.js /tmp/webout
+        working-directory: app
       - run: node e2e/map-overlap.js /tmp/webout
         working-directory: app
       - run: QUICK=1 node e2e/layout-audit.js /tmp/webout

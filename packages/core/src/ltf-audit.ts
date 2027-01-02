@@ -17,7 +17,7 @@ export interface LtfAudit {
 }
 
 export function auditLtf(fc: LtfCollection): LtfAudit {
-  const kinds: Record<RecordKind, number> = { service: 0, ban: 0, window: 0, plain: 0, unknown: 0 };
+  const kinds: Record<RecordKind, number> = { service: 0, ban: 0, purpose: 0, decision: 0, window: 0, plain: 0, unknown: 0 };
   const unknownReasons: Record<string, number> = {};
   const unknownRateTexts: Record<string, number> = {};
   for (const f of fc.features) {
@@ -32,7 +32,7 @@ export function auditLtf(fc: LtfCollection): LtfAudit {
 
 /** Reasons we have seen and accepted as "ask the user to read the sign" (2026-12-11 dataset). A new reason fails the audit. */
 export const ACCEPTED_UNKNOWN_REASONS = new Set([
-  "dagtyp utan tid", "okänd platstyp", "veckodag + tid med slut >= start", "servicetexten stämmer inte med tiderna",
+  "beslutstexten går inte att läsa maskinellt", "nytt beslut som inte är jämfört än", "ändamålsplats utan läsbar tid", "dagtyp utan tid", "okänd platstyp", "veckodag + tid med slut >= start", "servicetexten stämmer inte med tiderna",
   "tid utan veckodag eller dagtyp", "bara en av start/sluttid", "veckodag utan tid",
 ]);
 

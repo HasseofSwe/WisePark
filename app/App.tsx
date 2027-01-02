@@ -516,6 +516,8 @@ export default function App() {
       // WisePark stays quiet about rules and move-by times (the user follows their parking app); only the notice for own saved places stays.
       let deadlineAt = a && a.minutesUntilDeadline !== null ? now + a.minutesUntilDeadline * 60_000 : null;
       let deadlineReason = a?.deadlineReason ?? null;
+      // Forbidden right now: the car must be moved now, not at the next ban.
+      if (a && !a.allowedNow) { deadlineAt = now; deadlineReason = a.blockers[0] ?? null; }
       // A saved place with own cleaning times: warn right away and use the time as deadline when it comes first.
       const ownPlace = latest.current.st.places
         .filter((p) => p.rules?.length && distanceMeters({ lat: p.lat, lng: p.lng }, pc.fix) <= 50)
@@ -551,7 +553,10 @@ export default function App() {
           deadlineReason, reminderIds,
           reminders,
           street, zoneCode: a?.zoneCode ?? null, parkedAt: { lat: pc.fix.lat, lng: pc.fix.lng }, watchSince: now, departed: false,
-          ruleLines: ruleLines(a, lang), ruleWarn: a ? "city" : "none",
+          ruleLines: ruleLines(a, lang, 3, pc.check.rules), ruleWarn: a ? "city" : "none",
+          verdict: !a ? undefined : !a.allowedNow || ownBan?.now ? "no" : pc.check.unclear ? "check" : "ok",
+          banReason: a && !a.allowedNow ? a.blockers.join(". ") : ownBan?.now ? deadlineReason : null,
+          banUntil: a && !a.allowedNow ? (a.blockedUntil != null ? now + a.blockedUntil * 60_000 : null) : ownBan?.now ? ownBan.end : null,
         },
         parkLog: addParkPoint(latest.current.st.parkLog, { lat: pc.fix.lat, lng: pc.fix.lng, at: now }),
       });

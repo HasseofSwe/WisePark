@@ -13,10 +13,9 @@
 import { assess, type Assessment, type LocalTime, type Rule } from "./rules.ts";
 import type { CalDate } from "./calendar.ts";
 import {
-  buildLtfSegment, distanceToFeatureM, ltfInSeason, ltfRules, ltfServiceRules, usable,
+  buildLtfSegment, distanceToFeatureM, inForce, ltfRules, ltfServiceRules, usable,
   type LtfCollection, type LtfFeature,
 } from "./ltf.ts";
-import { validOn } from "./ltf-interpret.ts";
 import { boendeApplies, signUserFor, withBoende, type VehicleProfile } from "./vehicle.ts";
 import { pickRdtSegment, rdtRulesFor, rdtUnclearText, type RdtSegment } from "./rdt-area.ts";
 
@@ -56,6 +55,8 @@ export interface NearbyItem {
   zoneCode: string | null;
   /** What could not be read, in plain Swedish: shown as "kolla skylten …". */
   unclearWhat?: string;
+  /** Ändamålsplats (e.g. "Lastplats") whose other times are not in the data. */
+  purpose?: string;
   /** Rules differ between road sides / city data is general only. */
   unclear: boolean;
   source: "ltf" | "rdt" | "garage";
@@ -154,7 +155,7 @@ export function searchNearby(inp: NearbyInput): NearbyResult {
   const found: NearbyItem[] = [];
 
   // ---- Stockholm city: "parkering tillåten" regulations ----
-  const usableFeats = (inp.ptillaten.features ?? []).filter((f) => ltfInSeason(f, inp.today) && validOn(f.properties, inp.today) && usable(f, user) && str(f.properties.STREET_NAME));
+  const usableFeats = (inp.ptillaten.features ?? []).filter((f) => inForce(f, inp.today) && usable(f, user) && str(f.properties.STREET_NAME));
   const byStreet = new Map<string, { f: LtfFeature; c: { lat: number; lng: number; d: number } }[]>();
   for (const f of usableFeats) {
     const c = closestOnFeature(inp.lat, inp.lng, f);
@@ -190,7 +191,7 @@ export function searchNearby(inp: NearbyInput): NearbyResult {
       found.push({
         id: `ltf:${street}:${pt.lat.toFixed(5)},${pt.lng.toFixed(5)}`,
         kind: "street", name: street, lat: pt.lat, lng: pt.lng, distanceM: Math.round(seed.c.d),
-        tone, assessment: a, rules, zoneCode: seg.zoneCode, unclear: seg.unclear || noCleaning, unclearWhat: seg.unclearWhat ?? (noCleaning ? CLEANING_MISSING : undefined), source: "ltf", boende,
+        tone, assessment: a, rules, zoneCode: seg.zoneCode, unclear: seg.unclear || noCleaning, unclearWhat: seg.unclearWhat ?? (noCleaning ? CLEANING_MISSING : undefined), source: "ltf", boende, purpose: seg.checkSign ? seg.unclearWhat : undefined,
       });
     }
   }

@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+import { interpret } from "../src/ltf-interpret.ts";
 import { assess, auditLtf, auditProblems, ltfRules, pickLtfSegment, type LtfCollection, type LtfFeature } from "../src/index.ts";
 
 const fc = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/ptillaten-all-2026-12-11.json.gz", import.meta.url))).toString("utf8")) as LtfCollection;
@@ -30,8 +31,8 @@ describe("slumpade gatupunkter över hela staden", () => {
   const sample = Array.from({ length: 400 }, () => feats[Math.floor(rnd() * feats.length)]!);
   const dates = [{ y: 2026, m: 12, d: 11 }, { y: 2026, m: 6, d: 10 }];
 
-  it("inget förbud utan förklaring: förbjuden tid kommer bara från servicetid/tidsreglerat och är aldrig över 30 % av veckan", () => {
-    let matched = 0, worst = 0;
+  it("inget förbud utan förklaring: förbjuden tid är aldrig över 30 % av veckan utom där stadens beslut reserverar platsen (lastplats med mera)", () => {
+    let matched = 0, worst = 0, bays = 0;
     for (const today of dates) for (const f of sample) {
       const { lat, lng } = mid(f);
       const near = { features: feats.filter((x) => Math.abs(mid(x).lat - lat) < 0.0012 && Math.abs(mid(x).lng - lng) < 0.002) };
@@ -42,10 +43,13 @@ describe("slumpade gatupunkter över hela staden", () => {
       expect(rules.every((r) => r.kind === "service_day" || r.kind === "no_parking" || r.kind === "max_duration" || r.kind === "paid")).toBe(true);
       let bad = 0, n = 0;
       for (let wd = 1; wd <= 7; wd++) for (let m = 0; m < 1440; m += 30) { n++; if (!assess(rules, { weekday: wd as 1, minute: m }).allowedNow) bad++; }
-      worst = Math.max(worst, bad / n);
+      const byDecision = rules.some((r) => r.kind === "no_parking");
+      if (byDecision) { bays++; expect(p.segment.features.some((x) => ["purpose", "decision", "ban"].includes(interpret(x.properties).kind))).toBe(true); }
+      else worst = Math.max(worst, bad / n);
     }
     expect(matched).toBeGreaterThan(500);
     expect(worst).toBeLessThan(0.3);
+    expect(bays).toBeGreaterThan(5);
   }, 60_000); // tungt test: gick över 5 s på långsam CI-maskin
 });
 
@@ -57,7 +61,9 @@ describe("servicetid mot stadens egen text", () => {
     for (const f of fc.features) {
       const p = f.properties, t = re.exec(String(p.OTHER_INFO ?? ""));
       if (!t || !p.START_WEEKDAY || typeof p.START_TIME !== "number" || typeof p.END_TIME !== "number" || m(p.END_TIME as number) >= m(p.START_TIME as number)) continue;
-      const rules = ltfRules({ street: "x", zoneCode: null, rateText: "avgiftsfri", features: [f], unclear: false }, { y: 2026, m: 7, d: 1 });
+      // Without the citation: the data's own times, not the decision's.
+      // "… utom under tiden" etc. have their own test (serviceTextBan).
+      const rules = ltfRules({ street: "x", zoneCode: null, rateText: "avgiftsfri", features: [{ ...f, properties: { ...p, CITATION: "" } }], unclear: false }, { y: 2026, m: 7, d: 1 });
       if (!rules.length) continue; // out of season/parity on the checked weeks
       checked++;
       const r = rules.find((x) => x.kind === "service_day");
