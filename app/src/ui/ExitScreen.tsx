@@ -1,4 +1,5 @@
 /** Notis -> EN skärm: "Har du parkerat?" med bilens plats och en kort varning, sedan "Parkera" som byter knapparna på samma skärm mot "Öppna parkeringsapp" och "Kopiera adress". Blockerar aldrig. */
+import { CrossingCheck } from "./CrossingCheck";
 import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
@@ -184,6 +185,7 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
             </View>
           )}
           {a && verdictRow(() => setRulesOpen(true))}
+          {process.env.EXPO_PUBLIC_DEMO_CROSSING === "1" && <CrossingCheck />}
           <Btn label={t("active.findCar")} icon="pin" variant="outline" onPress={() => openDirections(e.lat, e.lng)} />
           {op ? <Btn label={t("btn.end")} iconRight="ext" variant="primary" onPress={endParking} /> : <><Text style={[T.b, { marginTop: 8 }]}>{t("exit.pickApp")}</Text><OperatorPicker ctl={ctl} onPick={() => setChanging(false)} /></>}
           <LinkBtn label={t("btn.endHere")} onPress={() => ctl.stop()} />
