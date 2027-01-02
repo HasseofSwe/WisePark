@@ -631,9 +631,9 @@ export default function App() {
   // The quiet row in the notification bar (Android): where the car is, no rules or times.
   const ongoing = useMemo(() => {
     const a = st.active;
-    if (!a || a.departed) return null;
+    if (!a || a.departed || st.notif.ongoingShow === false) return null;
     return { title: t("ongoing.title", { street: a.street }), body: t("ongoing.body"), find: t("active.findCar") };
-  }, [st.active?.sessionId, st.active?.street, st.active?.departed, t]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [st.active?.sessionId, st.active?.street, st.active?.departed, st.notif.ongoingShow, t]); // eslint-disable-line react-hooks/exhaustive-deps
   const ongoingKey = JSON.stringify(ongoing);
   useEffect(() => {
     if (!loaded || Platform.OS === "web") return;
