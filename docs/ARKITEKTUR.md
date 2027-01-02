@@ -46,13 +46,14 @@ Personlig parkeringsassistent. När appen öppnas ser användaren direkt: var ä
 | App | `app/` | Expo (SDK 58). Tre flikar: Karta, Min parkering, Fota skylt (`src/ui/TabBar.tsx`). Bara parkeringsplats + skyltfoto i v1. |
 | Skärmar | `app/src/screens/` | Home, Zone, Active, Sign, Account, About, Onboarding. (Boende, Historik, Mina platser, AR, bilfoto, P-skiva, säsong, Notiser, Operator är borttagna ur v1, finns kvar i git-historiken före PR #42.) |
 | Regelmotor | `packages/core/src/` | `rules.ts`, `sign-engine.ts` + `sign-catalog.ts`, `ltf.ts`, `calendar.ts`, `reminders.ts`, `spacing.ts`, `ar-measure.ts` (motorn orörd, används inte av appen i v1) |
+| Stadens beslut | `packages/core/src/ltf-decision.ts`, `ltf-decisions.ts`, `scripts/rdt/` | Lastplatser och allt som stadens data utelämnar (tidsgräns, städtid, tillåtna tider), läst ur de officiella besluten. Se `docs/DATAGRANSKNING.md`. |
 | Närmaste parkering | `packages/core/src/nearby.ts`, `app/src/screens/Nearby.tsx`, `app/src/nearby.ts` | Knapp "Hitta närmaste parkering" på kartan: fast radie 500 m (1 km om inget hittas), gator från Stockholms data, Solna (RDT), garage från Stockholm Parkerings öppna API. Visar var bilen får stå, aldrig om platsen är ledig. Pris/taxa/städtid där data finns, annars gult. OSM-ytor ej med (täckning ej mätt). |
 | Betalning | `packages/payment-adapter/` | Bara MockPartner. |
 | Backend | `supabase/` | Postgres + PostGIS, konto, synk, push via pg_cron. Ny databas: `supabase/setup-all.sql`. |
 | Edge Functions | `supabase/functions/` | read-sign, car-check, read-permit, parking, send-reminders |
 | Tester | `npm test`, `app/e2e/clickthrough.js` | Vitest för motorn, Playwright-klicktest |
 
-**Datakällor:** Stockholms stad LTF-Tolken (öppen, läses från telefonen), Transportstyrelsen RDT (gratis, SOAP-tjänst, väntar på fungerande exempel, ärende IN-0335460), OpenStreetMap, Photon.
+**Datakällor:** Stockholms stad LTF-Tolken (öppen, läses från telefonen), Transportstyrelsen RDT (gratis, SOAP-tjänst och beslutssidor med text och koordinater), OpenStreetMap, Photon.
 
 **Hemligheter:** `ANTHROPIC_API_KEY` bara i Supabase secrets. Service_role-nyckeln aldrig i app, repo eller chatt.
 

@@ -115,7 +115,7 @@ export function decisionRules(dec: Decision, today: CalDate): Rule[] {
   for (let i = 0; i < 7; i++) {
     const d = addDays(today, i), days = [weekdayOf(d) as Weekday];
     for (const t of dec.purpose) if (on(t, d)) out.push({ kind: "no_parking", note: dec.name, window: { days, start: t.start, end: t.end } });
-    for (const t of dec.banned) if (on(t, d)) out.push({ kind: "service_day", note: "Servicetid", window: { days, start: t.start, end: t.end } });
+    for (const t of dec.banned) if (on(t, d)) out.push({ ...(t.end - t.start >= 1440 ? { kind: "no_parking" as const, note: KINDS.x } : { kind: "service_day" as const, note: "Servicetid" }), window: { days, start: t.start, end: t.end } });
     if (!dec.maxMinutes) continue;
     const when = dec.maxTimes.length ? dec.maxTimes.filter((t) => on(t, d)) : [{ start: 0, end: 1440 }];
     for (const t of when) out.push({ kind: "max_duration", minutes: dec.maxMinutes, window: { days, start: t.start, end: t.end } });

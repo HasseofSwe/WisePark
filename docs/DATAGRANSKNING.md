@@ -10,16 +10,16 @@ Varje post får en uttrycklig tolkning eller blir **okänd**. Okänd skapar aldr
 ## Tolkningarna (alla poster)
 | Typ | Poster | Villkor | Betydelse | Bevis |
 |---|---|---|---|---|
-| service | 9 885 | START_WEEKDAY + tider, slut < start | Tillåtet från start till slut en vecka senare, alltså **förbjudet slut..start den veckodagen** (Servicetid) | Stadens egen text i OTHER_INFO ("Servicetid onsdag 08:00–16:00") stämmer exakt med detta i 9 885 av 9 887 poster (99,98 %). Testet kontrollerar det för alla. De 2 som inte stämmer är okända. |
-| ban | 13 | Tidsreglerat parkerings-/stoppförbud, veckodag + start..slut (slut > start) | Förbjudet start..slut den dagen | Typens namn. 2 av 2 med servicetext stämmer. Få poster, hålls separat. |
-| purpose | @P | Platstyp 7, 17, 18, 20, 22, eller ett beslut som säger ändamålsplats | Lastplats, på-/avstigning, taxi eller skolelever: **vanliga bilar får INTE stå där under tiderna.** Exakta tider ur beslutet. | Se "Rättelsen 2027-01-02". |
-| decision | @D | Vanlig parkering där datan utelämnar något ur beslutet | Reglerna (tidsgräns, städtid, tillåtna tider) kommer från beslutet i stället för från datan. | Se "Rättelsen 2027-01-02". |
-| window | @W | Dagtyp + tid utan servicetext, på vanliga och reserverade platser | Tiden då bestämmelsen (avgift, tidsgräns, reserverad plats) gäller. **Förbjuder aldrig.** | Se "Dagtyp + tid" nedan. |
-| plain | 6 547 | Inga tider | Gäller hela tiden. Priset kommer från PARKING_RATE. | – |
-| unknown | 194 (0,96 %) | Se nästa tabell | Ingen regel, gatan blir gul | – |
+| service | 9 101 | START_WEEKDAY + tider, slut < start | Tillåtet från start till slut en vecka senare, alltså **förbjudet slut..start den veckodagen** (Servicetid) | Stadens egen text i OTHER_INFO ("Servicetid onsdag 08:00–16:00") stämmer exakt med detta i 9 885 av 9 887 poster (99,98 %). Testet kontrollerar det för alla. De 2 som inte stämmer är okända. |
+| ban | 2 | Tidsreglerat parkerings-/stoppförbud, veckodag + start..slut (slut > start) | Förbjudet start..slut den dagen | Typens namn. 2 av 2 med servicetext stämmer. Få poster, hålls separat. |
+| purpose | 1 558 | Platstyp 7, 17, 18, 20, 22, eller ett beslut som säger ändamålsplats | Lastplats, på-/avstigning, taxi eller skolelever: **vanliga bilar får INTE stå där under tiderna.** Exakta tider ur beslutet. | Se "Rättelsen 2027-01-02". |
+| decision | 1 913 | Vanlig parkering där datan utelämnar något ur beslutet | Reglerna (tidsgräns, städtid, tillåtna tider) kommer från beslutet i stället för från datan. | Se "Rättelsen 2027-01-02". |
+| window | 1 182 | Dagtyp + tid utan servicetext, på vanliga och reserverade platser | Tiden då bestämmelsen (avgift, tidsgräns, reserverad plats) gäller. **Förbjuder aldrig.** | Se "Dagtyp + tid" nedan. |
+| plain | 6 352 | Inga tider | Gäller hela tiden. Priset kommer från PARKING_RATE. | – |
+| unknown | 87 (0,43 %) | Se nästa tabell | Ingen regel, gatan blir gul | – |
 
-### Okända (194 poster, flaggas gula)
-Dagtyp utan tid (105), okänd platstyp 17, 18, 20, 22 (54), veckodag + tid med slut >= start utan förklaring (≈25), servicetext som inte stämmer med tiderna (2), övriga enstaka. En ny orsak får granskningen att falla.
+### Okända (87 poster, flaggas gula; 194 före rättelsen 2027-01-02)
+Före rättelsen: dagtyp utan tid (105), platstyp 17, 18, 20, 22 (54, nu ändamålsplatser), veckodag + tid med slut >= start utan förklaring (≈25), servicetext som inte stämmer med tiderna (2), övriga enstaka. En ny orsak får granskningen att falla.
 
 ## Fälten
 | Fält | Finns i | Betydelse och användning |
@@ -61,9 +61,18 @@ taxa 1 (55 kr/tim dygnet runt), 2 (31 kr/tim vardagar 7–21, dag före helgdag 
 - **Gatumatchning**: appen slår ihop poster inom 3 m från närmaste punkt, vilket kan blanda sidor/sträckor. **Inte mätt än**, nästa steg i granskningen.
 
 ## Rättelsen 2027-01-02: jämförelse mot stadens egna beslut
-Hassan stod på Repslagargatan där skylten förbjuder parkering 7–19 (11–17), men appen sa ja. Platsen är en lastplats (beslut 0180 2026:03387). Därför har alla @B beslut bakom de vanliga platserna i datan hämtats från Svensk trafikföreskriftssamling och jämförts med appens svar, dag för dag under ett år.
+Hassan stod på Repslagargatan där skylten förbjuder parkering 7–19 (11–17), men appen sa ja. Platsen är en lastplats (beslut 0180 2026:03387). Därför har alla 6 758 beslut bakom de vanliga platserna i datan hämtats från Svensk trafikföreskriftssamling och jämförts med appens svar, dag för dag under ett år.
 
-@T
+| Fel i appens svar (före rättelsen) | Beslut |
+|---|---|
+| Lastplatser och andra ändamålsplatser lästa som vanlig parkering (542 gator) | 1 399 |
+| Tidsgräns i beslutet men inte i datan ("högst 2 tim") | 554 |
+| Grönt under en städtid, ett vinterförbud eller en tid då platsen inte är tillåten | cirka 200 |
+| Tidsgränsen gäller andra tider än appen sa | 110 |
+| Rött när beslutet säger ja | 6 |
+| Går inte att läsa maskinellt, visas gult | 12 |
+
+Samma beslut kan ha flera fel: 735 vanliga beslut (452 gator) rättas ur tabellen. 4 562 av 6 758 beslut stämde redan. Bland "P Avgift, boende", den vanligaste typen, stämde 3 670 av 3 722.
 
 Tabellen `packages/core/src/ltf-decisions.ts` innehåller alla ändamålsplatser och alla beslut där datan inte räcker. Övriga beslut stämmer med datan. Beslut som inte går att läsa maskinellt ger gult. Ett beslut som är nyare än tabellen ger gult när platstypen ofta saknar tidsgräns i datan, och en ny ändamålsplats är röd under sin tid och gul annars.
 

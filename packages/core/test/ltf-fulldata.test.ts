@@ -19,7 +19,7 @@ describe("hela datamängden", () => {
     expect(audit.unknownRateTexts).toEqual({});
   });
   it("tolkningen är oförändrad (ögonblicksbild)", () => {
-    expect(audit.kinds).toEqual({ service: 9885, ban: 13, window: 3556, plain: 6547, unknown: 194 });
+    expect(audit.kinds).toEqual({ service: 9101, ban: 2, purpose: 1558, decision: 1913, window: 1182, plain: 6352, unknown: 87 });
     expect(audit.unknownShare).toBeLessThan(0.01);
   });
 });
@@ -31,7 +31,7 @@ describe("slumpade gatupunkter över hela staden", () => {
   const sample = Array.from({ length: 400 }, () => feats[Math.floor(rnd() * feats.length)]!);
   const dates = [{ y: 2026, m: 12, d: 11 }, { y: 2026, m: 6, d: 10 }];
 
-  it("inget förbud utan förklaring: förbjuden tid är aldrig över 30 % av veckan utom där stadens beslut reserverar platsen (lastplats med mera)", () => {
+  it("inget förbud utan förklaring: förbjuden tid är aldrig över 30 % av veckan utom där stadens beslut säger det (lastplats, vinterförbud)", () => {
     let matched = 0, worst = 0, bays = 0;
     for (const today of dates) for (const f of sample) {
       const { lat, lng } = mid(f);
@@ -43,8 +43,10 @@ describe("slumpade gatupunkter över hela staden", () => {
       expect(rules.every((r) => r.kind === "service_day" || r.kind === "no_parking" || r.kind === "max_duration" || r.kind === "paid")).toBe(true);
       let bad = 0, n = 0;
       for (let wd = 1; wd <= 7; wd++) for (let m = 0; m < 1440; m += 30) { n++; if (!assess(rules, { weekday: wd as 1, minute: m }).allowedNow) bad++; }
-      const byDecision = rules.some((r) => r.kind === "no_parking");
-      if (byDecision) { bays++; expect(p.segment.features.some((x) => ["purpose", "decision", "ban"].includes(interpret(x.properties).kind))).toBe(true); }
+      // The city's decision says so (lastplats, winter ban, "förbjuden klockan 08–16"): checked against the decisions in ltf-decision.test.ts.
+      const byDecision = p.segment.features.some((x) => ["purpose", "decision"].includes(interpret(x.properties).kind));
+      expect(byDecision || rules.every((r) => r.kind !== "no_parking")).toBe(true);
+      if (byDecision) bays++;
       else worst = Math.max(worst, bad / n);
     }
     expect(matched).toBeGreaterThan(500);

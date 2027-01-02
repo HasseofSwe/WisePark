@@ -128,3 +128,11 @@ describe("vinterförbud i beslutet (gatan finns bara som sommarpost i datan)", (
     expect(svar({ y: 2027, m: 7, d: 12 })).toBe(true);
   });
 });
+
+describe("tabellen täcker alla jämförda beslut", () => {
+  it("1 399 ändamålsplatser, 735 vanliga beslut där datan inte räcker, 12 som inte går att läsa", () => {
+    const n = { bay: 0, ordinary: 0, unread: 0 };
+    for (const s of Object.values(DECISIONS)) n[s === UNREADABLE ? "unread" : parseDecision(s).bay ? "bay" : "ordinary"]++;
+    expect(n).toEqual({ bay: 1399, ordinary: 735, unread: 12 });
+  });
+});
