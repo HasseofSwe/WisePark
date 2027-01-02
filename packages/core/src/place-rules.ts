@@ -143,6 +143,8 @@ const WEEKDAYS: Record<string, Weekday> = { måndag: 1, tisdag: 2, onsdag: 3, to
 
 /** "jämna veckor" / "udda veckor" in the free text, else every week. */
 export function weeksFromText(text: string): WeekParity {
+  // "… utom under tiden udda veckor 1 maj–31 oktober": every week in winter, so remind every week.
+  if (/\butom\b/i.test(text)) return "all";
   if (/jämn/i.test(text)) return "even";
   if (/udda/i.test(text)) return "odd";
   return "all";

@@ -37,7 +37,7 @@ export interface CheckResult {
   source: "ltf" | "server" | "demo";
   /** Something on the street we could not read: show "check the sign" (with what, if known),
    *  or "general": no local rules in the city data, general rules shown. */
-  unclear?: boolean | { what?: string; general?: boolean };
+  unclear?: boolean | { what?: string; general?: boolean; /** Ändamålsplats (name) whose other times are not in the data. */ purpose?: string };
   /** The rules behind the assessment (compared with a photographed sign). */
   rules?: Rule[];
   /** The user's residents' permit (boende) applies here: no hourly fee. */
@@ -244,7 +244,7 @@ async function checkLtf(lat: number, lng: number, accuracy: number, side?: 0 | 1
     assessment: assess(rules, stockholmLocalTime(now), 7 * 24 * 60),
     rules,
     source: "ltf",
-    unclear: seg.unclear ? { what: seg.unclearWhat } : false,
+    unclear: seg.unclear ? (seg.checkSign ? { purpose: seg.unclearWhat } : { what: seg.unclearWhat }) : false,
     boende,
     boendeExpired,
     boendeNoPeriod,

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { formatMinutes, shouldAskRepeat } from "../../../packages/core/src/index.ts";
-import { answerFor, whenText } from "../answer";
+import { answerFor, parkVerdict, whenText } from "../answer";
 import { checkLocation, type CheckResult } from "../api";
 import { clearAutoParked } from "../drive-watch";
 import type { Ctl } from "../ctl";
@@ -91,16 +91,19 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
   const since = a ? new Date(a.startedAt) : null;
   const sameDay = since ? since.toDateString() === new Date(now).toDateString() : true;
   const elapsed = a ? formatMinutes(Math.max(0, Math.floor((now - a.startedAt) / 60000)), lang) : "";
+  const verdict = a ? parkVerdict(a, lang, t, now) : null;
+  const look: { fill: string; soft: string; ink: string; icon: IconName } = {
+    ok: { fill: C.green, soft: C.greenSoft, ink: "#fff", icon: "checkPlain" as const },
+    no: { fill: C.red, soft: C.redSoft, ink: "#fff", icon: "x" as const },
+    warn: { fill: C.yellow, soft: C.yellowSoft, ink: "#0b1726", icon: "warning" as const },
+    info: { fill: C.blueSoft, soft: C.blueSoft, ink: C.blue, icon: "info" as const },
+  }[verdict?.tone ?? "info"];
   const verdictRow = (open: () => void) => (
     <Pressable onPress={open} accessibilityRole="button" testID="verdict-row" style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.border, padding: 14, marginBottom: 10 }}>
-      {a?.deadlineAt ? (
-        <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.green, alignItems: "center", justifyContent: "center" }}><Icon name="checkPlain" color="#fff" size={20} /></View>
-      ) : (
-        <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: C.blueSoft, alignItems: "center", justifyContent: "center" }}><Icon name="info" color={C.blue} size={22} /></View>
-      )}
+      <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: look.fill, alignItems: "center", justifyContent: "center" }}><Icon name={look.icon} color={look.ink} size={20} /></View>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 16, fontWeight: "800", color: C.navy }}>{a?.deadlineAt ? t("rl.may") : t("rl.noTime")}</Text>
-        <Text style={T.mut}>{a?.deadlineAt ? t("mp2.moveBy", { time: whenText(lang, t, a.deadlineAt) }) : t("rl.noTimeSub")}</Text>
+        <Text style={{ fontSize: 16, fontWeight: "800", color: C.navy }}>{verdict?.title}</Text>
+        <Text style={T.mut}>{verdict?.sub}</Text>
       </View>
       <Icon name="chevronRight" color={C.navy} size={20} />
     </Pressable>
@@ -115,23 +118,13 @@ export function ExitScreen({ ctl }: { ctl: Ctl }) {
             <Text style={{ flex: 1, fontSize: 20, fontWeight: "900", color: C.navy }}>{t("rl.pageTitle")}</Text>
             <Pressable onPress={() => setRulesOpen(false)} accessibilityRole="button" accessibilityLabel={t("common.close")} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", marginRight: -10 }}><Icon name="x" color={C.navy} size={24} /></Pressable>
           </View>
-          {a.deadlineAt ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: C.greenSoft, borderRadius: 14, padding: 14 }}>
-              <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: C.green, alignItems: "center", justifyContent: "center" }}><Icon name="checkPlain" color="#fff" size={22} /></View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 19, fontWeight: "900", color: C.navy }}>{t("rl.may")}</Text>
-                <Text style={{ fontSize: 15, color: C.navy }}>{t("rl.moveByShort", { time: whenText(lang, t, a.deadlineAt) })}</Text>
-              </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: look.soft, borderRadius: 14, padding: 14 }}>
+            <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: look.fill, alignItems: "center", justifyContent: "center" }}><Icon name={look.icon} color={look.ink} size={22} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 19, fontWeight: "900", color: C.navy }}>{verdict?.title}</Text>
+              <Text style={{ fontSize: 15, color: C.navy }}>{verdict?.sub}</Text>
             </View>
-          ) : (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: C.blueSoft, borderRadius: 14, padding: 14 }}>
-              <Icon name="info" color={C.blue} size={30} />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 19, fontWeight: "900", color: C.navy }}>{t("rl.noTime")}</Text>
-                <Text style={{ fontSize: 15, color: C.navy }}>{t("rl.noTimeSub")}</Text>
-              </View>
-            </View>
-          )}
+          </View>
           <View style={{ marginTop: 6 }}>
             {[...ruleRows, ...(ruleRows.some((r) => r.kind === "other") ? [] : [{ kind: "other" as const, sub: t("rl.warnCity") }])].map((r, i) => (
               <View key={`${r.kind}${i}`} style={{ flexDirection: "row", gap: 14, alignItems: "center", paddingVertical: 14, borderTopWidth: 1, borderTopColor: C.line }}>

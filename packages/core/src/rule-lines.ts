@@ -28,9 +28,20 @@ function lineFor(lang: Lang, r: Rule): string {
   return `${sv ? "Förbud" : "No parking"} ${win(lang, r.window)}`;
 }
 
-export function ruleLines(a: Assessment | null | undefined, lang: Lang, max = 3): string[] {
+/** [rules]: all rules at the place. Only used when parking is forbidden right now: the bans come first (upcoming does not list what already applies). */
+export function ruleLines(a: Assessment | null | undefined, lang: Lang, max = 3, rules: Rule[] = []): string[] {
   if (!a) return [];
   const out: string[] = [];
+  if (!a.allowedNow) {
+    const bans = new Map<string, Rule>();
+    for (const r of rules) {
+      if (r.kind !== "no_parking" && r.kind !== "service_day") continue;
+      const k = `${r.kind}:${r.window.start}-${r.window.end}`, have = bans.get(k);
+      bans.set(k, { ...r, window: { ...r.window, days: [...(have?.window.days ?? []), ...r.window.days] } });
+    }
+    for (const r of bans.values()) if (out.length < max) out.push(lineFor(lang, r));
+    if (out.length) return out;
+  }
   for (const u of [...a.upcoming].sort((x, y) => x.minutesUntil - y.minutesUntil)) {
     const text = lineFor(lang, u.rule);
     if (!out.includes(text)) out.push(text);

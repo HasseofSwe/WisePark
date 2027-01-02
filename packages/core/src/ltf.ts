@@ -20,6 +20,7 @@ import type { Rule, Weekday } from "./rules.ts";
 import { decideMatch, type MatchResult } from "./zone-match.ts";
 import type { SignUser, SignVehicle } from "./sign-read.ts";
 import { fitsUser, spotKinds } from "./vehicle.ts";
+import { decisionFor, decisionRules, purposeName, serviceTextBan } from "./ltf-decision.ts";
 import { appliesOn, validOn, interpret, lookupRate, maxMinutes, type ParsedRate } from "./ltf-interpret.ts";
 export type { ParsedRate, RatePart } from "./ltf-interpret.ts";
 
@@ -69,6 +70,23 @@ export function distanceToFeatureM(lat: number, lng: number, f: LtfFeature): num
   return best;
 }
 
+/** Metres from (lat,lng) to the part of the line that is not covered by any of `cover` (an ordinary stretch with a lastplats drawn on it). Infinity if all of it is covered. */
+export function distanceOutsideM(lat: number, lng: number, f: LtfFeature, cover: LtfFeature[]): number {
+  const kx = 111_320 * Math.cos((lat * Math.PI) / 180), ky = 110_540;
+  let best = Infinity;
+  for (const line of lines(f.geometry))
+    for (let i = 0; i < line.length; i++) {
+      const a = line[i]!, b = line[i + 1] ?? a;
+      const n = Math.max(1, Math.ceil(Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * ky) / 2));
+      for (let k = 0; k <= n; k++) {
+        const x = a[0] + ((b[0] - a[0]) * k) / n, y = a[1] + ((b[1] - a[1]) * k) / n;
+        const d = Math.hypot((x - lng) * kx, (y - lat) * ky);
+        if (d < best && !cover.some((c) => distanceToFeatureM(y, x, c) < 2)) best = d;
+      }
+    }
+  return best;
+}
+
 // ---- PARKING_RATE text ----
 
 /** The 11 rate texts in the dataset, exactly. Any other text: not understood, nothing invented (the user is asked to read the sign). */
@@ -89,6 +107,8 @@ export interface LtfSegment {
   unclear: boolean;
   /** The spot is reserved for these (and the user may use it), e.g. ["rorelsehindrad"]. */
   spotFor?: SignVehicle[];
+  /** An ändamålsplats (e.g. lastplats) whose decision we have not read: outside the time in the data the sign must be checked. */
+  checkSign?: boolean;
   /** What we could not read (sign text from the city data), if anything. */
   unclearWhat?: string;
 }
@@ -114,21 +134,33 @@ export function ltfRules(seg: LtfSegment, today: CalDate): Rule[] {
     const pr = f.properties;
     const it = interpret(pr);
     if (it.kind === "unknown") continue; // flagged unclear by pickLtfSegment: no rule is invented
+    const decision = decisionFor(pr);
+    if (decision) { decisionRules(decision, today).forEach(add); continue; }
     const s = num(pr.START_TIME), e = num(pr.END_TIME);
     const info = str(pr.OTHER_INFO);
     const maxMin = maxMinutes(pr);
     const wd = WEEKDAYS[str(pr.START_WEEKDAY).toLowerCase()];
     for (const d of dates) {
-      if (!ltfInSeason(f, d) || !appliesOn(pr, d)) continue;
+      // A cleaning day is a weekday ("onsdag 08–16"), red days included: DAY_TYPE on such a record is about the fee.
+      if (!ltfInSeason(f, d) || !appliesOn(it.kind === "service" ? { ...pr, DAY_TYPE: null } : pr, d)) continue;
       const dw = weekdayOf(d) as Weekday;
       if (it.kind === "ban") {
         if (dw === wd) add({ kind: "no_parking", note: info || "Tidsreglerat parkeringsförbud", window: { days: [dw], start: hhmm(s!), end: hhmm(e!) } });
+        continue;
+      }
+      // Cleaning that only stands as text on the record.
+      const cleaning = it.kind === "service" ? null : serviceTextBan(info, d);
+      if (cleaning) add({ kind: "service_day", note: info, window: { days: [dw], ...cleaning } });
+      if (it.kind === "purpose") {
+        if (!wd || dw === wd) add({ kind: "no_parking", note: purposeName(pr) ?? undefined, window: { days: [dw], start: hhmm(s!), end: hhmm(e!) } });
         continue;
       }
       if (it.kind === "window" && wd && dw !== wd) continue;
       if (it.kind === "service") {
         // Allowed from START_TIME on START_WEEKDAY until END_TIME a week later: not allowed END..START that weekday.
         if (dw === wd) add({ kind: /servicetid|städ|gatusopning/i.test(info) ? "service_day" : "no_parking", note: info || undefined, window: { days: [dw], start: hhmm(e!), end: hhmm(s!) } });
+        // The record's times are about the cleaning: when a time limit applies is not said, so count it all day.
+        if (maxMin && appliesOn(pr, d)) add({ kind: "max_duration", minutes: maxMin, window: { days: [dw], start: 0, end: 1440 } });
         continue;
       }
       // "window" (dagtyp + tid): when the regulation is in force. It never forbids anything by itself.
@@ -174,6 +206,11 @@ export function ltfInSeason(f: LtfFeature, today: CalDate): boolean {
   return a <= b ? k >= a && k <= b : k >= a || k <= b;
 }
 
+/** The record counts today. With the decision known, its own times say what applies out of season ("förbjuden 1 november - 15 maj"), so the spot must not vanish then. */
+export function inForce(f: LtfFeature, today: CalDate): boolean {
+  return validOn(f.properties, today) && (ltfInSeason(f, today) || decisionFor(f.properties) !== null);
+}
+
 /** A spot this user may park in. Without a user: ordinary spots only (as before). */
 export function usable(f: LtfFeature, user?: SignUser): boolean {
   const kinds = spotKinds(f);
@@ -181,9 +218,12 @@ export function usable(f: LtfFeature, user?: SignUser): boolean {
   return !!user && kinds.length > 0 && fitsUser(kinds, user);
 }
 
+/** Shown when the position could be either an ändamålsplats or the ordinary spot beside it. */
+export const NEAR_PURPOSE = "Lastplats eller liknande alldeles intill";
+
 /** Picks the street segment the user is on from a ptillaten/within response. */
 export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accuracyM: number, maxDistanceM = 30, user?: SignUser, today?: CalDate): LtfPick {
-  const all = (fc.features ?? []).filter((f) => !today || (ltfInSeason(f, today) && validOn(f.properties, today))).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((a, b) => a.d - b.d);
+  const all = (fc.features ?? []).filter((f) => !today || inForce(f, today)).map((f) => ({ f, d: distanceToFeatureM(lat, lng, f) })).sort((a, b) => a.d - b.d);
   const near = all.filter(({ f }) => usable(f, user));
   // Only spots for other vehicles within reach (and nothing usable): the user stands on one of them.
   const reach = Math.max(10, Math.min(accuracyM, 20));
@@ -198,6 +238,21 @@ export function pickLtfSegment(fc: LtfCollection, lat: number, lng: number, accu
     { gpsAccuracyM: accuracyM, maxDistanceM },
   );
   if (match.confidence !== "high" || !near[0]) return { match, segment: null, near, reservedOnly };
+  // A lastplats is only 10–40 m long and often drawn on top of the ordinary parking line. If the GPS
+  // can't tell it from the ordinary spot beside it, never answer for the wrong one.
+  const isPurpose = (x: { f: LtfFeature }) => purposeName(x.f.properties) !== null;
+  const bay = near.find(isPurpose);
+  const margin = Math.max(5, Math.min(accuracyM, 20));
+  if (bay && bay.d <= near[0].d + margin) {
+    const bays = near.filter(isPurpose).map((x) => x.f);
+    const ordinary = Math.min(Infinity, ...near.filter((x) => !isPurpose(x) && x.d < bay.d + margin).map((x) => distanceOutsideM(lat, lng, x.f, bays)));
+    if (ordinary < bay.d + margin) {
+      // Clearly nearer the ordinary spot than the bay is handled by the outer condition.
+      const candidates = [bay, near.find((x) => !isPurpose(x))!].map(({ f, d }) => ({ segmentId: str(f.properties.STREET_NAME), zoneCode: parseRate(str(f.properties.PARKING_RATE)).zoneCode, distanceM: d }));
+      return { match: { confidence: "low", candidates, reason: NEAR_PURPOSE }, segment: null, near, reservedOnly };
+    }
+    return { match, near, segment: buildLtfSegment(near, bay) };
+  }
   return { match, near, segment: buildLtfSegment(near, near[0]) };
 }
 
@@ -207,12 +262,14 @@ export function buildLtfSegment(near: { f: LtfFeature; d: number }[], best: { f:
   const same = near.filter((x) => str(x.f.properties.STREET_NAME) === street && x.d <= best.d + 3).map((x) => x.f);
   const rateText = str(best.f.properties.PARKING_RATE);
   const rate = parseRate(rateText);
+  const purpose = same.find((f) => purposeName(f.properties) !== null && !decisionFor(f.properties));
   const known = (f: LtfFeature) => interpret(f.properties).kind !== "unknown";
   return {
     street, zoneCode: rate.zoneCode, rateText, features: same,
     spotFor: spotKinds(best.f) ?? undefined,
-    unclear: !rate.understood || !same.every(known),
-    unclearWhat: rate.unknown[0] ?? (same.filter((f) => !known(f)).map((f) => interpret(f.properties).what ?? (str(f.properties.OTHER_INFO) || str(f.properties.VF_PLATS_TYP)))[0] || undefined),
+    unclear: !rate.understood || !same.every(known) || !!purpose,
+    checkSign: purpose ? true : undefined,
+    unclearWhat: (purpose ? purposeName(purpose.properties) : null) ?? rate.unknown[0] ?? (same.filter((f) => !known(f)).map((f) => interpret(f.properties).what ?? (str(f.properties.OTHER_INFO) || str(f.properties.VF_PLATS_TYP)))[0] || undefined),
   };
 }
 

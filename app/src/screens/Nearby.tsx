@@ -186,7 +186,7 @@ function rowText(it: NearbyItem, ctl: Ctl, lang: "sv" | "en", t: TFn, now: numbe
   }
   const a = it.assessment;
   const what = it.unclearWhat === CLEANING_MISSING ? t("near.cleaningMissing") : it.unclearWhat;
-  const ans = answerFor(a, lang, t, now, { unclear: it.unclear ? { what } : false, extra: permitNote(it.boende ? { boende: true } : null, userProfile(ctl.st).boende, t) });
+  const ans = answerFor(a, lang, t, now, { unclear: it.unclear ? (it.purpose ? { purpose: it.purpose } : { what }) : false, extra: permitNote(it.boende ? { boende: true } : null, userProfile(ctl.st).boende, t) });
   const paid = a?.paidNow || a?.upcoming.some((u) => u.rule.kind === "paid");
   const feeUnknown = !!paid && !a?.pricePerHourSek && !a?.upcoming.some((u) => u.rule.kind === "paid" && u.rule.pricePerHourSek > 0);
   const fee = it.tone === "no" ? null : feeUnknown ? t("near.feeUnknown") + (it.zoneCode ? ` · ${it.zoneCode}` : "") : ans.map.label + (it.zoneCode ? ` · ${it.zoneCode}` : "");

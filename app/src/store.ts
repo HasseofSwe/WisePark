@@ -130,6 +130,11 @@ export interface ActiveParking {
   /** "Regler här" on Min parkering (max 3 short lines, no prices) and what the warning row says. */
   ruleLines?: string[];
   ruleWarn?: "city" | "none";
+  /** The answer when the parking started: allowed, forbidden, or the sign must be checked. Missing in parkings from older versions. */
+  verdict?: "ok" | "no" | "check";
+  /** Why it is forbidden ("Lastplats"), and when the ban ends (epoch ms). */
+  banReason?: string | null;
+  banUntil?: number | null;
   /** Residents' permit applies: no fee. */
   noFee?: boolean;
 }

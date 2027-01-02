@@ -44,6 +44,7 @@ const sv = {
   "exit.park": "Starta parkering",
   "btn.start": "Starta parkering",
   "rl.may": "Du får stå här",
+  "rl.timeOut": "Tiden har gått ut, flytta bilen",
   "rl.title": "Regler här",
   "rl.warnTitle": "Varningar",
   "rl.warnCity": "Förbudsskyltar finns inte i stadens data. Kolla skylten på plats.",
@@ -785,6 +786,7 @@ const sv = {
   "ans.unsureSub": "",
   "ans.free": "Gratis nu",
   "ans.unclear": "En regel här saknas i stadens data. Fota skylten för exakt svar.",
+  "ans.purpose": "{what} vissa tider. Alla tider finns inte i stadens data. Fota skylten för exakt svar.",
   "ans.unclearWhat": "En regel här (\"{what}\") kunde vi inte tolka. Fota skylten för exakt svar.",
   "ans.general": "Stadens data har inga regler för just den här delen av gatan, och förbud finns inte med i datan. Om ingen skylt säger annat gäller allmänna regler: högst 24 timmar på samma plats. Fota skylten så kontrollerar vi.",
   "zone.sourceLtf": "Reglerna kommer från Stockholms stads trafikföreskrifter.",
@@ -1146,6 +1148,7 @@ const en: Dict = {
   "exit.park": "Start parking",
   "btn.start": "Start parking",
   "rl.may": "You may park here",
+  "rl.timeOut": "Time is up, move the car",
   "rl.title": "Rules here",
   "rl.warnTitle": "Warnings",
   "rl.warnCity": "No-parking signs are not in the city data. Check the sign on site.",
@@ -1887,6 +1890,7 @@ const en: Dict = {
   "ans.unsureSub": "",
   "ans.free": "Free now",
   "ans.unclear": "One rule here is missing from the city's data. Photograph the sign for an exact answer.",
+  "ans.purpose": "{what} at certain times. Not all times are in the city's data. Photograph the sign for an exact answer.",
   "ans.unclearWhat": "We couldn't interpret one rule here (\"{what}\"). Photograph the sign for an exact answer.",
   "ans.general": "The city's data has no rules for this part of the street, and bans are not in the data. Unless a sign says otherwise, general rules apply: at most 24 hours in the same spot. Photograph the sign and we'll check.",
   "zone.sourceLtf": "Rules from the City of Stockholm's traffic regulations.",
@@ -2252,6 +2256,11 @@ export function reasonText(lang: Lang, reason: string): string {
   if (reason.startsWith("Max ")) return reason.split("tim").join("h");
   if (reason.startsWith("Gatusopning")) return "Street cleaning";
   if (reason.startsWith("Parkering förbjuden")) return "No parking";
+  if (reason.startsWith("Lastplats eller liknande alldeles intill")) return "Loading bay or similar right next to you";
+  if (reason.startsWith("Lastplats")) return "Loading bay";
+  if (reason.startsWith("Taxiplats")) return "Taxi bay";
+  if (reason.startsWith("Plats för på- och avstigning")) return "Drop-off and pick-up bay";
+  if (reason.startsWith("Plats för särskilt")) return "Bay reserved for a special purpose";
   if (reason.startsWith("Bara för")) return "Reserved for other vehicles";
   if (reason.startsWith("Städning")) return "Street cleaning";
   if (reason.startsWith("Stoppförbud")) return "No stopping";

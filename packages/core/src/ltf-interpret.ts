@@ -8,6 +8,7 @@
  * file and fails when a new combination appears.
  */
 import { isoWeekNumber, signDayType, weekdayOf, type CalDate, type SignDay } from "./calendar.ts";
+import { decisionFor, decisionNotCompared, decisionUnreadable, purposeName, PURPOSE_CODES } from "./ltf-decision.ts";
 import type { Weekday } from "./rules.ts";
 
 export interface LtfProps {
@@ -78,9 +79,9 @@ export const KNOWN_RATE_TEXTS = Object.keys(RATES);
 export { normRate };
 
 // ---- one record ----
-/** VF_PLATS_TYP values we can explain (null = field missing). "7" = P-avgift: its times equal the taxa times (see docs). */
+/** VF_PLATS_TYP values we can explain (null = field missing). The numbers 7, 17, 18, 20, 22 are ändamålsplatser (ltf-decision.ts). */
 export const KNOWN_PLATS_TYP = new Set([
-  "P Avgift, boende", "Avgiftsfri parkering", "Reserverad p-plats rörelsehindrad", "P-avgift endast besök", "7",
+  "P Avgift, boende", "Avgiftsfri parkering", "Reserverad p-plats rörelsehindrad", "P-avgift endast besök", ...Object.keys(PURPOSE_CODES),
   "Reserverad p-plats motorcykel boende", "Reserverad p-plats cykel", "Reserverad p-plats motorcykel endast besök",
   "Reserverad p-plats beskickningsbil", "Tidsreglerat parkerings-/stoppförbud", "Reserverad p-plats buss",
   "Reserverad p-plats motorcykel", "Reserverad p-plats utryckningsfordon", "Reserverad p-plats personbil", "Reserverad p-plats lastbil",
@@ -91,6 +92,10 @@ export type RecordKind =
   | "service"
   /** Tidsreglerat parkerings-/stoppförbud with weekday + times and end > start: forbidden start..end that weekday. */
   | "ban"
+  /** Ändamålsplats (lastplats, taxi, på- och avstigning): ordinary cars may NOT park during its times. Exact times from the decision when we have it. */
+  | "purpose"
+  /** Ordinary parking where the record leaves something out (time limit, cleaning, only certain times): the rules come from the decision. */
+  | "decision"
   /** Times (+ day type, or a weekday) without a ban: the window in which this regulation (fee, time limit, reserved spot) is in force. Forbids nothing. */
   | "window"
   /** No times: in force all the time. */
@@ -122,11 +127,21 @@ export function interpret(p: LtfProps): Interp {
   const wd = str(p.START_WEEKDAY) ? WEEKDAYS[str(p.START_WEEKDAY).toLowerCase()] : undefined;
   const dt = str(p.DAY_TYPE);
   const unknown = (why: string, what: string): Interp => ({ kind: "unknown", why, what });
+  const decision = decisionFor(p);
+  if (decision) return decision.bay ? { kind: "purpose", why: "ändamålsplats: tiderna står i stadens beslut" } : { kind: "decision", why: "datan utelämnar något: reglerna kommer från stadens beslut" };
+  if (decisionUnreadable(p)) return unknown("beslutstexten går inte att läsa maskinellt", str(p.OTHER_INFO) || "stadens beslut");
+  if (decisionNotCompared(p)) return unknown("nytt beslut som inte är jämfört än", "tidsgränsen");
   if (typ !== null && !KNOWN_PLATS_TYP.has(typ)) return unknown("okänd platstyp", `platstyp ${typ}`);
   if (str(p.START_WEEKDAY) && !wd) return unknown("okänd veckodag", str(p.START_WEEKDAY));
   if (dt && !dayTypeClasses(dt)) return unknown("okänd dagtyp", dt);
   const ODD = str(p.ODD_EVEN);
   if (ODD && ODD !== "jämna veckor" && ODD !== "udda veckor") return unknown("okänd veckotyp", ODD);
+  const name = purposeName(p);
+  if (name) {
+    // No decision read yet: only the time in the data is known, the rest of the week buildLtfSegment says "check the sign".
+    if (s === null || e === null || mins(s) === mins(e)) return unknown("ändamålsplats utan läsbar tid", name);
+    return { kind: "purpose", why: "ändamålsplats utan läst beslut: förbjudet under tiden i datan, övrig tid kontrolleras på skylten" };
+  }
   if ((s === null) !== (e === null)) return unknown("bara en av start/sluttid", str(p.OTHER_INFO) || "tid");
   if (s === null || e === null) {
     if (wd) return unknown("veckodag utan tid", str(p.START_WEEKDAY));
@@ -144,7 +159,6 @@ export function interpret(p: LtfProps): Interp {
       return { kind: "service", why: "veckodag + tid där slut < start: tillåtet från start till slut en vecka senare, alltså ej tillåtet slut..start (Servicetid)" };
     }
     if (typ === "Tidsreglerat parkerings-/stoppförbud" && (!text || (textDay === wd && ts === mins(s) && te === mins(e)))) return { kind: "ban", why: "Tidsreglerat förbud: veckodag + start..slut är förbudstiden" };
-    if (typ === "7" && !text) return { kind: "window", why: "P-avgift (typ 7) med veckodag + tid: avgiftstid den dagen" };
     return unknown("veckodag + tid med slut >= start", info || `${str(p.START_WEEKDAY)} ${s}-${e}`);
   }
   if (!dt) return unknown("tid utan veckodag eller dagtyp", str(p.OTHER_INFO) || `tid ${s}-${e}`);
